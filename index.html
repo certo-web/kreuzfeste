@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kreuzfeste – Herrscher der Wüste</title>
+<link rel="icon" href="assets/keep.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Alegreya+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#2a1b0e; --ink2:#5b3f22; --parch:#efdfb8; --gold:#e8b64a; --gold2:#b8862a; --red:#9c2228;
+  --ok:#3f7d2e; --bad:#a8322a; --panelH:208px; --bronze:linear-gradient(#f3d58a,#b8862a 45%,#7a5418);
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#140d07;color:var(--ink);font-family:"Alegreya Sans",Georgia,serif;user-select:none;-webkit-user-select:none}
+img{-webkit-user-drag:none}
+canvas#view{position:fixed;inset:0;display:block}
+.tex-stone{background:#7d6448 url(assets/ui/stone.jpg) 0 0/220px}
+.tex-parch{background:#efdfb8 url(assets/ui/parchment.jpg) 0 0/300px}
+.tex-wood{background:#3a2414 url(assets/ui/wood.jpg) 0 0/240px}
+
+/* ---------- top resource bar */
+#top{position:fixed;left:0;right:0;top:0;height:40px;z-index:6;display:flex;align-items:center;gap:4px;padding:0 10px;
+  color:#fbe9c0;font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;
+  box-shadow:0 2px 0 #1a0f06,0 4px 12px rgba(0,0,0,.5)}
+#top::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:2px;background:var(--bronze)}
+#top .r{display:flex;align-items:center;gap:3px;padding:2px 7px 2px 3px;border-radius:14px;background:rgba(0,0,0,.28);text-shadow:0 1px 1px #000}
+#top .r img{width:26px;height:26px;object-fit:contain;filter:drop-shadow(0 1px 1px #000)}
+#top .sp{flex:1}
+#top .clock{font:700 13px Cinzel,serif;color:#f4dca0;padding:0 8px}
+#atk{color:#ffb9a6}
+#atk.soon{animation:pulse 1s infinite}
+@keyframes pulse{50%{color:#ff5a3a}}
+
+/* ---------- bottom panel */
+#panel{position:fixed;left:0;right:0;bottom:0;height:var(--panelH);z-index:6;display:flex;gap:10px;padding:12px 10px 10px;
+  box-shadow:0 -3px 0 #1a0f06,0 -8px 24px rgba(0,0,0,.55),inset 0 0 60px rgba(40,20,5,.55)}
+#panel::before{content:"";position:absolute;left:0;right:0;top:-4px;height:4px;background:var(--bronze)}
+.frame{border-radius:8px;box-shadow:0 0 0 2px #2a170a,0 0 0 4px #b8862a,0 0 0 6px #2a170a,0 4px 10px rgba(0,0,0,.6) inset}
+#mmwrap{width:186px;flex:none;padding:4px;border-radius:8px;background:#120b05;display:flex;align-items:center;justify-content:center}
+#mini{width:178px;height:178px;cursor:url(assets/ui/cur_ptr.png) 1 1,pointer;display:block}
+#center{flex:1.4;min-width:0;display:flex;flex-direction:column;gap:6px}
+#cats{display:flex;gap:8px;align-items:center;height:52px}
+.cat{width:52px;height:52px;border-radius:50%;cursor:url(assets/ui/cur_ptr.png) 1 1,pointer;position:relative;flex:none;
+  background:radial-gradient(circle at 40% 35%,#5a3a1e,#24140a);box-shadow:0 0 0 2px #1a0f06,0 0 0 4px #9a6f2a,0 3px 6px rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;transition:transform .1s}
+.cat img{width:44px;height:44px;object-fit:contain;filter:drop-shadow(0 2px 2px #000)}
+.cat:hover{transform:translateY(-2px)}
+.cat.on{box-shadow:0 0 0 2px #1a0f06,0 0 0 4px #ffd36a,0 0 14px #ffcf5a}
+.cat span{position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);font:700 10px Cinzel,serif;color:#fbe9c0;text-shadow:0 1px 2px #000,0 0 3px #000;white-space:nowrap}
+#tools{margin-left:auto;display:flex;gap:6px}
+.tool{height:38px;min-width:38px;padding:0 10px;border-radius:6px;cursor:url(assets/ui/cur_ptr.png) 1 1,pointer;font:700 12px Cinzel,serif;color:#fbe9c0;border:1px solid #1a0f06;
+  box-shadow:inset 0 1px 0 rgba(255,220,150,.25),0 2px 4px rgba(0,0,0,.5);display:flex;align-items:center;gap:5px;text-shadow:0 1px 1px #000}
+.tool:hover{filter:brightness(1.2)}
+.tool.on{outline:2px solid var(--gold)}
+#btns{flex:1;display:flex;gap:6px;padding:6px;overflow-x:auto;border-radius:6px;align-items:stretch}
+.bb{width:86px;flex:none;border-radius:6px;cursor:url(assets/ui/cur_ptr.png) 1 1,pointer;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:3px 2px 4px;
+  background:rgba(255,248,225,.55);box-shadow:0 0 0 1px rgba(90,60,30,.5),0 2px 3px rgba(0,0,0,.25);position:relative;transition:transform .08s}
+.bb:hover{background:rgba(255,250,235,.9);transform:translateY(-2px)}
+.bb.sel{box-shadow:0 0 0 2px #7a1b10,0 0 10px rgba(200,40,20,.5);background:#fff7e2}
+.bb.no{filter:grayscale(.85);opacity:.6}
+.bb img{width:64px;height:58px;object-fit:contain;filter:drop-shadow(0 2px 2px rgba(0,0,0,.35))}
+.bb b{font:700 11px Cinzel,serif;text-align:center;line-height:1.05}
+.bb .c{display:flex;gap:4px;font-size:11px;font-weight:800;color:var(--ink2)}
+.bb .c span{display:flex;align-items:center;gap:1px}
+.bb .c img{width:14px;height:14px;filter:none}
+#hint{height:22px;font-size:14px;color:#fbe9c0;text-shadow:0 1px 2px #000;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding-left:4px}
+#info{flex:1;min-width:300px;max-width:470px;border-radius:6px;padding:9px 12px;overflow:auto;font-size:14px}
+#info h3{font:800 17px Cinzel,serif;margin:0 0 4px;color:#4a1a0c;display:flex;align-items:center;gap:8px}
+#info h3 img{height:34px}
+#info .row{display:flex;align-items:center;gap:5px;margin:4px 0;flex-wrap:wrap}
+#info .m{color:var(--ink2);font-size:13px}
+#info table{border-collapse:collapse;font-size:13px;width:100%}
+#info td{padding:1px 5px}
+#info td:last-child{text-align:right}
+.btn{font:700 13px "Alegreya Sans",serif;color:#fbe9c0;border:1px solid #1a0f06;border-radius:5px;padding:4px 10px;cursor:url(assets/ui/cur_ptr.png) 1 1,pointer;
+  background:linear-gradient(#6b4524,#3e2612);box-shadow:inset 0 1px 0 rgba(255,220,150,.3),0 1px 2px rgba(0,0,0,.4);text-shadow:0 1px 1px #000}
+.btn:hover{background:linear-gradient(#7d5430,#4a2e16)}
+.btn.on{background:linear-gradient(#f3d58a,#c8962f);color:var(--ink);text-shadow:none}
+.btn:disabled{opacity:.45;cursor:url(assets/ui/cur_ptr.png) 1 1,default;filter:grayscale(.6)}
+.btn.red{background:linear-gradient(#b23a2a,#6e1a10)}
+.pos{color:var(--ok);font-weight:800}.neg{color:var(--bad);font-weight:800}
+.big-num{font:800 26px Cinzel,serif;line-height:1}
+.unitrow{display:flex;gap:6px;flex-wrap:wrap}
+.uchip{display:flex;flex-direction:column;align-items:center;width:58px;font-size:12px;font-weight:700;background:rgba(255,248,225,.6);border-radius:5px;padding:2px}
+.uchip img{height:44px}
+
+/* ---------- messages */
+#log{position:fixed;left:50%;transform:translateX(-50%);top:46px;z-index:5;display:flex;gap:6px;align-items:flex-start;max-width:min(640px,80vw)}
+#logBtn{position:relative;width:30px;height:30px;padding:0;border:1px solid #6b4a2a;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--ink);box-shadow:0 2px 6px rgba(0,0,0,.45);cursor:url(assets/ui/cur_ptr.png) 1 1,pointer;flex:none}
+#logBtn img{width:22px;height:22px}
+#logN{position:absolute;right:-6px;top:-6px;min-width:16px;height:16px;border-radius:8px;background:#b02a18;color:#fff;font:800 10px/16px "Alegreya Sans",sans-serif;text-align:center;padding:0 3px}
+#logN:empty{display:none}
+#logCur{padding:5px 14px;border-radius:4px;font-size:14px;font-weight:700;color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.5);border-left:4px solid var(--gold2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;animation:msgIn .25s ease-out}
+#logCur.go{cursor:url(assets/ui/cur_ptr.png) 1 1,pointer}
+#logCur.go:hover{filter:brightness(1.08)}
+#logCur.warn{border-left-color:#c0301f;color:#5a0e06}
+#logList{position:absolute;top:36px;left:0;width:min(560px,80vw);max-height:46vh;overflow:auto;padding:6px;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.55);border:1px solid #6b4a2a}
+#logList div{padding:4px 8px;font-size:13px;font-weight:600;color:var(--ink);border-left:3px solid var(--gold2);margin:2px 0}
+#logList div.warn{border-left-color:#c0301f;color:#5a0e06}
+#logList div.go{cursor:url(assets/ui/cur_ptr.png) 1 1,pointer}
+#logList div.go:hover{background:rgba(120,80,30,.12)}
+#logList small{opacity:.6;margin-right:4px}
+#logList i{opacity:.7}
+@keyframes msgIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+#tactics{position:fixed;right:10px;top:60px;z-index:6;width:118px;padding:8px;border-radius:8px;display:flex;flex-direction:column;gap:5px;align-items:stretch;color:#fbe9c0;text-align:center}
+#tactics .tbar{height:90px;width:18px;margin:0 auto;background:#1a0f06;border-radius:9px;overflow:hidden;display:flex;align-items:flex-end;box-shadow:inset 0 0 0 1px #9a6f2a}
+#tactics .tbar i{display:block;width:100%;background:linear-gradient(#ffd36a,#c8562a)}
+#tactics .tac{display:flex;justify-content:space-between;font-size:12px;padding:4px 6px}
+#tactics .tac small{opacity:.8}
+.endstats{max-width:760px;text-align:center}
+.endstats table{width:100%;border-collapse:collapse;margin-top:6px}
+.endstats td,.endstats th{padding:4px 6px;border-bottom:1px solid rgba(90,60,30,.25)}
+.endstats i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;box-shadow:0 0 0 1px #000}
+@keyframes fade{0%{opacity:0;transform:translateY(-6px)}6%,82%{opacity:1;transform:none}100%{opacity:0}}
+#storeTip{position:fixed;z-index:9;pointer-events:none;width:300px;padding:9px 11px;color:var(--ink);box-shadow:0 8px 24px rgba(0,0,0,.5)}
+#storeTip .st-h{font:800 16px Cinzel,serif;color:#4a1a0c;margin-bottom:4px}
+#storeTip .st-bar{height:8px;background:rgba(60,30,10,.25);border-radius:4px;overflow:hidden}#storeTip .st-bar i{display:block;height:100%;background:linear-gradient(90deg,#7a9a2a,#c9a227)}
+#storeTip .st-cap{font-size:11px;color:#5a3a1a;margin:3px 0 6px}
+#storeTip .st-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#storeTip .st-grid div{display:flex;flex-direction:column;align-items:center;background:rgba(255,248,225,.6);border-radius:5px;padding:3px 2px;font-size:11px;line-height:1.1}
+#storeTip .st-grid div.zero{opacity:.38}#storeTip .st-grid img{width:42px;height:42px;object-fit:contain}#storeTip .st-grid b{font-size:14px;color:#3a1a08}
+.subtitle{font:700 20px Cinzel,serif;letter-spacing:.35em;text-transform:uppercase;color:#f3d48a;text-shadow:0 2px 6px #000;margin:-6px 0 6px}
+#scribe{width:212px;flex:none;position:relative;cursor:url(assets/ui/cur_ptr.png) 1 1,pointer;border-radius:8px;overflow:hidden;background:radial-gradient(ellipse at 50% 28%,#5a3a1c,#1c120a 78%);display:flex;align-items:flex-end;justify-content:center}
+#scribe:hover{filter:brightness(1.08)}#scribe img{width:100%;display:block;user-select:none;-webkit-user-drag:none}
+.sc-book{position:absolute;left:4%;right:4%;bottom:9.5%;display:flex;justify-content:space-between;pointer-events:none;transform:perspective(300px) rotateX(18deg)}
+.sc-page{width:40%;display:flex;flex-direction:column;align-items:center;line-height:1;color:#3b2410;font:800 12px Cinzel,serif}
+.sc-page small{font:700 8px "Alegreya Sans",sans-serif;text-transform:uppercase;letter-spacing:.06em;opacity:.75}
+.sc-pop{font-size:22px}.sc-page .pos,.sc-pop.pos{color:#2b6a1a}.sc-page .neg,.sc-pop.neg{color:#9a2418}
+@media (max-width:1100px){#scribe{width:150px}.sc-pop{font-size:17px}.sc-page{font-size:10px}}
+#tip{position:fixed;z-index:9;pointer-events:none;background:rgba(25,15,6,.94);color:#fbe9c0;padding:6px 9px;border-radius:5px;font-size:13px;max-width:280px;display:none;border:1px solid #9a6f2a}
+
+/* ---------- keep hall */
+.modal{position:fixed;inset:0;z-index:15;display:flex;align-items:center;justify-content:center;background:rgba(10,6,3,.6)}
+#hall .box{width:min(920px,96vw);max-height:92vh;overflow:auto;border-radius:10px;position:relative}
+#hall .hero{height:240px;background:center 30%/cover no-repeat;border-radius:10px 10px 0 0;position:relative}
+#hall .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 40%,rgba(30,15,5,.85));border-radius:inherit}
+#hall .hero h2{position:absolute;left:22px;bottom:12px;z-index:1;margin:0;font:800 34px Cinzel,serif;color:#fbe3a6;text-shadow:0 3px 0 #3b2716,0 4px 18px #000}
+#hall .x{position:absolute;right:12px;top:12px;z-index:2}
+#hall .body{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;padding:16px 20px 20px}
+#hall h4{font:800 15px Cinzel,serif;margin:4px 0 6px;color:#4a1a0c;border-bottom:1px solid rgba(90,60,30,.35);padding-bottom:3px}
+.seg{display:flex;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px #1a0f06}
+.seg button{flex:1;border:0;border-right:1px solid #1a0f06;border-radius:0;padding:6px 2px;font:700 13px "Alegreya Sans";cursor:url(assets/ui/cur_ptr.png) 1 1,pointer;color:#fbe9c0;background:linear-gradient(#6b4524,#3e2612)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:linear-gradient(#f3d58a,#c8962f);color:var(--ink)}
+.bar{height:16px;border-radius:8px;background:#3a2414;overflow:hidden;box-shadow:inset 0 1px 3px #000}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#b8322a,#e8b64a 50%,#4f9a35)}
+.stockgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.stock{display:flex;align-items:center;gap:6px;background:rgba(255,248,225,.55);border-radius:6px;padding:4px 6px;font-weight:800}
+.stock img{width:30px;height:30px;object-fit:contain}
+.stock small{display:block;font-weight:500;font-size:11px;color:var(--ink2)}
+
+/* ---------- screens */
+.screen{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;flex-direction:column;
+  background:#1a120a center/cover no-repeat;color:#fbe9c0;text-align:center}
+.screen::before{content:"";position:absolute;inset:0;background:linear-gradient(rgba(20,12,5,.15),rgba(20,12,5,.78))}
+.screen>*{position:relative}
+.screen h1{font:800 clamp(44px,7vw,92px) Cinzel,serif;margin:0;color:#fbe3a6;text-shadow:0 4px 0 #3b2716,0 8px 30px #000}
+.screen p{max-width:640px;font-size:19px;text-shadow:0 2px 6px #000}
+.card{color:var(--ink);border-radius:10px;padding:16px 22px;margin-top:8px;max-width:680px;text-align:left;font-size:15px;box-shadow:0 10px 40px #000}
+.card h2{font:800 19px Cinzel,serif;margin:0 0 6px;color:#4a1a0c}
+.card ul{margin:6px 0;padding-left:20px}
+.card li{margin:2px 0}
+.big{font:800 21px Cinzel,serif;background:linear-gradient(#c23a30,#7a1a14);color:#fff3d6;border:2px solid #f3d58a;border-radius:8px;padding:11px 32px;cursor:url(assets/ui/cur_ptr.png) 1 1,pointer;margin:10px;box-shadow:0 4px 18px rgba(0,0,0,.6)}
+.big:hover{filter:brightness(1.15)}
+.diff{margin-top:10px}
+.hidden{display:none!important}
+#tools{min-width:0;overflow-x:auto;scrollbar-width:none}
+@media (max-width:1180px){
+  .tool img{display:none} .tool{padding:0 7px;font-size:11px}
+  #info{min-width:230px} .cat{width:44px;height:44px} .cat img{width:36px;height:36px} #cats{gap:6px}
+  #top .r{padding-right:4px} #top .r img{width:22px;height:22px} #top{font-size:13px}
+}
+
+.lobby{display:grid;grid-template-columns:.9fr 1.15fr 1.2fr;gap:18px;max-width:1320px;width:96vw;padding:16px 22px;color:var(--ink);text-align:left;max-height:68vh;overflow:auto}
+.lobby h2{font:800 19px Cinzel,serif;margin:0 0 8px;color:#4a1a0c}
+.lobby h3{font:800 14px Cinzel,serif;margin:4px 0;color:#4a1a0c}
+.fld{display:flex;flex-direction:column;gap:3px;font-weight:700;font-size:13px;margin-bottom:8px}
+.fld input{font:600 15px "Alegreya Sans";padding:6px 8px;border-radius:5px;border:1px solid #8a6a44;background:#fff8e6}
+.chk{display:flex;gap:6px;align-items:center;margin:6px 0;font-size:14px}
+.code{font:800 22px monospace;letter-spacing:3px;color:#7a1b10;background:#fff8e6;padding:2px 8px;border-radius:5px;user-select:all;-webkit-user-select:all}
+.plist div{display:flex;align-items:center;gap:8px;padding:3px 6px;margin:2px 0;background:rgba(255,248,225,.6);border-radius:5px;font-weight:700}
+.plist i{width:14px;height:14px;border-radius:50%;display:inline-block;box-shadow:0 0 0 1px #000}
+.mapgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-bottom:8px}
+.mapcard{cursor:url(assets/ui/cur_ptr.png) 1 1,pointer;border:2px solid rgba(80,40,10,.25);border-radius:6px;padding:3px;background:rgba(255,248,225,.55);display:flex;flex-direction:column;font:700 12px Cinzel,serif;color:#3a1a08;transition:transform .12s}
+.mapcard:hover{transform:translateY(-1px);border-color:#a0521c}.mapcard.on{border-color:#8a1c0c;background:rgba(255,226,170,.95);box-shadow:0 0 0 2px rgba(138,28,12,.25)}
+.mapcard canvas{width:100%;display:block;border-radius:4px;background:#120c06}.mapcard small{font:600 10px system-ui;color:#6a4a2a}
+#mapPrev{width:100%;display:block;border-radius:8px;background:#120c06;box-shadow:inset 0 0 0 2px #3a2010}
+.slot{display:grid;grid-template-columns:18px 20px 1fr 78px;gap:6px;align-items:center;margin:4px 0;padding:4px 6px;background:rgba(255,248,225,.6);border-radius:6px}
+.slot .sn{font:800 13px Cinzel,serif;color:#4a1a0c}.slot i.col{width:18px;height:18px;border-radius:50%;box-shadow:0 0 0 2px #1a0f06;cursor:url(assets/ui/cur_ptr.png) 1 1,pointer}
+.slot select{font:600 12px system-ui;padding:3px;border-radius:4px;border:1px solid #8a6a40;background:#fff8e8;min-width:0}
+.lorddesc{margin:-2px 0 4px 44px;font-size:11px}
+.saverow{display:flex;gap:6px;align-items:center;margin:3px 0;padding:4px 6px;background:rgba(255,248,225,.6);border-radius:6px;text-align:left}.saverow span{flex:1;font-size:12px}
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.sl{display:grid;grid-template-columns:150px 1fr 64px;align-items:center;gap:8px;margin:3px 0;font-size:13px;font-weight:700}
+.sl input{width:100%}
+.sl output{text-align:right;font-weight:800}
+.srow{display:grid;grid-template-columns:160px 1fr;align-items:center;margin:8px 0;font-weight:700}
+#zoomBtns{position:absolute;right:6px;bottom:6px;display:flex;flex-direction:column;gap:4px;z-index:2}
+#zoomBtns button{width:28px;height:28px;border-radius:50%;border:1px solid #1a0f06;font:800 17px "Alegreya Sans";color:#fbe9c0;background:linear-gradient(#6b4524,#3e2612);cursor:url(assets/ui/cur_ptr.png) 1 1,pointer;line-height:1}
+#mmwrap{position:relative}
+.screen .lobby{position:relative}
+.dis{opacity:.55;pointer-events:none}
+.lord{align-items:flex-start;background:rgba(255,248,225,.5);border-radius:6px;padding:4px 6px;margin:3px 0}
+.lord small{color:var(--ink2);font-size:12px}
+.lord input{margin-top:4px}
+
+kbd{font:700 11px monospace;background:#fff7e2;border:1px solid #8a6a44;border-bottom-width:2px;border-radius:3px;padding:0 4px}
+
+/* ===== V14: classic carved UI – wooden plates, sandstone tablets, parchment; no modern rounded cards ===== */
+.btn{border:7px solid transparent;border-radius:0;border-image:url(assets/ui/btn_wood.png) 40 fill / 7px stretch;background:none;box-shadow:none;
+  padding:1px 8px;font:700 13px Cinzel,serif;letter-spacing:.02em;color:#f6e2b0;text-shadow:0 1px 0 #000,0 0 3px #000;min-height:30px;transition:filter .08s,transform .05s}
+.btn:hover{background:none;filter:brightness(1.22) saturate(1.1)}
+.btn:active{transform:translateY(1px);filter:brightness(.85)}
+.btn.on{background:none;border-image:url(assets/ui/btn_stone.png) 40 fill / 7px stretch;color:#3a1a08;text-shadow:0 1px 0 rgba(255,240,200,.7);filter:drop-shadow(0 0 4px rgba(255,200,80,.8))}
+.btn:disabled{opacity:.5;filter:grayscale(.7) brightness(.8)}
+.btn:disabled:hover{filter:grayscale(.7) brightness(.8)}
+.btn.red{background:none;border-image:url(assets/ui/btn_wood.png) 40 fill / 7px stretch;color:#ffc4b0;filter:sepia(.4) hue-rotate(-25deg) saturate(1.6)}
+.seg{border-radius:0;box-shadow:none;gap:2px;overflow:visible}
+.seg button{border:6px solid transparent;border-image:url(assets/ui/btn_wood.png) 40 fill / 6px stretch;background:none;font:700 12px Cinzel,serif;color:#f6e2b0;text-shadow:0 1px 0 #000;padding:2px 2px}
+.seg button:hover{filter:brightness(1.2)}
+.seg button.on{background:none;border-image:url(assets/ui/btn_stone.png) 40 fill / 6px stretch;color:#3a1a08;text-shadow:none;filter:drop-shadow(0 0 3px rgba(255,200,80,.8))}
+#zoomBtns button{border:5px solid transparent;border-image:url(assets/ui/btn_wood.png) 40 fill / 5px stretch;background:none;border-radius:0}
+.tool{border:7px solid transparent;border-image:url(assets/ui/btn_wood.png) 40 fill / 7px stretch;background:none;border-radius:0;padding:0 6px}
+.tool.on{outline:none;border-image:url(assets/ui/btn_stone.png) 40 fill / 7px stretch;color:#3a1a08;text-shadow:none}
+/* build menu: sprites stand directly on the parchment like in the original, no white cards */
+#btns{border-radius:0;gap:2px}
+.bb{background:none;border-radius:0;box-shadow:none;border:0;width:84px}
+.bb:hover{background:radial-gradient(ellipse at 50% 60%,rgba(255,230,160,.65),transparent 70%);transform:none}
+.bb.sel{background:radial-gradient(ellipse at 50% 60%,rgba(255,200,90,.8),transparent 72%);box-shadow:none}
+.bb b{color:#3a1a08;text-shadow:0 1px 0 rgba(255,245,215,.8)}
+.bb img{filter:drop-shadow(1px 3px 2px rgba(60,30,5,.45))}
+.uchip{background:none;border-radius:0;border-bottom:1px solid rgba(90,55,25,.35)}
+.uchip:hover{background:radial-gradient(ellipse at 50% 40%,rgba(255,230,160,.7),transparent 72%)}
+.stock{background:none;border-radius:0;border-bottom:1px solid rgba(90,55,25,.3)}
+#storeTip .st-grid div{background:none;border-radius:0;border:1px solid rgba(90,55,25,.2)}
+.slot{background:rgba(120,80,40,.12);border-radius:0;border-top:1px solid rgba(255,245,215,.6);border-bottom:1px solid rgba(90,55,25,.35)}
+.slot select,select{font:700 12px "Alegreya Sans",serif;color:#3a1a08;border-radius:0;border:1px solid #6a4a28;background:#f3e3bd url(assets/ui/parchment.jpg) 0 0/200px;box-shadow:inset 0 1px 2px rgba(60,30,10,.35)}
+.mapcard{border-radius:0;background:rgba(120,80,40,.1)}
+.mapcard canvas{border-radius:0}
+.frame{border-radius:2px}
+#info,#mmwrap,#btns{border-radius:2px}
+#info::-webkit-scrollbar{width:9px}#info::-webkit-scrollbar-thumb{background:#6b4524;border:2px solid #efdfb8}
+.lordrow{display:flex;gap:8px;align-items:center;margin:-1px 0 5px 26px;padding:3px;background:rgba(20,10,4,.08)}
+.lordrow img{width:58px;height:58px;object-fit:cover;box-shadow:0 0 0 2px #1a0f06,0 0 0 4px #b8862a,0 0 0 5px #1a0f06;flex:none}
+.lordrow b{font:800 13px Cinzel,serif;color:#4a1a0c}.lordrow small{font-size:11px;color:#5b3f22;line-height:1.15;display:block}
+.btn.sm{border-width:4px;border-image-width:4px;min-height:20px;padding:0 5px;font-size:11px}
+.uchip.rec{width:82px;font-size:10px;line-height:1.05;text-align:center}.uchip.rec img{height:38px}.uchip.rec b{font-size:10.5px;min-height:22px;display:flex;align-items:center}.uchip.rec .m{font-size:10px}
+.uchip.rec .rb{display:flex;gap:1px;margin-top:2px}
+.ledger{width:100%;border-collapse:collapse;font-size:12.5px}.ledger th{font:700 11px Cinzel,serif;color:#4a1a0c;border-bottom:1px solid rgba(90,55,25,.4);padding:2px 6px}.ledger td{padding:1px 6px;text-align:right;border-bottom:1px solid rgba(90,55,25,.15)}.ledger td:first-child{text-align:left}
+
+/* scribe's book: readable numbers on two light parchment pages (no perspective tilt) */
+.sc-book{left:3%;right:3%;bottom:5%;transform:none;gap:4px;align-items:stretch}
+.sc-page{width:49%;padding:4px 2px 5px;border-radius:3px 3px 6px 6px;background:linear-gradient(180deg,rgba(250,238,205,.96),rgba(232,212,165,.96));box-shadow:0 2px 4px rgba(0,0,0,.5),inset 0 0 6px rgba(120,80,30,.35);color:#2a1608;font:800 15px Cinzel,serif;line-height:1.05;gap:1px;justify-content:center}
+.sc-page small{font:800 9.5px "Alegreya Sans",sans-serif;letter-spacing:.04em;opacity:1;color:#6a4520}
+.sc-pop{font-size:30px;line-height:1}
+.sc-page #scribeTrend{font:800 14px Cinzel,serif}
+.sc-page .pos,.sc-pop.pos{color:#1f6312}.sc-page .neg,.sc-pop.neg{color:#9a1c10}
+@media (max-width:1100px){.sc-pop{font-size:22px}.sc-page{font-size:12px}.sc-page small{font-size:8.5px}}
+/* painted cursors everywhere */
+html,body{cursor:url(assets/ui/cur_ptr.png) 1 1,default}
+button,select,label,a,.btn,.tool,.cat,.bb,[data-b]{cursor:url(assets/ui/cur_ptr.png) 1 1,pointer}
+button:disabled,.btn.off{cursor:url(assets/ui/cur_no.png) 16 16,not-allowed}
+/* painted command buttons */
+.cmdbar{display:flex;gap:5px;align-items:center;margin:6px 0 2px;flex-wrap:wrap}
+.cmdbar .sep{width:2px;align-self:stretch;background:linear-gradient(#0000,#6b4a2a,#0000);margin:0 3px}
+.ibtn{width:44px;height:44px;padding:0;border:2px solid #4a2e14;border-radius:5px;background:#2a1a0c;box-shadow:inset 0 0 0 1px #c9a25a55,0 2px 3px #0007;cursor:url(assets/ui/cur_ptr.png) 1 1,pointer;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;transition:transform .08s,filter .12s}
+.ibtn img{width:100%;height:100%;display:block}
+.ibtn:hover{filter:brightness(1.15);transform:translateY(-1px)}
+.ibtn.on{border-color:#f3d27a;box-shadow:0 0 0 2px #f3d27a88,0 0 10px #f3d27a77}
+.ibtn:disabled{filter:grayscale(1) brightness(.6);cursor:url(assets/ui/cur_no.png) 16 16,not-allowed}
+.ibtn.wide{width:auto;padding-right:10px;gap:6px;color:#f3e2b8;font:700 13px "Alegreya Sans",sans-serif}
+.ibtn.wide img{width:40px;height:40px}
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="top" class="tex-wood">
+  <span class="r" data-tip="Gold"><img src="assets/ui/icon_gold.png" alt=""><span id="r-gold">0</span></span>
+  <span class="r" data-tip="Holz"><img src="assets/ui/icon_wood.png" alt=""><span id="r-wood">0</span></span>
+  <span class="r" data-tip="Stein"><img src="assets/ui/icon_stone.png" alt=""><span id="r-stone">0</span></span>
+  <span class="r" data-tip="Eisen"><img src="assets/ui/icon_iron.png" alt=""><span id="r-iron">0</span></span>
+  <span class="r" data-tip="Nahrung (Äpfel, Fleisch, Käse, Brot)"><img src="assets/ui/icon_food.png" alt=""><span id="r-food">0</span></span>
+  <span class="r" data-tip="Bier"><img src="assets/ui/icon_ale.png" alt=""><span id="r-ale">0</span></span>
+  <span class="r" data-tip="Waffen (alle Sorten)"><img src="assets/ui/icon_weapons.png" alt=""><span id="r-weapons">0</span></span>
+  <span class="r" data-tip="Kühe"><img src="assets/ui/icon_cows.png" alt=""><span id="r-cows">0</span></span>
+  <span class="r" data-tip="Bauern / Wohnraum"><img src="assets/ui/icon_people.png" alt=""><span id="r-pop">0</span></span>
+  <span class="r" data-tip="Beliebtheit"><img src="assets/ui/icon_pop.png" alt=""><span id="pop">50</span></span>
+  <span class="sp"></span>
+  <span class="clock" id="month"></span>
+  <span class="clock" id="atk"></span>
+</div>
+
+<div id="panel" class="tex-stone">
+  <div id="mmwrap" class="frame"><canvas id="mini" width="178" height="178"></canvas><div id="zoomBtns"><button id="zIn" title="Hineinzoomen (+)">+</button><button id="zOut" title="Herauszoomen (−)">−</button></div></div>
+  <div id="center">
+    <div id="cats"></div>
+    <div id="btns" class="tex-parch frame"></div>
+    <div id="hint"></div>
+  </div>
+  <div id="info" class="tex-parch frame"></div>
+  <div id="scribe" class="frame" onclick="openHall()"><img id="scribeImg" src="assets/ui/scribe_neutral.png" alt="Schreiber" data-m="neutral">
+    <div class="sc-book"><div class="sc-page"><small>Beliebtheit</small><b id="scribePop" class="sc-pop">–</b><span id="scribeTrend"></span></div>
+    <div class="sc-page"><small>Volk</small><b id="scribePeas">–</b><small>Gold</small><b id="scribeGold">–</b></div></div></div>
+</div>
+
+<div id="log"></div>
+<div id="tactics" class="hidden tex-wood frame"></div>
+<div class="modal hidden" id="pause">
+  <div class="card tex-parch frame" style="max-width:360px;width:90vw;text-align:center">
+    <h2>Pause</h2>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+      <button class="big" onclick="closePause()">Fortsetzen</button>
+      <button class="btn" onclick="document.querySelector('#settings').classList.remove('hidden')">Einstellungen</button>
+      <button class="btn" onclick="document.querySelector('#help').classList.remove('hidden')">Steuerung</button>
+      <div id="saveListGame"></div>
+      <button class="btn red" onclick="if(confirm('Wirklich aufgeben?')) surrender()">Aufgeben</button>
+      <button class="btn" onclick="if(confirm('Zurück zum Hauptmenü? Der Spielstand geht verloren.')) location.reload()">Zurück zum Hauptmenü</button>
+    </div>
+  </div>
+</div>
+<div id="tip"></div>
+<div id="storeTip" class="tex-parch frame" style="display:none"></div>
+
+<div class="modal hidden" id="hall">
+  <div class="box tex-parch frame">
+    <div class="hero" style="background-image:url(assets/ui/throne.jpg)"><h2>Der Bergfried</h2></div>
+    <button class="btn x" id="hallClose">Schließen ✕</button>
+    <div class="body" id="hallBody"></div>
+  </div>
+</div>
+
+<div class="screen" id="start" style="background-image:url(assets/title.jpg)">
+  <h1>Kreuzfeste</h1><div class="subtitle">Herrscher der Wüste</div>
+  <p id="tagline">Errichte deine Burg im Heiligen Land, führe dein Volk durch Dürre und Krieg – und trotze den Herrschern der Wüste.</p>
+  <div class="lobby tex-parch frame">
+    <div class="lcol">
+      <h2>Spiel</h2>
+      <label class="fld">Dein Name <input id="pname" maxlength="16" value="Burgherr"></label>
+      <div class="seg" id="modeSeg"><button data-m="single" class="on">Einzelspieler</button><button data-m="host">Spiel hosten</button><button data-m="join">Beitreten</button></div>
+      <div id="joinBox" class="hidden" style="margin-top:8px">
+        <label class="fld">Spiel-Code <input id="jcode" maxlength="5" placeholder="z. B. K7Q2M" style="text-transform:uppercase"></label>
+        <button class="btn" id="joinBtn">Verbinden</button>
+      </div>
+      <div id="hostBox" class="hidden" style="margin-top:8px">
+        <div>Spiel-Code für deine Freunde: <b id="hcode" class="code">…</b></div>
+        <div class="m">Freunde wählen „Beitreten“ und geben diesen Code ein.</div>
+      </div>
+      <div id="netStatus" class="m"></div>
+      <div id="plist" class="plist" style="display:none"></div>
+      <div id="allySeg" style="display:none"></div><div id="lordList" style="display:none"></div>
+      <h3 style="margin-top:12px">Spielstand laden</h3>
+      <div id="saveListLobby"></div>
+    </div>
+    <div class="lcol">
+      <h2>Karte</h2>
+      <div id="mapGrid" class="mapgrid"></div>
+      <canvas id="mapPrev" width="420" height="214"></canvas>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:6px"><b id="mapName" style="font:800 15px Cinzel,serif;color:#4a1a0c;flex:1"></b><button class="btn" id="reseed" title="Gleicher Kartentyp, neue Landschaft">Neue Variante</button></div>
+      <div id="mapDesc" class="m"></div>
+    </div>
+    <div class="lcol">
+      <h2>Burgen &amp; Teams</h2>
+      <div id="slots"></div>
+      <div class="srow" style="margin:4px 0">Kartengröße <select id="cfgSize"></select></div>
+      <label class="chk"><input type="checkbox" id="cfgExtreme"> <b>Extreme</b>: riesige Heere, Katapulte ab der 2. Welle</label>
+      <div class="startcfg">
+      <h3 style="margin-top:10px">Startbedingungen</h3>
+      <div class="presets"><button class="btn" data-p="classic">Klassisch</button><button class="btn" data-p="rich">Reicher Start</button><button class="btn" data-p="war">Kriegsherr</button><button class="btn" data-p="extreme">Extreme</button></div>
+      <div id="sliders"></div>
+      </div>
+    </div>
+  </div>
+  <button class="big" id="go">Spiel beginnen</button>
+</div>
+
+<div class="modal hidden" id="help">
+  <div class="card tex-parch frame" style="max-width:760px">
+    <h2>Steuerung</h2>
+    <ul>
+      <li><b>Ansicht:</b> <kbd>Leertaste</kbd> flache Ansicht (Mauern niedrig, Truppen dahinter anklickbar), <kbd>V</kbd> gedrückt halten = kurz hinter Mauern schauen, <kbd>Tab</kbd> blendet die Leiste aus, <kbd>P</kbd> Pause, <kbd>Esc</kbd> Pausenmenü.</li>
+      <li><b>Schnellwahl:</b> <kbd>B</kbd> Kaserne, <kbd>N</kbd> Söldnerzelt, <kbd>M</kbd> Markt, <kbd>G</kbd> Kornspeicher. <b>Tor in Mauer:</b> Torhaus einfach auf die eigene Mauer setzen.</li>
+      <li><b>Kamera:</b> WASD / Pfeiltasten · Trackpad: zwei Finger schieben = verschieben, zusammenziehen = zoomen · Mausrad zoomt · rechte oder mittlere Maustaste gedrückt ziehen = verschieben · Zoom-Knöpfe an der Minikarte · <kbd>H</kbd> springt zur Burg.</li>
+      <li><b>Bauen:</b> Kategorie → Gebäude → Linksklick setzt (Bau-Modus bleibt aktiv). <b>Mauern ziehen</b> mit gedrückter Maustaste, mit <kbd>Shift</kbd> als Rechteck. Rechtsklick / <kbd>Esc</kbd> beendet. Rote Felder zeigen den Grund am Mauszeiger.</li>
+      <li><b>Truppen wie im Klassiker:</b> Linksklick oder Rahmen wählt aus · dann <b>Linksklick auf den Boden = dorthin marschieren</b> · Linksklick auf Feind = angreifen · Linksklick auf eigene Mauer/Turm = Wehrgang besteigen · <b>Rechtsklick = Auswahl aufheben</b>.</li>
+      <li><kbd>T</kbd> Angriffsbewegung · <kbd>X</kbd> Halt · <kbd>C</kbd> Kamera auf Auswahl · <kbd>Strg</kbd>+<kbd>1–9</kbd> Gruppe speichern, <kbd>1–9</kbd> abrufen · Doppelklick wählt alle dieses Typs.</li>
+      <li><b>Bergfried:</b> anklicken oder <kbd>K</kbd> → Rationen, Steuern, Vorräte. <kbd>Entf</kbd> reißt ab. <kbd>+</kbd>/<kbd>−</kbd> zoomen. Im Extreme-Modus rechts die Taktikleiste (Pfeilhagel, Heilung, Verstärkung, Goldsegen, Steinhagel).</li>
+      <li><b>Belagerung:</b> Leiterträger auf eine feindliche Mauer schicken – dann klettern deine Truppen hinauf. Rammböcke zerschlagen Tore. Assassinen klettern über Mauern. Burggraben, Pechgraben und Fallgruben unter „Burg“.</li>
+      <li><b>Wirtschaft:</b> Weizen → Mühle → Bäckerei (Brot), Hopfen → Brauerei → Schenke (Bier, +Beliebtheit). Gärten und Pranger ändern den Furcht-Faktor.</li>
+      <li><b>Katapulte:</b> in der Belagerungswerkstatt bauen. Munition wählen: Stein, Brandbombe, Ölbombe oder Kuhkadaver (Seuche, braucht Kühe von der Rinderfarm).</li>
+    </ul>
+    <button class="big" id="helpClose">Weiter</button>
+  </div>
+</div>
+
+<div class="modal hidden" id="settings">
+  <div class="card tex-parch frame" style="max-width:520px;width:92vw">
+    <h2>Einstellungen</h2>
+    <div class="srow">Musik <input type="range" id="volMusic" min="0" max="100" value="45"></div>
+    <div class="srow">Shisha &amp; Umgebung <input type="range" id="volAmb" min="0" max="100" value="35"></div>
+    <div class="srow">Stimmen <input type="range" id="volVoice" min="0" max="100" value="90"></div>
+    <div class="srow">Effekte <input type="range" id="volSfx" min="0" max="100" value="60"></div>
+    <label class="chk"><input type="checkbox" id="optEdge"> Kamera am Bildschirmrand verschieben</label>
+    <label class="chk"><input type="checkbox" id="optWheelPan"> Mausrad verschiebt (statt zu zoomen)</label>
+    <div class="srow">Scrolltempo <input type="range" id="optScroll" min="40" max="300" value="100"></div>
+    <div class="srow">Zoomtempo <input type="range" id="optZoom" min="40" max="250" value="100"></div>
+    <button class="big" id="setClose">Fertig</button>
+  </div>
+</div>
+
+<div class="screen hidden" id="end" style="background:rgba(10,6,3,.78)">
+  <h1 id="endTitle"></h1>
+  <p id="endText"></p>
+  <div id="endStats" class="card tex-parch endstats"></div>
+  <div><button class="big" id="endWatch">Weiter zuschauen</button><button class="big" onclick="location.reload()">Neues Spiel</button></div>
+</div>
+
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="game.js?v=66"></script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+WÜSTENFESTE – Burgenbau-Strategie in der Wüste
+==============================================
+
+Starten
+-------
+Mac:      Doppelklick auf "Kreuzfeste starten (Mac).command"
+          (beim ersten Mal: Rechtsklick > Öffnen, falls macOS warnt)
+Windows:  Doppelklick auf "Kreuzfeste starten (Windows).bat"
+Alternativ: index.html direkt im Browser (Chrome, Edge, Safari, Firefox) öffnen.
+
+Mehrspieler
+-----------
+Alle Spieler brauchen diesen Ordner und eine Internetverbindung.
+Einer wählt "Spiel hosten" und gibt den 5-stelligen Code weiter,
+die anderen wählen "Beitreten" und tippen den Code ein.
+
+Steuerung (Kurzfassung)
+-----------------------
+Truppen auswählen, dann Linksklick auf das Ziel. Rechtsklick hebt die Auswahl auf.
+WASD/Pfeiltasten oder rechte Maustaste ziehen = Karte verschieben, Mausrad = Zoom.
+Im Spiel unter "?" steht die komplette Steuerung.
+
+Belagerung (neu)
+----------------
+Ingenieursgilde: bildet Ingenieure aus (30 Gold + 1 Bauer).
+  Ingenieure auswählen > im Infofeld ein Gerät wählen > Zelt auf freien Boden setzen.
+  Im Zelt bauen die Ingenieure Katapult, Tribok, Rammbock, Belagerungsturm
+  oder Schutzschild. Danach steigen sie als Besatzung ein.
+  Ohne volle Besatzung bewegt sich ein Gerät nicht und schießt nicht.
+  "Besatzung aussteigen" holt die Ingenieure heraus. Ingenieure auswählen
+  und auf ein Gerät klicken = wieder einsteigen. Triboks sind ortsfest.
+Tunnelgräbergilde: bildet Tunnelgräber aus (30 Gold + 1 Bauer).
+  Auf eine feindliche Mauer, einen Turm oder ein Tor klicken: Sie graben sich
+  darunter und bringen sie zum Einsturz. Unter Wasser, Fels und Burggräben
+  kann nicht gegraben werden.
+
+Söldnerposten (dunkles Lederzelt, Menü "Militär")
+--------------------------------------------------
+Arabischer Bogenschütze 75, Sklave 5, Schleuderer 12, Meuchelmörder 60,
+Berittener Bogenschütze 80, Arabischer Schwertkämpfer 80, Feuerwerfer 100 Gold
+– jeweils + 1 freier Bauer, keine Waffen nötig.
+
+Rüstungen (neu, Menü "Waffen")
+------------------------------
+Gerber: 1 Kuh (Rinderfarm) → 3 Lederrüstungen – für Streitkolbenkämpfer und Armbrustschützen.
+Rüstungsschmied: 1 Eisen → 1 Metallrüstung – für Pikeniere, Schwertkämpfer, Ritter.
+
+Kassenbuch: im Bergfried (K) unten – jede Ware mit Bestand, unterwegs, Zugang/Abgang und Ursache.
+Felder wachsen sichtbar: Acker → Keimlinge → grün → reif (ohne Arbeiter steht das Wachstum still).
+
+KI-Gegner (neu): bauen ihre Wirtschaft selbst auf – nach eigenem Bauplan je Persönlichkeit,
+mit echten Kosten, Nahrung, Werkstätten und Markt. Soldaten werden aus ihren Bauern und
+ihren eigenen Waffen rekrutiert. Späherbericht im Bergfried (K). Debug: index.html?aidebug
+
+Lord-Persönlichkeiten (neu): Jeder Lord ist ein Satz eigener Charakterwerte (PERSONA in game.js):
+Steuerspanne und Beliebtheitsgrenzen, Rationen, Farmen und Betriebe je Bevölkerung, Vorräte,
+Werkstatt-Vorlieben, Hauswache, Überfälle, Angriffswellen, Zielwahl und Belagerungsgeräte.
+Die KI hat dieselbe Beliebtheit wie du: hohe Steuern kosten sie Bauern, Bier und Brot bringen neue.
+  Emir Kadar      ausgewogen – mittlere Steuern, gelegentliche Überfälle, greift den Nächsten an
+  Wesir Malik     gierig – hohe Steuern, viel Eisen, früh Katapulte und Rammböcke, greift den Reichsten an
+  Scheich Tarik   Volksfreund – hält sein Volk mit Bier bei Laune, ständig Plünderer, greift den Schwächsten an
+  Fürstin Zahra   sparsam – volle Kornspeicher, starke Hauswache mit Graben, seltene riesige Angriffe
+
+Leben auf der Karte (neu): Gazellenherden grasen, fliehen und vermehren sich. Jäger pirschen
+sich an echte Tiere heran, schießen, zerlegen den Kadaver und tragen das Fleisch heim.
+Werkstätten rauchen, wenn sie arbeiten.
+Jedes eigene Gebäude antwortet beim Anklicken mit seinem Klang.
+
+Burgbau (neu):
+  Torhaus und Großes Torhaus – öffnen sich von selbst für Eure Leute, nie für den Feind. Anklicken: verriegeln.
+  Burggraben + Zugbrücke – Zugbrücke auf den eigenen Graben ziehen, anklicken: hochziehen/herablassen.
+  Zinnenmauer – niedrige Brustwehr vor der hohen Mauer. Mauern in 1, 2 oder 3 Reihen ziehen (Stärke im Baumenü).
+  Türme: Turm, Wachturm (sehr hoch, +5 Reichweite), Großer Turm (trägt Ballista oder Mangonel, ein Ingenieur bemannt es).
+  Feuerbecken – auf Mauer/Turm/Boden. Bogenschützen daneben schießen Brandpfeile; nur so entzündet sich der Pechgraben.
+  „Die Burg ist geschlossen“ – der Ratgeber meldet, wenn kein Weg mehr von außen hineinführt, und wenn eine Lücke entsteht.
+Wirtschaft (neu): Ochsengespann – Ochsen holen Stein und Erz vom Haufen am Steinbruch/an der Mine (8 Stein je Fahrt).
+  Brunnen mit Wasserträger – löscht Brände mit Eimern. Apotheke – der Heiler heilt kranke Bauern.
+Religion (neu): Kapelle → Kirche → Kathedrale. Jede Stufe segnet mehr Bauern und hebt die Beliebtheit (bis +5).
+Werkstätten zeigen, welche Soldaten ihre Waren brauchen – anklicken bildet sie in der Kaserne aus.
+Brandstifter (Sklaven mit Fackel) zünden Häuser, Gärten und Höfe an – Brunnen-Wasserträger löschen, auch bei der KI.
+Rotes Zeichen über Gebäuden = kein Arbeiter (es fehlen freie Bauern). Zzz = der Arbeiter wartet/schläft.
+Beschädigte Gebäude anklicken → Reparieren (Stein oder Holz, nicht wenn Feinde nahe sind).
+Truppenleiste: Haltung (Stellung halten / Verteidigen / Angriffslustig), Anhalten, Angriffsbewegung, Auflösen –
+  aufgelöste Soldaten werden wieder Bauern, ihre Waffen und Rüstungen kommen zurück in die Waffenkammer.
+Auf die Mauer: Truppen wählen, über die eigene Mauer fahren (Mauer-Zeiger) und klicken – jeder bekommt seinen Platz,
+  der Rest wartet an der Treppe.
+  Ringe zeigen, wohin die ausgewählten Truppen gehen – nur solange sie ausgewählt sind.
+Neue Bauern treten aus dem Bergfried, verneigen sich und gehen zum Lagerfeuer.
+Kornspeicher: offener, eckiger Hof mit sichtbaren Vorräten; weitere direkt daneben bauen.
+Trampelpfade: wo viel gelaufen wird, wird der Sand mit der Zeit ausgetreten.
+Einstellungen: Scrolltempo und Zoomtempo (werden gespeichert).
+
+Backlog 06.12. (neu):
+  Kartengröße im Menü: Klein 128 / Mittel 160 (Standard) / Groß 200 – größere Karten = Burgen weiter auseinander.
+  Mauern halten viel mehr aus: Fußsoldaten kratzen kaum daran, Katapulte, Triboke, Rammböcke und Tunnel brechen sie.
+  Tore richten sich nach der Mauer aus (oder vor dem Setzen mit R drehen); sie öffnen und schließen sich sichtbar,
+    verriegelte Tore zeigen ein Schloss.
+  Burggraben und Fallgruben nur direkt an der Burg (bis 4 Felder). Bauen ist gesperrt, solange feindliche Soldaten nahe sind.
+  Eigene Soldaten bleiben an ihrem Posten und jagen keine Feinde mehr quer über die Karte.
+  KI verteidigt sich: Alarm rekrutiert Verteidiger, die Wachen greifen Eindringlinge an, der Burgherr zieht sich zurück.
+  Belagerungsgeräte der KI entstehen immer in einem Zelt.
+  „Lager voll“ nur, wenn wirklich nichts mehr passt – mit Zahlen (z. B. 600 / 600).
+  Pech: schwarze Pechfelder auf der Karte → Pechsieder → Lager → Pechgräben (kosten 1 Pech je Feld).
+  Kleinerer Ochse, kleinerer Markt (2×2), Bergfried und Großer Turm in besseren Proportionen.
+
+Tests (für Entwickler): node tests/backlog.test.cjs · node tests/castle.test.cjs · node tests/persona.test.cjs · node tests/wildlife.test.cjs · node tests/ai.test.cjs · node tests/g0.test.cjs · node tests/siege.test.cjs · node tests/v15.test.cjs
