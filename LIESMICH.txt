@@ -134,3 +134,15 @@ Karteneditor: im Startmenü „✎ Karteneditor“. Gelände malen (Sand, Oase, 
   Leertaste + Ziehen verschiebt, Strg+Z macht rückgängig. Speichern legt die Karte im Browser ab; Export/Import als
   Datei zum Weitergeben. „Spielen“ wählt die Karte im Startmenü aus – auch für Mehrspieler (die Mitspieler bekommen
   die Karte automatisch vom Gastgeber).
+Karteneditor – zwei Modi: „Draufsicht“ (Landkarte zum schnellen Malen) und „🏰 Spielansicht“ (direkt in der Spielgrafik,
+  Werkzeuge unten wie beim Bauen: Gelände, Natur, Höhe, Burgplätze). In der Spielansicht: Linksklick/Ziehen malt,
+  Shift+Klick radiert, „Fläche räumen“ per Rahmen, „⚄ Automatisch“ erzeugt eine Landschaft aus einem Kartentyp.
+Abreißen: mit dem Abreißen-Werkzeug einen Rahmen ziehen – alle eigenen Gebäude darin werden abgerissen.
+Formationen (mehrere Einheiten gewählt): Haufen, Reihe, Schildwall (Nahkämpfer vorn, im Stand −30 % Pfeilschaden),
+  Locker (weit auseinander, −15 % Pfeilschaden). Gilt für den nächsten Marschbefehl.
+Kartenpings: Alt+Klick auf Karte oder Minikarte (oder Taste G) – Eure Verbündeten sehen eine Fahne.
+Diplomatie (Knopf oben, Taste J): Tribut an Gegner – ein Computer-Lord zieht sein Heer zurück und greift später an.
+  Nichtangriffspakt 5/10/20 Minuten – Computer verlangen Gold, Menschen müssen zustimmen.
+Spielmodus „Wirtschaftssieg“: wer zuerst das Wirtschaftsziel (Gold + Wert aller Waren) erreicht, gewinnt.
+  Mit Friedenszeit kombiniert: erst Aufbau, dann Schlacht.
+Hundezwinger (Burg): 4 Kriegshunde stürmen von selbst los, wenn ein Feind näher als 12 Felder kommt.
