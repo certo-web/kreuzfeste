@@ -2777,12 +2777,12 @@ function aiTeamTick(tm, dt) {
   }
 }
 const TACTICS = [
-  { id: 'volley', name: 'Pfeilhagel', cost: 20, r: 3, target: 1, desc: 'Ein Hagel aus Pfeilen auf ein Gebiet.' },
+  { id: 'volley', name: 'Pfeilhagel', cost: 20, r: 3, target: 1, desc: 'Ein dichter Pfeilhagel: schwerer Schaden an Truppen im Gebiet (auf Mauern weniger).' },
   { id: 'heal', name: 'Heilung', cost: 25, r: 4, target: 1, desc: 'Heilt eigene Truppen im Gebiet vollständig.' },
   { id: 'spears', name: 'Speerträger', cost: 30, target: 0, desc: '10 Speerträger erscheinen am Bergfried.' },
   { id: 'gold', name: 'Goldsegen', cost: 40, target: 0, desc: '+800 Gold in die Schatzkammer.' },
   { id: 'knights', name: 'Ritter', cost: 60, target: 0, desc: '5 Ritter erscheinen am Bergfried.' },
-  { id: 'rocks', name: 'Steinhagel', cost: 75, r: 3.2, target: 1, desc: 'Schwerer Steinhagel – trifft Truppen und Mauern.' },
+  { id: 'rocks', name: 'Steinhagel', cost: 75, r: 3.4, target: 1, desc: 'Felsbrocken fallen vom Himmel: vernichtet fast alle Truppen im Gebiet und schlägt Breschen in Mauern und Türme.' },
 ];
 function useTactic(team, c) {
   LCAUSE = 'Taktik';
@@ -2790,18 +2790,22 @@ function useTactic(team, c) {
   if (!CFG.extreme || !T_ || !tm || tm.charge < T_.cost) return;
   tm.charge -= T_.cost;
   const x = +c.x, y = +c.y, k = tm.keep, front = k ? freeNear(k.x + 5, k.y + 5, team) : { x, y };
-  if (T_.id === 'volley') { G.delayed.push({ t: G.t + 1.1, f: 'volley', x, y, team }); fxAdd({ type: 'rain', x, y, r: T_.r, life: 1.3 }); fxAdd({ type: 'snd', name: 'volley', x, y }); }
-  if (T_.id === 'rocks') { G.delayed.push({ t: G.t + 1.4, f: 'rocks', x, y, team }); fxAdd({ type: 'rockrain', x, y, r: T_.r, life: 1.6 }); fxAdd({ type: 'snd', name: 'catapult', x, y }); }
-  if (T_.id === 'heal') { for (const u of G.units) if (u.team === team && dist(u.x, u.y, x, y) < T_.r) { u.hp = u.maxhp; u.sick = 0; } fxAdd({ type: 'heal', x, y, r: T_.r, life: 1.2 }); }
-  if (T_.id === 'gold') tm.res.gold += 800;
+  if (T_.id === 'volley') { G.delayed.push({ t: G.t + 1.1, f: 'volley', x, y, team }); fxAdd({ type: 'rain', x, y, r: T_.r, life: 1.3 }); fxAdd({ type: 'snd', name: 'tac_volley', x, y }); }
+  if (T_.id === 'rocks') { G.delayed.push({ t: G.t + 1.4, f: 'rocks', x, y, team }); fxAdd({ type: 'rockrain', x, y, r: T_.r, life: 1.6 }); fxAdd({ type: 'snd', name: 'tac_rocks', x, y }); }
+  if (T_.id === 'heal') { for (const u of G.units) if (u.team === team && dist(u.x, u.y, x, y) < T_.r) { u.hp = u.maxhp; u.sick = 0; } fxAdd({ type: 'heal', x, y, r: T_.r, life: 1.2 }); fxAdd({ type: 'snd', name: 'tac_heal', x, y }); }
+  if (T_.id === 'gold') { LCAUSE = 'Taktik'; tm.res.gold += 800; fxAdd({ type: 'snd', name: 'tac_gold', team }); notify(team, 'Goldsegen: +800 Gold in der Schatzkammer.', 0, null, 0); }
+  if (T_.id === 'spears' || T_.id === 'knights') fxAdd({ type: 'snd', name: T_.id === 'knights' ? 'tac_knights' : 'tac_reinforce', x: front.x, y: front.y, team });
   if (T_.id === 'spears' || T_.id === 'knights') { for (let i = 0; i < (T_.id === 'spears' ? 10 : 5); i++) guard(spawnUnit(T_.id === 'spears' ? 'spearman' : 'knight', team, front.x + rnd(-1.5, 1.5), front.y + rnd(-1.5, 1.5))); notify(team, 'Verstärkung ist eingetroffen!', 0, 'adv_reinforce', 5, front); }
 }
 function delayedTick() {
   for (let i = G.delayed.length - 1; i >= 0; i--) {
     const e = G.delayed[i]; if (G.t < e.t) continue; G.delayed.splice(i, 1);
-    const r = e.f === 'volley' ? 3 : 3.2;
-    for (const u of G.units.slice()) if (hostile(u.team, e.team) && dist(u.x, u.y, e.x, e.y) < r) damage(u, e.f === 'volley' ? (u.L === 1 ? 20 : 45) : 120, { team: e.team, kind: 'p' });
-    if (e.f === 'rocks') { for (const b of G.buildings.slice()) if (hostile(b.team, e.team) && distToB(e.x, e.y, b) < r) damage(b, 160, { team: e.team }); for (let j = 0; j < 8; j++) fxAdd({ type: 'dust', x: e.x + rnd(-2, 2), y: e.y + rnd(-2, 2), z: 0, life: 1.2, r: 12 }); fxAdd({ type: 'snd', name: 'collapse', x: e.x, y: e.y }); }
+    const r = e.f === 'volley' ? 3 : 3.4;
+    for (const u of G.units.slice()) if (hostile(u.team, e.team) && dist(u.x, u.y, e.x, e.y) < r) {   // close to the centre hits hardest
+      const k = 1 - .35 * dist(u.x, u.y, e.x, e.y) / r;
+      damage(u, (e.f === 'volley' ? (u.L === 1 ? 35 : 85) * (armorClass(u) >= 2 ? .55 : 1) : 320) * k, { team: e.team, kind: 'p' });
+    }
+    if (e.f === 'rocks') { for (const b of G.buildings.slice()) if (hostile(b.team, e.team) && b.type !== 'keep' && distToB(e.x, e.y, b) < r) damage(b, WALK_Z[b.type] != null ? 480 : 300, { team: e.team }); for (let j = 0; j < 8; j++) fxAdd({ type: 'dust', x: e.x + rnd(-2, 2), y: e.y + rnd(-2, 2), z: 0, life: 1.2, r: 12 }); fxAdd({ type: 'snd', name: 'collapse', x: e.x, y: e.y }); }
   }
   if (CFG.extreme) for (const t of G.teams) if (t && t.alive && t.human) t.charge = Math.min(100, (t.charge || 0) + 1 / 30 * .45);
 }
@@ -2811,7 +2815,7 @@ function renderTactics() {
   box.classList.remove('hidden');
   const ch = Math.floor(me.charge || 0), key = ch + '|' + input.mode;
   if (box.dataset.k === key) return; box.dataset.k = key;
-  box.innerHTML = `<div class="tbar"><i style="height:${ch}%"></i></div><b>${ch}</b>` + TACTICS.map(t => `<button class="btn tac ${input.mode === 'tac:' + t.id ? 'on' : ''}" ${ch >= t.cost ? '' : 'disabled'} title="${t.desc}" onclick="tacticUI('${t.id}')">${t.name}<small>${t.cost}</small></button>`).join('');
+  box.innerHTML = `<div class="thead"><b>Taktik</b><span>${ch} / 100</span></div><div class="tbar"><i style="width:${ch}%"></i></div>` + TACTICS.map(t => `<button class="btn tac ${input.mode === 'tac:' + t.id ? 'on' : ''} ${ch >= t.cost ? 'ready' : ''}" ${ch >= t.cost ? '' : 'disabled'} title="${t.desc}" onclick="tacticUI('${t.id}')" style="--p:${Math.min(100, Math.round(ch / t.cost * 100))}%"><span>${t.name}</span><small>${ch >= t.cost ? '✓' : t.cost}</small></button>`).join('');
 }
 window.tacticUI = id => { const t = TACTICS.find(q => q.id === id); if (!t) return; if (t.target) { input.mode = 'tac:' + id; click(600); } else { issue({ k: 'tactic', id, x: 0, y: 0 }); click(700); } };
 function lordDied(team) {

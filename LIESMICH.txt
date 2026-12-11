@@ -152,3 +152,10 @@ Mauern werden jetzt als durchgehende Steinmauer mit Wehrgang und Zinnen gezeichn
   Tore passen automatisch. Beschädigte Mauern bekommen Risse und verlieren Zinnen; stark beschädigte Türme und Tore
   sehen zerschossen aus, eingestürzte Teile hinterlassen Trümmer.
 Hundezwinger: die Hunde sind im Zwinger zu sehen und laufen heraus, wenn ein Feind kommt (der Zwinger ist dann leer).
+Unterhaltung (Baumenü): Maibaum (25 Gold), Tanzbär (20), Gauklerbühne (45), Turnierplatz (150, 8×4 Felder, R dreht).
+  Ab und zu gibt es eine Vorstellung – danach lange Pause. Freie Bauern schauen zu. Bei Feinden in der Nähe fällt sie aus.
+  Hebt den Furcht-Faktor (Burgleben), höchstens zwei Plätze je Art zählen. Ein Hofnarr zieht durch jede Burg.
+Kriegshunde-Käfig (Burg): Gitter springt auf, wenn Feinde auf 12 Felder herankommen – die Hunde jagen nur Feinde.
+Zugbrücke: hochgezogen steht sie an der Seite von Tor/Mauer – in jeder Richtung.
+Extreme – Taktik-Leiste rechts: lädt sich auf; Pfeilhagel und Steinhagel treffen jetzt hart (Steinhagel vernichtet
+  Truppen im Kern und schlägt Breschen), jede Fähigkeit hat einen eigenen Klang.
