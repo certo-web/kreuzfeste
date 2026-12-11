@@ -210,8 +210,8 @@
   // ================================================================ map editor in game view
   // The world is shown with the real renderer; E.T and E.H are the very arrays the game draws, palms are mirrored into G.trees.
   const ISO = { tab: 0, start: null, down: false, last: null };
-  const ISO_TABS = [['Gelände', '⛰', TOOLS[0][1].map(q => q[0])], ['Natur', '🌴', ['tree', 'notree', 'clear']], ['Höhe', '◭', ['up', 'down', 'flat']], ['Burgplätze', '🏰', ['k0', 'k1', 'k2', 'k3']]];
-  const TOOL_NAME = Object.fromEntries([...TOOLS.flatMap(g => g[1].map(q => [q[0], q[1]])), ['clear', 'Fläche räumen (Rahmen ziehen)']]);
+  const ISO_TABS = [['Gelände', '⛰', TOOLS[0][1].map(q => q[0])], ['Natur', '🌴', ['tree', 'notree', 'clear']], ['Höhe', '◭', ['up', 'down', 'flat']], ['Burgplätze', '🏰', ['k0', 'k1', 'k2', 'k3']], ['Kopieren', '⧉', ['copy', 'paste']]];
+  const TOOL_NAME = Object.fromEntries([...TOOLS.flatMap(g => g[1].map(q => [q[0], q[1]])), ['clear', 'Fläche räumen (Rahmen ziehen)'], ['copy', 'Bereich kopieren (Rahmen ziehen)'], ['paste', 'Einfügen (klicken, R dreht)']]);
   function syncTrees(x0, y0, x1, y1) {
     for (let y = Math.max(0, y0); y <= Math.min(N - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(N - 1, x1); x++) {
       const i = y * N + x, o = G.occ[i];
@@ -240,15 +240,17 @@
     const c = $e('#cats'); c.innerHTML = '';
     ISO_TABS.forEach(([name, ic], i) => { const b = document.createElement('div'); b.className = 'cat' + (i === ISO.tab ? ' on' : ''); b.innerHTML = `<span style="font-size:22px;line-height:28px">${ic}</span><span>${name}</span>`; b.onclick = () => { ISO.tab = i; click(440); isoCats(); }; c.appendChild(b); });
     const tools = document.createElement('div'); tools.id = 'tools';
-    tools.innerHTML = `<div class="tool tex-wood" id="isoTop" data-tip="Zur Draufsicht wechseln">🗺 Draufsicht</div>`;
+    tools.innerHTML = `<div class="tool tex-wood" id="isoTop" data-tip="Zur Draufsicht (Landkarte) wechseln">🗺 Karte</div>`;
     c.appendChild(tools);
     $e('#isoTop').onclick = () => isoLeave('top');
     const box = $e('#btns'); box.innerHTML = '';
     for (const id of ISO_TABS[ISO.tab][2]) {
       const terr = TOOLS[0][1].find(q => q[0] === id), col = terr ? `rgb(${COLS[terr[2]].join(',')})` : id[0] === 'k' ? KCOL[+id[1]] : id === 'tree' ? '#3e6828' : id === 'notree' ? '#8a6a3a' : id === 'clear' ? '#c9a46a' : id === 'up' ? '#b89060' : id === 'down' ? '#6a5236' : '#a08a64';
-      const ic = { tree: '🌴', notree: '🪓', clear: '⬚', up: '▲', down: '▼', flat: '▬' }[id] || (id[0] === 'k' ? '🏰' : '');
+      const ic = { tree: '🌴', notree: '🪓', clear: '⬚', up: '▲', down: '▼', flat: '▬', copy: '⧉', paste: '⎘' }[id] || (id[0] === 'k' ? '🏰' : '');
       const el = document.createElement('div'); el.className = 'bb' + (E.tool === id ? ' sel' : '');
-      el.innerHTML = `<div style="width:44px;height:30px;margin:2px auto;border-radius:4px;border:1px solid #1a0f06;background:${col};display:flex;align-items:center;justify-content:center;font-size:18px;color:#fff;text-shadow:0 1px 2px #000">${ic}${id[0] === 'k' ? (+id[1] + 1) : ''}</div><b>${TOOL_NAME[id]}</b>`;
+      const icf = { tree: 'ed_palm', notree: 'ed_axe', clear: 'ed_clear', up: 'ed_hill', down: 'ed_valley', flat: 'ed_flat', copy: 'ed_copy', paste: 'ed_paste', k0: 'ed_keep', k1: 'ed_keep', k2: 'ed_keep', k3: 'ed_keep' }[id];
+      el.innerHTML = icf ? `<div style="position:relative;width:44px;height:40px;margin:0 auto"><img src="assets/ui/${icf}.png" alt="" style="width:40px;height:40px" onerror="this.outerHTML='<span style=&quot;font-size:22px&quot;>${ic}</span>'">${id[0] === 'k' ? `<b style="position:absolute;right:0;bottom:0;color:#fff;background:${KCOL[+id[1]]};border-radius:50%;width:16px;height:16px;font-size:11px;line-height:16px;text-align:center">${+id[1] + 1}</b>` : ''}</div><b>${TOOL_NAME[id]}</b>`
+        : `<div style="width:44px;height:30px;margin:2px auto;border-radius:4px;border:1px solid #1a0f06;background:${col};display:flex;align-items:center;justify-content:center;font-size:18px;color:#fff;text-shadow:0 1px 2px #000">${ic}</div><b>${TOOL_NAME[id]}</b>`;
       el.onclick = () => { E.tool = id; click(600); isoCats(); refreshInfo(); };
       box.appendChild(el);
     }
@@ -276,7 +278,8 @@
   function isoDown(e) {
     const p = input.hover; if (!p || p.x < 0 || p.y < 0 || p.x >= N || p.y >= N) return;
     pushUndo(); E.dirty = true;
-    if (E.tool === 'clear') { ISO.start = { ...p }; return; }
+    if (E.tool === 'clear' || E.tool === 'copy') { ISO.start = { ...p }; return; }
+    if (E.tool === 'paste') { pasteAt(p); return; }
     ISO.down = e.shiftKey ? 'erase' : 'paint'; ISO.last = p; isoPaint(p);
   }
   function isoPaint(p) {
@@ -287,7 +290,27 @@
     ISO.last = p; refresh(); isoKey = ''; refreshInfo();
   }
   function isoMove() { if (ISO.down && E.tool[0] !== 'k' && E.tool !== 'clear' && input.hover) { const p = input.hover; if (!ISO.last || p.x !== ISO.last.x || p.y !== ISO.last.y) isoPaint(p); } }
+  function copyArea(a, h) {   // terrain, heights and palms of a box go to the clipboard
+    const x0 = Math.max(0, Math.min(a.x, h.x)), x1 = Math.min(N - 1, Math.max(a.x, h.x)), y0 = Math.max(0, Math.min(a.y, h.y)), y1 = Math.min(N - 1, Math.max(a.y, h.y)), w = x1 - x0 + 1, hh = y1 - y0 + 1;
+    const T = new Uint8Array(w * hh), tr = new Uint8Array(w * hh), H = new Float32Array((w + 1) * (hh + 1));
+    for (let y = 0; y < hh; y++) for (let x = 0; x < w; x++) { T[y * w + x] = E.T[(y0 + y) * N + x0 + x]; tr[y * w + x] = E.trees[(y0 + y) * N + x0 + x]; }
+    for (let y = 0; y <= hh; y++) for (let x = 0; x <= w; x++) H[y * (w + 1) + x] = E.H[(y0 + y) * NH + x0 + x];
+    E.clip = { w, h: hh, T, tr, H, rot: 0 }; E.tool = 'paste'; isoCats(); msg('Kopiert: ' + w + ' × ' + hh + ' Felder – jetzt klicken zum Einfügen (R dreht).');
+  }
+  function clipAt(c, x, y) {   // read the clipboard turned by c.rot quarter turns
+    const r = c.rot & 3, W = r & 1 ? c.h : c.w, Hh = r & 1 ? c.w : c.h;
+    const [sx, sy] = r === 0 ? [x, y] : r === 1 ? [y, c.h - 1 - x] : r === 2 ? [c.w - 1 - x, c.h - 1 - y] : [c.w - 1 - y, x];
+    return { W, Hh, i: sy * c.w + sx, sx, sy };
+  }
+  function pasteAt(p) {
+    const c = E.clip; if (!c) return msg('Erst einen Bereich kopieren.', 1);
+    const W = c.rot & 1 ? c.h : c.w, Hh = c.rot & 1 ? c.w : c.h, x0 = p.x - (W >> 1), y0 = p.y - (Hh >> 1);
+    for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { const X = x0 + x, Y = y0 + y; if (X < 0 || Y < 0 || X >= N || Y >= N) continue; const q = clipAt(c, x, y); E.T[Y * N + X] = c.T[q.i]; E.trees[Y * N + X] = c.tr[q.i]; }
+    for (let y = 0; y <= Hh; y++) for (let x = 0; x <= W; x++) { const X = x0 + x, Y = y0 + y; if (X < 0 || Y < 0 || X > N || Y > N) continue; const q = clipAt({ ...c, w: c.w + 1, h: c.h + 1 }, x, y); E.H[Y * NH + X] = c.H[q.i]; }
+    syncTrees(x0 - 1, y0 - 1, x0 + W + 1, y0 + Hh + 1); refresh(); isoKey = ''; refreshInfo();
+  }
   function isoUp() {
+    if (ISO.start && input.hover && E.tool === 'copy') { copyArea(ISO.start, input.hover); ISO.start = null; return; }
     if (ISO.start && input.hover) {   // clear a whole area at once: sand, no palms, gentle ground
       const a = ISO.start, h = input.hover, x0 = Math.max(0, Math.min(a.x, h.x)), x1 = Math.min(N - 1, Math.max(a.x, h.x)), y0 = Math.max(0, Math.min(a.y, h.y)), y1 = Math.min(N - 1, Math.max(a.y, h.y));
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { E.T[y * N + x] = SAND; E.trees[y * N + x] = 0; }
@@ -302,10 +325,12 @@
     if (!h) return;
     if (ISO.start) { const a = ISO.start, x0 = Math.min(a.x, h.x), y0 = Math.min(a.y, h.y); tileDiamond(x0, y0, 1, 'rgba(0,0,0,0)', '#fff'); ctx.save(); ctx.setLineDash([6, 4]); tileRect(x0, y0, Math.abs(h.x - a.x) + 1, Math.abs(h.y - a.y) + 1, '#ffe08a'); ctx.restore(); return; }
     if (E.tool[0] === 'k') { tileDiamond(h.x - 2, h.y - 2, 4, 'rgba(255,240,180,.25)', KCOL[+E.tool[1]]); return; }
+    if (E.tool === 'paste' && E.clip) { const c = E.clip, W = c.rot & 1 ? c.h : c.w, Hh = c.rot & 1 ? c.w : c.h; ctx.save(); ctx.setLineDash([6, 4]); tileRect(h.x - (W >> 1), h.y - (Hh >> 1), W, Hh, '#9fe0ff'); ctx.restore(); return; }
     const r = E.size / 2;
     for (let y = Math.floor(h.y + .5 - r); y < h.y + .5 + r; y++) for (let x = Math.floor(h.x + .5 - r); x < h.x + .5 + r; x++) if (x >= 0 && y >= 0 && x < N && y < N && Math.hypot(x - h.x, y - h.y) <= r) tileDiamond(x, y, 1, 'rgba(255,240,200,.18)', null);
   }
-  function isoKeyFn(k) { if (k === 'undo') { const u = E.undo.pop(); if (u) { E.T.set(u.T); E.H.set(u.H); E.trees.set(u.trees); E.keeps = u.keeps; syncTrees(0, 0, N - 1, N - 1); refresh(); isoKey = ''; refreshInfo(); } } else if (k === 'Escape') { ISO.start = null; ISO.down = false; } }
+  function isoKeyFn(k) { if (k === 'r') { if (E.clip) { E.clip.rot = (E.clip.rot + 1) & 3; } return; } isoKeyFn0(k); }
+  function isoKeyFn0(k) { if (k === 'undo') { const u = E.undo.pop(); if (u) { E.T.set(u.T); E.H.set(u.H); E.trees.set(u.trees); E.keeps = u.keeps; syncTrees(0, 0, N - 1, N - 1); refresh(); isoKey = ''; refreshInfo(); } } else if (k === 'Escape') { ISO.start = null; ISO.down = false; } }
 
   window.KFEditor = { E, blank, fromTemplate, fromData, toData, validate, paint, open, isoEnter, isoLeave, isoCats, isoInfo, isoDown, isoMove, isoUp, isoDraw, isoKey: isoKeyFn };
   bind();

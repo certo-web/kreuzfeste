@@ -144,8 +144,8 @@ const B = {
   church2:    { name: 'Kirche', s: 4, hp: 800, cost: { stone: 40, gold: 500 }, req: 'church', desc: 'Zweite Stufe (braucht eine Kapelle). Segnet bis zu 50 Bauern, +1 Beliebtheit zusätzlich.', k: 0.95 },
   cathedral:  { name: 'Kathedrale', s: 5, hp: 1500, cost: { stone: 120, gold: 1000 }, req: 'church2', desc: 'Höchste Stufe (braucht eine Kirche). Segnet bis zu 120 Bauern, +2 Beliebtheit zusätzlich – Euer Volk ist tief religiös.', k: 1.0 },
   pitchrig:   { name: 'Pechsieder', s: 2, hp: 200, cost: { wood: 20 }, workers: 1, desc: 'Auf oder neben einem schwarzen Pechfeld bauen. Schöpft Pech und bringt es ins Lager – daraus werden Pechgräben.', k: 0.95, wood: 1 },
-  kennel:     { name: 'Hundezwinger', s: 2, hp: 250, cost: { wood: 10, gold: 100 }, spr: 'hunter', wood: 1, desc: 'Hält 4 Kriegshunde. Nähert sich ein Feind auf 12 Felder, stürmen sie von selbst los; nach dem Kampf kehren sie zurück. Neue Hunde wachsen nach (alle 40 s).', k: 0.82 },
-  outpost:    { name: 'Außenposten', s: 3, hp: 1500, cost: {}, spr: 'mercpost', nomenu: 1, wood: 1, desc: 'Feindliches Heerlager (Extreme): schickt in Abständen Truppen los, mit der Zeit immer mehr. Zerstören stoppt den Nachschub.', k: 0.88 },
+  kennel:     { name: 'Hundezwinger', s: 2, hp: 250, cost: { wood: 10, gold: 100 }, wood: 1, desc: 'Hält 4 Kriegshunde. Nähert sich ein Feind auf 12 Felder, stürmen sie von selbst los; nach dem Kampf kehren sie zurück. Neue Hunde wachsen nach (alle 40 s).', k: 0.82 },
+  outpost:    { name: 'Außenposten', s: 3, hp: 1500, cost: {}, nomenu: 1, wood: 1, desc: 'Feindliches Heerlager (Extreme): schickt in Abständen Truppen los, mit der Zeit immer mehr. Zerstören stoppt den Nachschub.', k: 0.88 },
   oxtether:   { name: 'Ochsengespann', s: 1, hp: 120, cost: { wood: 5 }, desc: 'Ein kleiner Unterstand zum Anbinden mit Heu und Tränke. Der Ochse holt Stein vom Steinbruch und Erz von der Mine – 12 Stein oder 6 Eisen je Fahrt. Ist sein Haufen voll, tragen die Arbeiter selbst.', k: 1.15, wood: 1 },
 };
 const BTYPES = Object.keys(B);
@@ -328,9 +328,9 @@ function lordVoice(team, key) {
 function maxHumans() { return (MAPS[CFG.map] || MAPS.oase).slots.length; }
 
 // ================================================================ images
-const SPRITES = ['stable', 'wheatfarm', 'mill', 'bakery', 'hopfarm', 'brewery', 'inn', 'garden', 'stocks', 'mercpost', 'ram', 'keep', 'stockpile', 'granary', 'armory', 'hovel', 'woodcutter', 'quarry', 'ironmine', 'orchard', 'hunter', 'market', 'fletcher', 'poleturner', 'blacksmith', 'church', 'barracks', 'wall', 'stairs', 'tower', 'gate', 'palm', 'rock', 'ironrock', 'shrub', 'dairy', 'siege', 'well', 'oilpot', 'catapult', 'cow', 'tunguild', 'siegetent', 'trebuchet', 'siegetower', 'mantlet', 'tanner', 'armourer', 'wheatfarm_0', 'wheatfarm_1', 'wheatfarm_2', 'hopfarm_0', 'hopfarm_1', 'hopfarm_2', 'orchard_0', 'orchard_1', 'orchard_2', 'gazelle_dead', 'cliff1', 'cliff2', 'cliff3', 'cliff4', 'gate_open', 'biggate', 'biggate_open', 'drawbridge', 'lowwall', 'lookout', 'greattower', 'brazier', 'apothecary', 'church2', 'cathedral', 'oxtether', 'mangonel', 'ballista', 'pitchrig'];
+const SPRITES = ['stable', 'wheatfarm', 'mill', 'bakery', 'hopfarm', 'brewery', 'inn', 'garden', 'stocks', 'mercpost', 'ram', 'keep', 'stockpile', 'granary', 'armory', 'hovel', 'woodcutter', 'quarry', 'ironmine', 'orchard', 'hunter', 'market', 'fletcher', 'poleturner', 'blacksmith', 'church', 'barracks', 'wall', 'stairs', 'tower', 'gate', 'palm', 'rock', 'ironrock', 'shrub', 'dairy', 'siege', 'well', 'oilpot', 'catapult', 'cow', 'tunguild', 'siegetent', 'trebuchet', 'siegetower', 'mantlet', 'tanner', 'armourer', 'wheatfarm_0', 'wheatfarm_1', 'wheatfarm_2', 'hopfarm_0', 'hopfarm_1', 'hopfarm_2', 'orchard_0', 'orchard_1', 'orchard_2', 'gazelle_dead', 'cliff1', 'cliff2', 'cliff3', 'cliff4', 'gate_open', 'biggate', 'biggate_open', 'drawbridge', 'lowwall', 'lookout', 'greattower', 'brazier', 'apothecary', 'church2', 'cathedral', 'oxtether', 'mangonel', 'ballista', 'pitchrig', 'kennel', 'outpost', 'wall_stone', 'wall_top', 'rubble', 'tower_dmg', 'gate_dmg', 'greattower_dmg', 'dog_walk', 'dog_attack', 'kennel_empty', 'biggate_dmg', 'ui/ping_flag'];
 const ENGINES = ['catapult', 'trebuchet', 'ram', 'siegetower', 'mantlet'];
-const ANIMS = { engineer: ['walk_se', 'walk_ne', 'work_se'], tunneler: ['walk_se', 'walk_ne', 'work_se'], knight: ['walk_se', 'walk_ne', 'attack_se'], templar: ['walk_se', 'walk_ne', 'attack_se'], monk: ['walk_se', 'walk_ne', 'attack_se'], arabarcher: ['walk_se', 'walk_ne', 'attack_se'], slinger: ['walk_se', 'walk_ne', 'attack_se'], horsearcher: ['walk_se', 'walk_ne', 'attack_se'], saracen: ['walk_se', 'walk_ne', 'attack_se'], firethrower: ['walk_se', 'walk_ne', 'attack_se'], crossbowman: ['walk_se', 'attack_se'], pikeman: ['walk_se', 'attack_se'], maceman: ['walk_se', 'attack_se'], desertwarrior: ['walk_se', 'attack_se'], firestarter: ['walk_se', 'attack_se'], assassin: ['walk_se', 'attack_se'], ladderman: ['walk_se'], peasant: ['walk_se', 'work_se'], archer: ['walk_se', 'attack_se'], spearman: ['walk_se', 'walk_ne', 'attack_se'], swordsman: ['walk_se', 'walk_ne', 'attack_se'], lord: ['walk_se', 'walk_ne', 'attack_se'] };
+const ANIMS = { engineer: ['walk_se', 'walk_ne', 'work_se'], tunneler: ['walk_se', 'walk_ne', 'work_se'], knight: ['walk_se', 'walk_ne', 'attack_se'], templar: ['walk_se', 'walk_ne', 'attack_se'], monk: ['walk_se', 'walk_ne', 'attack_se'], arabarcher: ['walk_se', 'walk_ne', 'attack_se'], slinger: ['walk_se', 'walk_ne', 'attack_se'], horsearcher: ['walk_se', 'walk_ne', 'attack_se'], saracen: ['walk_se', 'walk_ne', 'attack_se'], firethrower: ['walk_se', 'walk_ne', 'attack_se'], crossbowman: ['walk_se', 'walk_ne', 'attack_se'], pikeman: ['walk_se', 'walk_ne', 'attack_se'], maceman: ['walk_se', 'walk_ne', 'attack_se'], desertwarrior: ['walk_se', 'walk_ne', 'attack_se'], firestarter: ['walk_se', 'walk_ne', 'attack_se'], assassin: ['walk_se', 'walk_ne', 'attack_se'], ladderman: ['walk_se', 'walk_ne'], peasant: ['walk_se', 'walk_ne', 'work_se'], archer: ['walk_se', 'walk_ne', 'attack_se'], spearman: ['walk_se', 'walk_ne', 'attack_se'], swordsman: ['walk_se', 'walk_ne', 'attack_se'], lord: ['walk_se', 'walk_ne', 'attack_se'] };
 const IMG = {}, SHEET = {}, FLATSRC = {};
 function flatIcon(kind) {
   const c = document.createElement('canvas'); c.width = 96; c.height = 64; const g = c.getContext('2d');
@@ -673,7 +673,7 @@ function kennelTick(dt) {
     const c = bCenter(b); let foe = null; unitsNear(c.x, c.y, 12, u => { if (hostile(u.team, b.team) && !u.dead && !u.under && u.L === 0 && !peaceBetween(u.team, b.team) && dist(u.x, u.y, c.x, c.y) < 12) { foe = u; return true; } });
     if (!foe) continue;
     for (; b.dogs > 0; b.dogs--) { const p = spawnPoint(b, b.team), d = spawnUnit('dog', b.team, p.x + rnd(-.3, .3), p.y + rnd(-.3, .3)); d.stance = 'aggr'; d.kennel = b.id; d.life = 45; d.target = foe; guard(d); }
-    fxAdd({ type: 'snd', name: 'drums', x: c.x, y: c.y, v: .25 });
+    fxAdd({ type: 'snd', name: 'drums', x: c.x, y: c.y, v: .25 }); notify(b.team, 'Die Kriegshunde stürmen los!', 0, 'adv_dogs', 40, c);
   }
   for (const d of G.units) if (d.type === 'dog' && !d.dead) {   // back into the kennel once the fight is over
     d.life -= dt; const k = bById(d.kennel);
@@ -755,6 +755,7 @@ function destroyBuilding(b, silent) {
   for (const q of G.buildings.slice()) if (q.on === b.id) destroyBuilding(q, true);
   if (!silent && WALK_Z[b.type] != null) { const tm = G.teams[b.team]; if (tm) tm.breachT = G.t; }
   G.buildings.splice(G.buildings.indexOf(b), 1); G.bver++;
+  if (!silent && WALK_Z[b.type] != null && b.type !== 'stairs') for (let j = 0; j < b.s; j++) for (let i = 0; i < b.s; i++) if ((i + j) % 2 === 0 || b.s === 1) fxAdd({ type: 'rubble', x: b.x + i + .5, y: b.y + j + .5, z: 0, life: 120, seed: (b.x + i) * 7 + b.y + j });
   for (let j = 0; j < b.s; j++) for (let i = 0; i < b.s; i++) if (G.occ[(b.y + j) * N + b.x + i] === b) G.occ[(b.y + j) * N + b.x + i] = null;
   for (const w of b.workers) { w.job = null; w.st = 'idle'; w.path = null; }
   for (const u of G.units.slice()) if (u.L === 1 && u.x >= b.x && u.x < b.x + b.s && u.y >= b.y && u.y < b.y + b.s) { u.L = 0; u.path = null; damage(u, 15); }
@@ -2228,7 +2229,7 @@ function execRaw(team, c) {
         const val = c.r === 'gold' ? n : n * ((PRICES[c.r] && PRICES[c.r][1]) || 2), A = to.aiS;
         const back = recallArmy(c.to, team), delay = Math.min(600, Math.round(val / 4));
         if (A) A.waveT = Math.max(A.waveT, 0) + delay;
-        notify(team, to.name + ' nimmt den Tribut an' + (back ? ' und zieht ' + back + ' Mann zurück' : '') + '. Der nächste Angriff verzögert sich um ' + Math.round(delay / 60) + ' Min.', 0, null, 0);
+        notify(team, to.name + ' nimmt den Tribut an' + (back ? ' und zieht ' + back + ' Mann zurück' : '') + '. Der nächste Angriff verzögert sich um ' + Math.round(delay / 60) + ' Min.', 0, 'adv_tribute', 0);
       }
       break;
     }
@@ -2238,7 +2239,7 @@ function execRaw(team, c) {
       if (to.ai) {
         const price = pactPrice(c.to, min); if (res.gold < price) return reject(team, to.name + ' verlangt ' + price + ' Gold für ' + min + ' Minuten Frieden.', 1, 'adv_gold', 5);
         LCAUSE = 'Diplomatie'; res.gold -= price; to.res.gold += price; makePact(team, c.to, min);
-        notify(team, to.name + ' nimmt ' + price + ' Gold und schließt einen Nichtangriffspakt für ' + min + ' Minuten.', 0, null, 0); break;
+        notify(team, to.name + ' nimmt ' + price + ' Gold und schließt einen Nichtangriffspakt für ' + min + ' Minuten.', 0, 'adv_pact', 0); break;
       }
       G.reqs = G.reqs || []; if (G.reqs.some(q => q.kind === 'pact' && q.from === team && q.to === c.to)) return reject(team, 'Das Angebot wartet noch auf Antwort.', 1);
       G.reqs.push({ id: (G.reqId = (G.reqId || 0) + 1), kind: 'pact', from: team, to: c.to, r: 'gold', n: min, t: G.t });
@@ -2261,7 +2262,7 @@ function execRaw(team, c) {
       const i = (G.reqs || []).findIndex(q => q.id === c.id && (q.to === team || (q.from === team && !c.v))); if (i < 0) return;
       const q = G.reqs.splice(i, 1)[0];
       if (q.from === team) break;   // own request withdrawn
-      if (q.kind === 'pact') { if (c.v) { makePact(team, q.from, q.n); for (const id of [team, q.from]) notify(id, 'Nichtangriffspakt zwischen ' + tm.name + ' und ' + G.teams[q.from].name + ' für ' + q.n + ' Minuten.', 0, null, 0); } else notify(q.from, tm.name + ' lehnt den Pakt ab.', 1, null, 0); break; }
+      if (q.kind === 'pact') { if (c.v) { makePact(team, q.from, q.n); for (const id of [team, q.from]) notify(id, 'Nichtangriffspakt zwischen ' + tm.name + ' und ' + G.teams[q.from].name + ' für ' + q.n + ' Minuten.', 0, 'adv_pact', 0); } else notify(q.from, tm.name + ' lehnt den Pakt ab.', 1, null, 0); break; }
       if (c.v) allyXfer(team, q.from, q.r, q.n);
       else notify(q.from, tm.name + ' lehnt ab: ' + q.n + ' ' + RES_NAMES[q.r] + '.', 1, null, 0);
       break;
@@ -2815,7 +2816,7 @@ function makePact(a, b, min) {
   for (const u of G.units) if ((u.team === a && u.target && u.target.team === b) || (u.team === b && u.target && u.target.team === a)) u.target = null;
 }
 function reqTick() {
-  if (G.pacts && G.pacts.length) for (const p of G.pacts.slice()) if (G.t >= p.until) { G.pacts.splice(G.pacts.indexOf(p), 1); for (const [x, y] of [[p.a, p.b], [p.b, p.a]]) if (G.teams[y]) notify(x, '⚔ Der Nichtangriffspakt mit ' + G.teams[y].name + ' ist abgelaufen.', 1, null, 0); }   // requests expire after a while; computer allies answer on their own
+  if (G.pacts && G.pacts.length) for (const p of G.pacts.slice()) if (G.t >= p.until) { G.pacts.splice(G.pacts.indexOf(p), 1); for (const [x, y] of [[p.a, p.b], [p.b, p.a]]) if (G.teams[y]) notify(x, '⚔ Der Nichtangriffspakt mit ' + G.teams[y].name + ' ist abgelaufen.', 1, 'adv_pact_end', 0); }   // requests expire after a while; computer allies answer on their own
   if (!G.reqs || !G.reqs.length) return;
   for (const q of G.reqs.slice()) {
     const to = G.teams[q.to], fr = G.teams[q.from];
@@ -2854,7 +2855,7 @@ function update(dt) {
   LCAUSE = 'Wirtschaft';
   for (const tm of G.teams) if (tm && tm.alive) { if (tm.human) economyTick(tm, dt); else if (tm.ai && tm.keep) aiEconTick(tm, dt); }
   LCAUSE = 'KI-Heer'; aiTick(dt); reqTick(); outpostTick(dt); ecoTick(); kennelTick(dt);
-  if (CFG.peace > 0 && !G.peaceDone && !inPeace()) { G.peaceDone = 1; notifyHumans('⚔ Die Friedenszeit ist vorbei – ab jetzt darf angegriffen werden!', 1); for (const h of G.teams) if (h && h.human) fxAdd({ type: 'snd', name: 'horn', team: h.id }); }
+  if (CFG.peace > 0 && !G.peaceDone && !inPeace()) { G.peaceDone = 1; notifyHumans('⚔ Die Friedenszeit ist vorbei – ab jetzt darf angegriffen werden!', 1, 'adv_peace_end'); for (const h of G.teams) if (h && h.human) fxAdd({ type: 'snd', name: 'horn', team: h.id }); }
   LCAUSE = 'Belagerung'; siegeTick(dt);
   LCAUSE = 'Einheiten';
   buildUGrid();
@@ -3598,6 +3599,7 @@ function drawLadder(l) {
   ctx.fillStyle = myTeamCol(l.team); ctx.fillRect(b.x - 3 * z, b.y - 6 * z, 6 * z, 4 * z);
 }
 function spriteOf(b, ghost) {   // crop fields show their growth stage: bare → sprouts → green → ripe
+  if (b.type === 'kennel' && !ghost && IMG.kennel_empty && (b.dogs === 0 || G.units.some(u => u.type === 'dog' && u.team === b.team && Math.abs(u.x - b.x) + Math.abs(u.y - b.y) < 30))) return 'kennel_empty';
   if (B[b.type] && B[b.type].spr) return B[b.type].spr;
   if (ghost || !FARMS[b.type] || b.built < 1) return b.type;
   const g = b.grow || 0, st = g < .28 ? 0 : g < .58 ? 1 : g < .88 ? 2 : 3, n = b.type + '_' + st;
@@ -3647,8 +3649,50 @@ function drawTether(b, ghost, alpha = 1) {   // a tethering post with rope and i
   ctx.globalAlpha = 1;
   if (!ghost && (b.hp < b.maxhp || G.selB === b || G.hoverObj === b)) hpBar(c.x, c.y - 34 * z, 30, b.hp / b.maxhp, b.team);
 }
+const WALL_NB = (X, Y) => { const o = inb(X, Y) && G.occ[Y * N + X]; return o && o.kind === 'b' && WALK_Z[o.type] != null && o.type !== 'stairs' && (o.built >= 1 || o.type === 'wall' || o.type === 'lowwall') ? o : null; };
+function texQuad(im, sx, sy, sw, sh, P0, P1, P3) {   // map an image rectangle onto the parallelogram P0 (top-left), P1 (top-right), P3 (bottom-left)
+  ctx.save(); ctx.transform(P1.x - P0.x, P1.y - P0.y, P3.x - P0.x, P3.y - P0.y, P0.x, P0.y); ctx.drawImage(im, sx, sy, sw, sh, 0, 0, 1.004, 1.004); ctx.restore();
+}
+function polyFill(pts, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y); ctx.closePath(); ctx.fill(); }
+function drawWallBlock(b, alpha) {   // one tile of wall: faces only where no neighbour, battlements only on open edges – corners and joints come out by themselves
+  const x = b.x, y = b.y, hz = WALK_Z[b.type] || 2, low = b.type === 'lowwall', S0 = IMG.wall_stone, S1 = IMG.wall_top;
+  const P = (a, c, z) => toScreen(a, c, z), dmg = b.maxhp ? 1 - b.hp / b.maxhp : 0, hsh = (k) => hs(x * 3.1 + k, y * 1.7 - k);
+  ctx.save(); ctx.globalAlpha *= alpha;
+  const nE = WALL_NB(x + 1, y), nS = WALL_NB(x, y + 1), nN = WALL_NB(x, y - 1), nW = WALL_NB(x - 1, y);
+  const b10 = P(x + 1, y, 0), b11 = P(x + 1, y + 1, 0), b01 = P(x, y + 1, 0), t00 = P(x, y, hz), t10 = P(x + 1, y, hz), t11 = P(x + 1, y + 1, hz), t01 = P(x, y + 1, hz);
+  const face = (T0, T1, B0, par, shade) => {
+    if (S0) { const sw = S0.width / 2, sh = Math.min(S0.height, sw * hz * .9); texQuad(S0, par * sw, (S0.height - sh) * (low ? .3 : 0), sw, sh, T0, T1, B0); }
+    else polyFill([T0, T1, { x: T1.x + B0.x - T0.x, y: T1.y + B0.y - T0.y }, B0], '#c9a46a');
+    polyFill([T0, T1, { x: T1.x + B0.x - T0.x, y: T1.y + B0.y - T0.y }, B0], shade);
+    ctx.strokeStyle = 'rgba(60,40,20,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(T0.x, T0.y); ctx.lineTo(T1.x, T1.y); ctx.stroke();
+    if (dmg > .4) {   // cracks
+      ctx.strokeStyle = 'rgba(40,25,12,.75)'; ctx.lineWidth = Math.max(1, 1.4 * cam.z); ctx.beginPath();
+      for (let k = 0; k < (dmg > .7 ? 3 : 1); k++) { const u = .2 + hsh(k + par) * .6; let px = T0.x + (T1.x - T0.x) * u, py = T0.y + (T1.y - T0.y) * u; ctx.moveTo(px, py); for (let s = 0; s < 4; s++) { px += (hsh(k * 7 + s) - .5) * 8 * cam.z; py += (B0.y - T0.y) * .22; ctx.lineTo(px, py); } }
+      ctx.stroke();
+    }
+  };
+  if (!nS) face(t01, t11, b01, x & 1, 'rgba(40,20,0,.10)');
+  if (!nE) face(t10, t11, b10, y & 1, 'rgba(30,15,0,.30)');
+  if (S1) { const sw = S1.width / 2; texQuad(S1, (x & 1) * sw, (y & 1) * sw, sw, sw, t00, t10, t01); } else polyFill([t00, t10, t11, t01], '#d8b77c');
+  polyFill([t00, t10, t11, t01], 'rgba(255,240,210,.06)');
+  // battlements on the open edges: back edges first, front edges last
+  const merlon = (ax, ay, dx, dy, nx, ny) => {   // centre on the edge, along (dx,dy), pushed inside along (nx,ny)
+    const w = .17, dep = .14, mh = low ? .35 : .5, cx = ax + nx * .08, cy = ay + ny * .08;
+    const c = [[cx - dx * w - nx * 0, cy - dy * w - ny * 0], [cx + dx * w, cy + dy * w], [cx + dx * w + nx * dep, cy + dy * w + ny * dep], [cx - dx * w + nx * dep, cy - dy * w + ny * dep]];
+    const top = c.map(([a, e]) => P(a, e, hz + mh)), bot = c.map(([a, e]) => P(a, e, hz));
+    const order = [[0, 1], [1, 2], [2, 3], [3, 0]].filter(([i, j]) => { const mx = (c[i][0] + c[j][0]) / 2 - (cx + nx * dep / 2), my = (c[i][1] + c[j][1]) / 2 - (cy + ny * dep / 2); return mx + my > 0; });
+    for (const [i, j] of order) { const ex = c[j][0] - c[i][0], ey = c[j][1] - c[i][1], east = Math.abs(ey) > Math.abs(ex); polyFill([top[i], top[j], bot[j], bot[i]], east ? '#9a7748' : '#b48d58'); }
+    polyFill(top, '#d6b47a'); ctx.strokeStyle = 'rgba(60,40,20,.35)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(top[0].x, top[0].y); for (const q of top.slice(1)) ctx.lineTo(q.x, q.y); ctx.closePath(); ctx.stroke();
+  };
+  const edges = [];
+  if (!nN) edges.push([x, y, 1, 0, 0, 1, 0]); if (!nW) edges.push([x, y, 0, 1, 1, 0, 0]);
+  if (!nE) edges.push([x + 1, y, 0, 1, -1, 0, 1]); if (!nS) edges.push([x, y + 1, 1, 0, 0, -1, 1]);
+  for (const [ex, ey, dx, dy, nx, ny, front] of edges.sort((a, c) => a[6] - c[6])) for (const u of [.25, .75]) { if (dmg > .55 && hsh(u * 9 + ex) < dmg - .4) continue; merlon(ex + dx * u, ey + dy * u, dx, dy, nx, ny); }
+  ctx.restore();
+}
 function drawBuilding(b, ghost, alpha) {
   const d = B[b.type];
+  if ((b.type === 'wall' || b.type === 'lowwall') && FLK < .5 && (IMG.wall_stone || true)) { if (!ghost && FLK > .02) drawGroundPlan(b, FLK); drawWallBlock(b, (alpha ?? 1) * (ghost ? .65 : b.built < 1 ? .35 + b.built * .65 : 1)); return; }
   if (d.flat) return drawFlat(b, ghost, alpha);
   if (b.type === 'stockpile') return drawStockpilePad(b, ghost, alpha);
   const host = b.on ? G.occ[b.y * N + b.x] : null, hz = host && host.kind === 'b' ? (WALK_Z[host.type] || 2) * FL() : 0;
@@ -3665,15 +3709,16 @@ function drawBuilding(b, ghost, alpha) {
   if (!ghost && FLK > 0) alpha = (alpha ?? 1) * (1 - FLK);
   const peek = !ghost && built >= 1 && b.type === 'armory' && (G.hoverObj === b || G.selB === b) && !hostile(b.team, ME);
   if (peek) { const c = [toScreen(b.x, b.y), toScreen(b.x + b.s, b.y), toScreen(b.x + b.s, b.y + b.s), toScreen(b.x, b.y + b.s)]; ctx.fillStyle = 'rgba(120,85,45,.55)'; ctx.beginPath(); ctx.moveTo(c[0].x, c[0].y); for (const q of c.slice(1)) ctx.lineTo(q.x, q.y); ctx.closePath(); ctx.fill(); }
-  const spr = spriteOf(b, ghost), flip = !!b.rot;
+  let spr = spriteOf(b, ghost); const flip = !!b.rot;
+  if (!ghost && b.maxhp && b.hp < b.maxhp * .45 && IMG[b.type + '_dmg']) spr = b.type + '_dmg';
   let h;
   if (GATES.includes(b.type) && !ghost && built >= 1 && IMG[b.type + '_open']) {   // gates swing open and shut smoothly (render only)
     const now = performance.now() / 1000, dtg = Math.min(.1, now - (b.okT || now)); b.okT = now;
     b.openK = clamp((b.openK ?? (b.open ? 1 : 0)) + (b.open ? 1 : -1) * dtg * 2.6, 0, 1);
     const a0 = alpha ?? 1;
-    h = drawImg(b.type, mid.x, bottom, w, a0 * (1 - b.openK * .999), reveal, flip);
+    h = drawImg(spr === b.type + '_dmg' ? spr : b.type, mid.x, bottom, w, a0 * (1 - b.openK * .999), reveal, flip);
     if (b.openK > .01) drawImg(b.type + '_open', mid.x, bottom, w, a0 * b.openK, reveal, flip);
-  } else h = drawImg(GATES.includes(b.type) ? b.type : spr, mid.x, bottom, w, peek ? .22 : (alpha ?? 1), reveal, flip);
+  } else h = drawImg(GATES.includes(b.type) && spr === spriteOf(b, ghost) ? b.type : spr, mid.x, bottom, w, peek ? .22 : (alpha ?? 1), reveal, flip);
   if (GATES.includes(b.type) && b.lock && !ghost && b.team === ME && FLK < .5) {   // locked: a small padlock over the arch
     const lx = mid.x, ly = bottom - h * .45, z = cam.z; ctx.fillStyle = 'rgba(30,18,6,.85)'; ctx.beginPath(); ctx.roundRect(lx - 7 * z, ly - 6 * z, 14 * z, 11 * z, 2 * z); ctx.fill();
     ctx.strokeStyle = '#e8c766'; ctx.lineWidth = 2 * z; ctx.beginPath(); ctx.arc(lx, ly - 6 * z, 4.2 * z, Math.PI, 0); ctx.stroke(); ctx.fillStyle = '#e8c766'; ctx.fillRect(lx - 1.2 * z, ly - 3 * z, 2.4 * z, 4.5 * z);
@@ -3916,7 +3961,16 @@ function gateClip(b) {   // the archway of a gate on screen: the passage lane on
   const hull = lo.slice(0, -1).concat(up.slice(0, -1));
   ctx.beginPath(); ctx.moveTo(hull[0].x, hull[0].y); for (const p of hull.slice(1)) ctx.lineTo(p.x, p.y); ctx.closePath(); ctx.clip();
 }
-function drawDog(u, p, z) {   // a lean desert hound, drawn by hand: body, head, legs in a trot
+function drawDog(u, p, z) {   // a lean desert hound: painted animation if present, else drawn by hand
+  const sh = u.atkT > 0 && IMG.dog_attack ? IMG.dog_attack : IMG.dog_walk;
+  if (sh) {
+    const fw = sh.width / 8, fh = sh.height, hgt = 42 * z, w = hgt * fw / fh;
+    const fr = sh === IMG.dog_attack ? Math.min(7, Math.floor((1 - u.atkT / ATK_DUR) * 8)) : u.moving ? Math.floor(G.t * 13 + u.id) % 8 : 0;
+    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 1 * z, 13 * z, 4 * z, 0, 0, 7); ctx.fill();
+    ctx.save(); ctx.translate(p.x, p.y + 2 * z); if (u.face < 0) ctx.scale(-1, 1); ctx.drawImage(sh, fr * fw, 0, fw, fh, -w / 2, -hgt, w, hgt); ctx.restore();
+    ctx.fillStyle = myTeamCol(u.team); ctx.beginPath(); ctx.arc(p.x, p.y - hgt - 3 * z, 2.6 * z, 0, 7); ctx.fill();
+    return;
+  }
   const t = G.t * 10 + u.id, run = u.moving ? Math.sin(t) : 0, f = u.face < 0 ? -1 : 1;
   ctx.save(); ctx.translate(p.x, p.y); ctx.scale(f * z * 1.45, z * 1.45);
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(0, 1, 8, 2.5, 0, 0, 7); ctx.fill();
@@ -3985,6 +4039,7 @@ function drawCampfire(c) {
 }
 function drawFx(f) {
   const k = f.t / f.life;
+  if (f.type === 'rubble') return;
   if (f.type === 'dust') {
     const p = toScreen(f.x, f.y, (f.z || 0) + k * .8);
     ctx.fillStyle = `rgba(190,160,110,${.5 * (1 - k)})`; ctx.beginPath(); ctx.arc(p.x, p.y, f.r * cam.z * (1 + k), 0, 7); ctx.fill();
@@ -4002,7 +4057,8 @@ function drawFx(f) {
     const p = toScreen(f.x, f.y, 0), z0 = cam.z;
     for (let i = 0; i < 3; i++) { const q = ((G.t * .8 + i / 3) % 1); ctx.strokeStyle = f.col; ctx.globalAlpha = (1 - q) * (1 - k * .6); ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(p.x, p.y, (10 + q * 40) * z0, (5 + q * 20) * z0, 0, 0, 7); ctx.stroke(); }
     ctx.globalAlpha = 1 - k * k; ctx.strokeStyle = '#2a1a0c'; ctx.lineWidth = 2 * z0; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - 34 * z0); ctx.stroke();
-    ctx.fillStyle = f.col; ctx.beginPath(); ctx.moveTo(p.x, p.y - 34 * z0); ctx.lineTo(p.x + 16 * z0, p.y - 29 * z0); ctx.lineTo(p.x, p.y - 23 * z0); ctx.fill();
+    if (IMG['ui/ping_flag']) { const s0 = 44 * z0; ctx.drawImage(IMG['ui/ping_flag'], p.x - s0 / 2, p.y - s0 * .95, s0, s0); }
+    else { ctx.fillStyle = f.col; ctx.beginPath(); ctx.moveTo(p.x, p.y - 34 * z0); ctx.lineTo(p.x + 16 * z0, p.y - 29 * z0); ctx.lineTo(p.x, p.y - 23 * z0); ctx.fill(); }
     ctx.font = '700 ' + Math.round(11 * Math.max(.8, z0)) + 'px "Alegreya Sans"'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(f.who || '', p.x, p.y - 38 * z0); ctx.globalAlpha = 1;
   } else if (f.type === 'mark') {
     const p = toScreen(f.x, f.y, f.z || 0);
@@ -4168,6 +4224,7 @@ function render() {
   else if (input.mode === 'demolish' && G.hoverObj && G.hoverObj.kind === 'b' && G.hoverObj.team === ME && G.hoverObj.type !== 'keep') tileDiamond(G.hoverObj.x, G.hoverObj.y, G.hoverObj.s, 'rgba(220,40,20,.35)', '#f55');
   if (me && me.rally && G.selB && G.selB.type === 'barracks') { const p = toScreen(me.rally.x, me.rally.y); ctx.strokeStyle = '#3b2716'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - 30); ctx.stroke(); ctx.fillStyle = myTeamCol(ME); ctx.beginPath(); ctx.moveTo(p.x, p.y - 30); ctx.lineTo(p.x + 16, p.y - 25); ctx.lineTo(p.x, p.y - 20); ctx.fill(); }
   if (G.edit) KFEditor.isoDraw();
+  if (IMG.rubble) for (const f of G.fx) if (f.type === 'rubble' && vis(f.x, f.y)) { const p = toScreen(f.x, f.y + .35), w = TW * cam.z * 1.05; ctx.globalAlpha = Math.min(1, (f.life - f.t) / 8); drawImg('rubble', p.x, p.y + 6 * cam.z, w, ctx.globalAlpha, 1, f.seed & 1); ctx.globalAlpha = 1; }
   for (const b of G.buildings) if (B[b.type].flat && vis(b.x, b.y)) drawFlat(b); else if (b.type === 'stockpile' && (vis(b.x, b.y) || vis(b.x + 3, b.y + 3))) drawStockpilePad(b);
   drawHazards();
   drawTunnels(vis);
@@ -4477,7 +4534,7 @@ function updateInfo() {
     const crewRow = engs.length ? `<div class="row"><b>Besatzung:</b> ${engs.map(u => { const cr = u.crew ?? U[u.type].crew; return `<span class="${cr < U[u.type].crew ? 'neg' : ''}">${U[u.type].name} ${cr}/${U[u.type].crew}</span>`; }).join(' · ')}<button class="btn" ${engs.some(u => (u.crew ?? U[u.type].crew) > 0) ? '' : 'disabled'} onclick="issue({k:'unman',ids:G.selUnits.map(u=>u.id)});setTimeout(refreshInfo,150)">Besatzung aussteigen</button></div>` : '';
     html = `<h3>${sel.length} Einheit${sel.length > 1 ? 'en' : ''}</h3>${c.engineer ? engRow : ''}<div class="unitrow">` + Object.entries(c).map(([t, n]) => `<div class="uchip"><img src="${unitImg(t)}" alt="" onerror="this.style.display='none'">${n}× ${U[t].name}</div>`).join('') +
       `</div>${crewRow}${cats.length ? `<div class="row"><b>Geschosse:</b> ${cats.reduce((a, u) => a + (u.shots ?? 20), 0)} / ${cats.length * 20}<button class="btn" ${res.stone >= 10 && cats.some(u => (u.shots ?? 20) < 20) ? '' : 'disabled'} onclick="issue({k:'reload',ids:G.selUnits.map(u=>u.id)});setTimeout(refreshInfo,150)">Nachladen (10 Stein je Gerät)</button></div>` : ''}${cats.length ? `<div class="row"><b>Munition:</b>${Object.entries(AMMO).map(([k, n]) => `<button class="btn ${cats[0].ammo === k ? 'on' : ''}" onclick="ammoUI('${k}')">${n}${k === 'cow' ? ' (' + res.cows + ')' : ''}</button>`).join('')}</div>` : ''}
-      <div class="cmdbar">${[['hold', 'st_hold', 'Stellung halten – bleiben stehen, schießen nur in Reichweite'], ['def', 'st_def', 'Verteidigen – greifen Feinde in der Nähe an und kehren zurück'], ['aggr', 'st_aggr', 'Angriffslustig – verfolgen jeden Feind in Sichtweite']].map(([k, ic, tt]) => `<button class="ibtn ${stance === k ? 'on' : ''}" onclick="stanceUI('${k}')" title="${tt}"><img src="assets/ui/${ic}.png" alt=""></button>`).join('')}<i class="sep"></i>${sel.length > 1 ? `<span class="forms">${Object.entries(FORMS).map(([k, n]) => `<button class="btn sm ${(G.form || 'clump') === k ? 'on' : ''}" onclick="formUI('${k}')" title="${{ clump: 'Haufen – alle eng um den Zielpunkt', line: 'Reihe – eine breite Linie quer zur Marschrichtung', wall: 'Schildwall – dichter Block, Nahkämpfer vorn, Schützen dahinter; im Stand −30 % Pfeilschaden', loose: 'Locker – weit auseinander, im Stand −15 % Pfeilschaden' }[k]}">${n}</button>`).join('')}</span><i class="sep"></i>` : ''}
+      <div class="cmdbar">${[['hold', 'st_hold', 'Stellung halten – bleiben stehen, schießen nur in Reichweite'], ['def', 'st_def', 'Verteidigen – greifen Feinde in der Nähe an und kehren zurück'], ['aggr', 'st_aggr', 'Angriffslustig – verfolgen jeden Feind in Sichtweite']].map(([k, ic, tt]) => `<button class="ibtn ${stance === k ? 'on' : ''}" onclick="stanceUI('${k}')" title="${tt}"><img src="assets/ui/${ic}.png" alt=""></button>`).join('')}<i class="sep"></i>${sel.length > 1 ? `<span class="forms">${Object.entries(FORMS).map(([k, n]) => `<button class="btn sm fbtn ${(G.form || 'clump') === k ? 'on' : ''}" onclick="formUI('${k}')" title="${{ clump: 'Haufen – alle eng um den Zielpunkt', line: 'Reihe – eine breite Linie quer zur Marschrichtung', wall: 'Schildwall – dichter Block, Nahkämpfer vorn, Schützen dahinter; im Stand −30 % Pfeilschaden', loose: 'Locker – weit auseinander, im Stand −15 % Pfeilschaden' }[k]}"><img src="assets/ui/form_${k}.png" alt="" onerror="this.remove()">${n}</button>`).join('')}</span><i class="sep"></i>` : ''}
         <button class="ibtn" onclick="stopUI()" title="Anhalten (X)"><img src="assets/ui/cmd_stop.png" alt=""></button><button class="ibtn ${input.mode === 'amove' ? 'on' : ''}" onclick="input.mode='amove';refreshInfo()" title="Angriffsbewegung (T) – greifen unterwegs alles an"><img src="assets/ui/cmd_amove.png" alt=""></button><button class="ibtn" ${sel.some(u => u.type !== 'lord' && !U[u.type].crew) ? '' : 'disabled'} onclick="disbandUI()" title="Auflösen – werden wieder Bauern, Waffen zurück in die Waffenkammer"><img src="assets/ui/cmd_disband.png" alt=""></button>${sel.some(u => u.type === 'lord') ? '<button class="btn" onclick="openHall()">Bergfried (K)</button>' : ''}</div>
       <div class="m">Haltung: <b>${{ hold: 'Stellung halten', def: 'Verteidigen', aggr: 'Angriffslustig' }[stance]}</b></div>
       <div class="m"><b>Linksklick</b> auf Boden: marschieren · auf Feind: angreifen · auf eigene Mauer: hinaufsteigen${c.ladderman ? ' · <b>Leiterträger: auf feindliche Mauer klicken</b>' : ''}${c.tunneler ? ' · <b>Tunnelgräber: auf feindliche Mauer, Turm oder Tor klicken</b> (nicht unter Wasser/Graben)' : ''}${c.siegetower ? ' · <b>Belagerungsturm: auf feindliche Mauer klicken</b>' : ''}${c.engineer ? ' · <b>Ingenieure: auf eigenes Gerät klicken = einsteigen, auf Zelt = mitbauen</b>' : ''}${c.trebuchet ? ' · Triboke sind ortsfest' : ''}${c.assassin ? ' · Assassinen klettern über Mauern' : ''} · <b>Rechtsklick</b>: Auswahl aufheben${onWall ? ' · <b>' + onWall + ' auf dem Wehrgang</b>' : ''}</div>`;
@@ -4544,8 +4601,8 @@ function updateTeam() {
     ${foes.length ? `<h4>Gegner – Tribut und Nichtangriffspakt</h4>
     <div class="m" style="margin-bottom:6px">Tribut: Ihr schickt Waren oder Gold. Ein Computer-Gegner zieht dafür sein Heer zurück und greift später an. Pakt: so lange greift keiner den anderen an.</div>
     ${foes.map(t => { const pa = pactOf(ME, t.id); return `<div class="row treq">${nm(t.id)}${t.human ? '' : ' <small>(KI)</small>'} ${pa ? `<b class="pos">🤝 Pakt noch ${Math.ceil((pa.until - G.t) / 60)} Min.</b>` : ''}<span class="sp"></span>
-      <button class="btn" title="${qty} ${RES_NAMES[G.tribR || 'gold']} als Tribut" onclick="tributeUI(${t.id})">Tribut: ${qty} ${RES_NAMES[G.tribR || 'gold']}</button>
-      ${pa ? '' : [5, 10, 20].map(m => `<button class="btn" onclick="pactUI(${t.id},${m})" title="${t.ai ? 'Kostet ' + pactPrice(t.id, m) + ' Gold' : 'Angebot – der andere muss zustimmen'}">Pakt ${m} Min.${t.ai ? ' (' + pactPrice(t.id, m) + ' G)' : ''}</button>`).join('')}</div>`; }).join('')}
+      <button class="btn" title="${qty} ${RES_NAMES[G.tribR || 'gold']} als Tribut" onclick="tributeUI(${t.id})"><img class="dico" src="assets/ui/dip_tribute.png" alt="" onerror="this.remove()">Tribut: ${qty} ${RES_NAMES[G.tribR || 'gold']}</button>
+      ${pa ? '' : [5, 10, 20].map(m => `<button class="btn" onclick="pactUI(${t.id},${m})" title="${t.ai ? 'Kostet ' + pactPrice(t.id, m) + ' Gold' : 'Angebot – der andere muss zustimmen'}"><img class="dico" src="assets/ui/dip_pact.png" alt="" onerror="this.remove()">Pakt ${m} Min.${t.ai ? ' (' + pactPrice(t.id, m) + ' G)' : ''}</button>`).join('')}</div>`; }).join('')}
     <div class="row">Tribut in: <select onchange="G.tribR=this.value;teamKey='';updateTeam()">${TEAM_RES.map(r => `<option value="${r}" ${(G.tribR || 'gold') === r ? 'selected' : ''}>${RES_NAMES[r]}</option>`).join('')}</select> · Menge wie unten gewählt</div>` : ''}
     ${al.length ? '<h4>Waren teilen</h4>' : ''}
     <div class="row">Menge: <div class="seg" style="flex:1">${[5, 10, 25, 50, 100, 250].map(n => `<button class="${n === qty ? 'on' : ''}" onclick="G.giftQty=${n};teamKey='';updateTeam()">${n}</button>`).join('')}</div></div>
@@ -4865,7 +4922,7 @@ addEventListener('keydown', e => {
   if (k === 'u' && G.selUnits.some(u => u.team === ME) && !e.metaKey && !e.ctrlKey) { window.towallUI(); return; }
   if (k === 'r' && G.build && GATES.includes(G.build) && !e.metaKey && !e.ctrlKey) { const bo = buildOrigin(G.build); G.buildRot = 1 - (G.buildRot ?? gateRot(bo.x, bo.y, B[G.build].s, ME)); click(400); msg('Tor gedreht (R).'); refreshInfo(); return; }
   input.keys[k] = true;
-  if (G.edit) { if (e.key === 'Escape') KFEditor.isoKey('Escape'); else if ((e.ctrlKey || e.metaKey) && k === 'z') { KFEditor.isoKey('undo'); e.preventDefault(); } return; }
+  if (G.edit) { if (k === 'r') KFEditor.isoKey('r'); if (e.key === 'Escape') KFEditor.isoKey('Escape'); else if ((e.ctrlKey || e.metaKey) && k === 'z') { KFEditor.isoKey('undo'); e.preventDefault(); } return; }
   if (e.key === 'Escape') { if (!$('#pause').classList.contains('hidden')) return closePause(); if (!$('#hall').classList.contains('hidden')) return closeHall(); if (!$('#team').classList.contains('hidden')) return closeTeam(); if (!G.build && !input.mode && !input.wallStart && !G.selUnits.length && !G.selB) return openPause(); G.build = null; input.mode = null; input.wallStart = null; G.selB = null; G.selUnits = []; buildCats(); refreshInfo(); }
   else if (e.key === ' ') { e.preventDefault(); if (!e.repeat) { G.flat = !G.flat; click(G.flat ? 380 : 300); } }
   else if (k === 'p') { setSpeed(G.speed ? 0 : (G.lastSpeed || 1)); }
