@@ -31,6 +31,26 @@ function setMapSize(n) {   // everything sized by the map is rebuilt here: castl
   SLOT_ARRIVE[0] = [1.5, n - 1.5]; SLOT_ARRIVE[2] = [n - 1.5, n - 1.5]; SLOT_ARRIVE[3] = [n - 1.5, 1.5];
   if (typeof PF !== 'undefined') { PF.g = new Float32Array(NN * 2); PF.from = new Int32Array(NN * 2); PF.stamp = new Uint32Array(NN * 2); PF.closed = new Uint32Array(NN * 2); PF.cur = 0; }
   if (typeof TCACHE !== 'undefined') TCACHE = new Map();
+  if (typeof CFG !== 'undefined' && isCustom() && CFG.custom.n === n) applyCustomSlots(CFG.custom);
+}
+// ---- custom maps: run-length strings keep them small enough for the lobby message and the browser storage
+function rleEnc(a) { const out = []; let i = 0; while (i < a.length) { const v = a[i]; let j = i + 1; while (j < a.length && a[j] === v) j++; out.push(j - i > 1 ? v + '*' + (j - i) : '' + v); i = j; } return out.join(','); }
+function rleDec(s, len) { const out = new Array(len).fill(0); let i = 0; for (const p of String(s || '').split(',')) { if (!p) continue; const [v, c] = p.split('*'); const n = c ? +c : 1, val = +v; for (let k = 0; k < n && i < len; k++) out[i++] = val; } return out; }
+const isCustom = () => CFG.map === 'custom' && CFG.custom && CFG.custom.n;
+function applyCustomSlots(c) {   // castle sites of an own map replace the four standard slots
+  const n = c.n, act = [];
+  for (let i = 0; i < 4; i++) {
+    const k = c.keeps && c.keeps[i]; if (!k) continue;
+    const cx = clamp(k[0], 14, n - 15), cy = clamp(k[1], 14, n - 15);
+    SLOT_KEEP[i] = [cx - 2, cy - 2]; SLOT_SIGN[i] = [cx < n / 2 ? 1 : -1, cy < n / 2 ? 1 : -1];
+    SLOT_ARRIVE[i] = [cx < n / 2 ? 1.5 : n - 1.5, cy < n / 2 ? 1.5 : n - 1.5]; act.push(i);
+  }
+  MAPS.custom = { name: c.name || 'Eigene Karte', slots: act, custom: 1, desc: 'Eigene Karte aus dem Karteneditor – ' + act.length + ' Burgplätze, ' + n + '×' + n + ' Felder.' };
+}
+function customTerrain(c) {
+  const T = Uint8Array.from(rleDec(c.T, NN)), H = Float32Array.from(rleDec(c.H, NH * NH), v => v / 10), trees = [];
+  const tr = c.trees || []; for (let i = 0; i + 1 < tr.length; i += 2) { const x = tr[i], y = tr[i + 1]; if (x >= 0 && y >= 0 && x < N && y < N && T[y * N + x] !== WATER && T[y * N + x] !== ROCK) trees.push([x, y]); }
+  return { T, H, trees };
 }
 function seeded(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function hC(x, y) {
@@ -219,7 +239,7 @@ const CFG_DEF = [
   ['gold', 'Gold', 0, 50000, 250], ['wood', 'Holz', 0, 2000, 10], ['stone', 'Stein', 0, 2000, 10],
   ['iron', 'Eisen', 0, 500, 5], ['food', 'Nahrung', 0, 2000, 10], ['weapons', 'Waffen je Sorte', 0, 200, 1],
   ['peasants', 'Bauern', 4, 60, 1], ['troops', 'Starttruppen', 0, 40, 1], ['popularity', 'Beliebtheit', 50, 100, 1],
-  ['firstWave', 'Erster Angriff (Min.)', 1, 30, 0.5], ['waveEvery', 'Angriffsabstand (Min.)', 1, 10, 0.5],
+  ['peace', 'Friedenszeit (Min.)', 0, 60, 1], ['firstWave', 'Erster Angriff (Min.)', 1, 30, 0.5], ['waveEvery', 'Angriffsabstand (Min.)', 1, 10, 0.5],
   ['aiPower', 'Stärke des Emirs (×)', 0.25, 5, 0.25],
 ];
 const PRESETS = {
@@ -229,7 +249,8 @@ const PRESETS = {
   extreme: { gold: 30000, wood: 1500, stone: 1500, iron: 300, food: 1000, weapons: 80, peasants: 60, troops: 30, popularity: 90, firstWave: 4, waveEvery: 2, aiPower: 3, extreme: true },
 };
 const START_MIX = ['archer', 'spearman', 'archer', 'spearman', 'maceman', 'arabarcher', 'crossbowman', 'desertwarrior', 'pikeman', 'swordsman', 'slinger', 'archer'];
-const CFG = { ...PRESETS.classic, ai: true, ally: 'coop', lords: ['kadar'], size: 160 };
+const inPeace = () => !!(G && CFG.peace > 0 && G.t < CFG.peace * 60);
+const CFG = { ...PRESETS.classic, peace: 0, ai: true, ally: 'coop', lords: ['kadar'], size: 160 };
 const LORDS = {
   kadar: { name: 'Emir Kadar', voice: 'emir', desc: 'Ausgewogen. Mittlere Steuern, gemischte Heere, gelegentliche Überfälle, später Katapulte, Türme und Leitern.', waves: 3 },
   malik: { name: 'Wesir Malik', voice: 'malik', desc: 'Gierig und Belagerungsmeister. Hohe Steuern, viel Eisen, früh Katapulte, Rammböcke und Feuer. Greift den Reichsten an.', waves: 2 },
@@ -516,6 +537,7 @@ function slotCenter(s) { const [kx, ky] = SLOT_KEEP[s]; return { x: kx + 2, y: k
 function slotDir(s) { const k = slotCenter(s), dx = N / 2 - k.x, dy = N / 2 - k.y, l = Math.hypot(dx, dy); const d = { x: dx / l, y: dy / l }; return { k, d, p: { x: -d.y, y: d.x } }; }
 let MT = null;
 function genTerrain(mapId, seed) {
+  if (mapId === 'custom' && isCustom()) return customTerrain(CFG.custom);
   const M = MAPS[mapId] || MAPS.oase, act = M.slots, R = seeded((seed | 0) * 7919 + 13), oldR = Math.random;
   const Tt = new Uint8Array(NN), Hh = new Float32Array(NH * NH), rk = new Float32Array(NN), pl = new Float32Array(NN), trees = [];
   MT = Tt; Math.random = R;
@@ -649,7 +671,7 @@ function setupOutpost(tm) {   // a war camp out in the open, between the lord's 
   return null;
 }
 function outpostTick(dt) {
-  if (!CFG.extreme) return;
+  if (!CFG.extreme || inPeace()) return;
   for (const b of G.buildings) {
     if (b.type !== 'outpost' || b.built < 1) continue;
     const tm = G.teams[b.team]; if (!tm || !tm.alive || !tm.keep) continue;
@@ -999,6 +1021,7 @@ function unitsNear(x, y, r, cb) {   // calls cb for every unit in the grid cells
   return false;
 }
 function enemiesNear(u, r) {
+  if (inPeace()) return null;   // peace time: nobody looks for a fight
   let best = null, bd = r; const mr = U[u.type].minRange || 0;
   if (U[u.type].ram || U[u.type].ladder || U[u.type].tower || U[u.type].shield) return null;
   unitsNear(u.x, u.y, r, v => {
@@ -1104,6 +1127,7 @@ function attack(u, tgt) {
   }
 }
 function damage(tgt, amt, src) {
+  if (src && src.team != null && tgt.team != null && hostile(src.team, tgt.team) && inPeace()) return;
   if (tgt.kind === 'b') {
     if (tgt.type === 'keep') return;
     tgt.hp -= amt; tgt.flash = .15;
@@ -2277,7 +2301,14 @@ function execRaw(team, c) {
     case 'tactic': useTactic(team, c); break;
     case 'stop': for (const u of byIds(team, c.ids)) { u.path = null; u.target = null; u.st = 'idle'; u.ordered = false; guard(u); } break;
     case 'ammo': for (const u of byIds(team, c.ids)) if (U[u.type].siege) u.ammo = AMMO[c.ammo] ? c.ammo : 'stone'; break;
-    case 'order': orderUnits(team, c); break;
+    case 'order': {
+      if (inPeace()) {   // still walk there, but no attack order against an enemy
+        const tu = c.tu != null && G.units.find(u => u.id === c.tu), tb = c.tb != null && bById(c.tb);
+        if ((tu && hostile(tu.team, team)) || (tb && hostile(tb.team, team))) { delete c.tu; delete c.tb; notify(team, 'Friedenszeit – angreifen geht erst in ' + Math.ceil((CFG.peace * 60 - G.t) / 60) + ' Min.', 1, null, 3); }
+        c.amove = false;
+      }
+      orderUnits(team, c); break;
+    }
     case 'tent': {
       const eng = c.eng; if (!ENGINES.includes(eng)) return;
       const x = c.x | 0, y = c.y | 0, cost = U[eng].cost;
@@ -2510,7 +2541,7 @@ function aiTeamTick(tm, dt) {
   }
   const RD = P.raid;   // plundering parties between the big attacks
   if (RD.every) {
-    A.raidT = (A.raidT ?? RD.from * 60) - dt;
+    A.raidT = (A.raidT ?? RD.from * 60) - (inPeace() ? 0 : dt);
     if (A.raidT <= 0) {
       A.raidT = RD.every * 60 * (.8 + Math.random() * .4);
       const target = pickWaveTarget(tm.id), n = Math.min(RD.max, Math.round((RD.size + (A.wave || 0) * RD.grow) * Math.sqrt(pw)));
@@ -2523,7 +2554,7 @@ function aiTeamTick(tm, dt) {
       }
     }
   }
-  A.waveT -= dt;
+  A.waveT -= inPeace() ? 0 : dt;   // the clock for attacks only starts when peace time is over
   if (A.waveT <= 30 && !A.warned) { A.warned = true; for (const h of G.teams) if (h && h.human) fxAdd({ type: 'snd', name: 'drums', team: h.id, v: .7 }); notifyHumans('Späher melden: ' + tm.name + ' sammelt die Truppen!', 1, 'adv_wave'); }
   if (A.waveT <= 0) {
     A.wave++; A.warned = false; A.waveT = CFG.waveEvery * 60 * P.att.every;
@@ -2724,6 +2755,7 @@ function update(dt) {
   LCAUSE = 'Wirtschaft';
   for (const tm of G.teams) if (tm && tm.alive) { if (tm.human) economyTick(tm, dt); else if (tm.ai && tm.keep) aiEconTick(tm, dt); }
   LCAUSE = 'KI-Heer'; aiTick(dt); reqTick(); outpostTick(dt);
+  if (CFG.peace > 0 && !G.peaceDone && !inPeace()) { G.peaceDone = 1; notifyHumans('⚔ Die Friedenszeit ist vorbei – ab jetzt darf angegriffen werden!', 1); for (const h of G.teams) if (h && h.human) fxAdd({ type: 'snd', name: 'horn', team: h.id }); }
   LCAUSE = 'Belagerung'; siegeTick(dt);
   LCAUSE = 'Einheiten';
   buildUGrid();
@@ -2765,6 +2797,7 @@ function code5() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for
 function netStatus(t) { $('#netStatus').textContent = t; }
 function lobbyPlayers() { return NET.mode === 'single' ? [{ name: $('#pname').value || 'Burgherr' }] : NET.players; }
 function ensureSlots() {
+  if (isCustom()) { if (N !== CFG.custom.n) setMapSize(CFG.custom.n); else applyCustomSlots(CFG.custom); }
   const M = MAPS[CFG.map] || MAPS.oase, pl = lobbyPlayers(), first = !CFG.slots;
   const prev = CFG.slots || [];
   const out = M.slots.map((si, i) => { const o = prev.find(x => x.slot === si) || prev[i]; return o ? { ...o, slot: si } : { slot: si, k: 'off', team: i + 1, col: -1 }; });
@@ -2779,7 +2812,7 @@ function ensureSlots() {
 }
 const PREV = new Map();
 function mapTerrainCanvas(id, seed) {
-  const key = id + ':' + seed; if (PREV.has(key)) return PREV.get(key);
+  const key = id === 'custom' && isCustom() ? 'custom:' + CFG.custom.name + ':' + (CFG.custom.saved || 0) + ':' + N : id + ':' + seed + ':' + N; if (PREV.has(key)) return PREV.get(key);
   const r = genTerrain(id, seed), saveG = G; G = { H: r.H, T: r.T };
   const cols = [[217, 182, 121], [111, 154, 60], [58, 154, 168], [168, 154, 130], [138, 74, 50], [118, 98, 74], [34, 28, 24]];
   const c = document.createElement('canvas'); c.width = N; c.height = N; const g = c.getContext('2d'), im = g.createImageData(N, N);
@@ -2804,15 +2837,27 @@ function drawMapPreview(cv, id, seed, marks) {
   }
 }
 let mapGridKey = '';
+function savedMaps() { try { return JSON.parse(localStorage.getItem('kf_maps') || '{}') || {}; } catch (e) { return {}; } }
 function renderMaps() {
   const grid = $('#mapGrid'); if (!grid) return;
-  const lock = NET.mode === 'client', key = CFG.seed + '|' + lock;
+  const lock = NET.mode === 'client', own = savedMaps(), key = CFG.seed + '|' + lock + '|' + Object.values(own).map(m => m.name + m.saved).join() + '|' + (isCustom() ? CFG.custom.name + CFG.custom.saved : '');
   if (mapGridKey !== key) {
     mapGridKey = key;
-    grid.innerHTML = Object.entries(MAPS).map(([id, M]) => `<div class="mapcard" data-m="${id}"><canvas width="150" height="76"></canvas><span>${M.name}</span><small>${M.slots.length === 2 ? '2 Burgen' : '2–4 Burgen'}</small></div>`).join('');
-    grid.querySelectorAll('.mapcard').forEach(el => { drawMapPreview(el.querySelector('canvas'), el.dataset.m, CFG.seed, false); el.onclick = () => { if (NET.mode === 'client') return; CFG.map = el.dataset.m; click(600); lobbyChanged(); }; });
+    const builtIn = Object.entries(MAPS).filter(([id]) => id !== 'custom');
+    grid.innerHTML = builtIn.map(([id, M]) => `<div class="mapcard" data-m="${id}"><canvas width="150" height="76"></canvas><span>${M.name}</span><small>${M.slots.length === 2 ? '2 Burgen' : '2–4 Burgen'}</small></div>`).join('')
+      + Object.values(own).map(m => `<div class="mapcard own" data-m="custom" data-name="${escH(m.name)}"><canvas width="150" height="76"></canvas><span>✎ ${escH(m.name)}</span><small>Eigene Karte · ${(m.keeps || []).filter(Boolean).length} Burgen</small></div>`).join('')
+      + (lock && isCustom() && !own[CFG.custom.name] ? `<div class="mapcard own" data-m="custom" data-name="${escH(CFG.custom.name)}"><canvas width="150" height="76"></canvas><span>✎ ${escH(CFG.custom.name)}</span><small>Karte des Gastgebers</small></div>` : '');
+    const n0 = N;
+    grid.querySelectorAll('.mapcard').forEach(el => {
+      const nm = el.dataset.name, m = nm != null ? (own[nm] || (isCustom() && CFG.custom.name === nm ? CFG.custom : null)) : null;
+      if (m) { const keep = { map: CFG.map, custom: CFG.custom }; CFG.map = 'custom'; CFG.custom = m; setMapSize(m.n); drawMapPreview(el.querySelector('canvas'), 'custom', 0, false); CFG.map = keep.map; CFG.custom = keep.custom; }
+      else { setMapSize(isCustom() ? n0 : (CFG.size || 160)); drawMapPreview(el.querySelector('canvas'), el.dataset.m, CFG.seed, false); }
+      el.onclick = () => { if (NET.mode === 'client') return; if (m) { CFG.map = 'custom'; CFG.custom = m; CFG.size = m.n; } else { CFG.map = el.dataset.m; if (CFG.custom) { CFG.custom = null; CFG.size = +($('#cfgSize') && $('#cfgSize').value) || 160; } } setMapSize(CFG.size || 160); mapGridKey = ''; click(600); lobbyChanged(); };
+    });
+    setMapSize(isCustom() ? CFG.custom.n : (CFG.size || 160));
   }
-  grid.querySelectorAll('.mapcard').forEach(el => el.classList.toggle('on', el.dataset.m === CFG.map));
+  grid.querySelectorAll('.mapcard').forEach(el => el.classList.toggle('on', el.dataset.m === CFG.map && (el.dataset.m !== 'custom' || (isCustom() && el.dataset.name === CFG.custom.name))));
+  if ($('#cfgSize')) { $('#cfgSize').disabled = lock || !!isCustom(); if (isCustom()) $('#cfgSize').value = CFG.custom.n; }
   const M = MAPS[CFG.map] || MAPS.oase;
   drawMapPreview($('#mapPrev'), CFG.map, CFG.seed, true);
   $('#mapName').textContent = M.name; $('#mapDesc').textContent = M.desc;
@@ -2920,7 +2965,7 @@ function onClientData(d) {
   if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { return; } }
   if (!d || typeof d !== 'object') return;
   if (d.t === 'reject') { netStatus(d.why); return; }
-  if (d.t === 'lobby') { NET.players = d.players; NET.me = d.you; Object.assign(CFG, d.cfg); syncLobbyUI(); renderPlist(); return; }
+  if (d.t === 'lobby') { NET.players = d.players; NET.me = d.you; Object.assign(CFG, d.cfg); if (isCustom()) setMapSize(CFG.custom.n); syncLobbyUI(); renderPlist(); return; }
   if (d.t === 'start') { if (d.proto !== PROTO) { netStatus('Der Host nutzt eine andere Spielversion – bitte dieselbe Version verwenden.'); return; } NET.matchId = d.matchId; NET.lastSeq = -1; NET.pend = []; startClient(d); return; }
   if (d.t === 's') {
     if (d.mid && NET.matchId && d.mid !== NET.matchId) return;            // snapshot of an older match
@@ -2929,7 +2974,7 @@ function onClientData(d) {
   }
 }
 const PK = ['arrow', 'stone', 'fire', 'oil', 'cow'];
-const PROTO = 6;
+const PROTO = 7;
 function takeSnapshot(d) {
   if (d.seq != null && d.seq <= (NET.lastSeq ?? -1)) return;               // stale or duplicate
   if (!G.gotFull && !(d.b && d.tr)) return;                                // wait for the first complete snapshot
@@ -4447,7 +4492,8 @@ function updateHUD() {
   const pe = $('#pop'); pe.textContent = Math.round(me.pop); pe.style.color = me.pop >= 50 ? '#b6f08f' : '#ff9a85';
   $('#month').textContent = 'Monat ' + me.month + ' · ' + Math.ceil(me.monthT) + 's';
   const a = $('#atk'), ais = G.teams.filter(t => t && t.ai && t.alive);
-  if (ais.length) {
+  if (inPeace()) { const pt = CFG.peace * 60 - G.t; a.textContent = '🕊 Friedenszeit noch ' + Math.floor(pt / 60) + ':' + String(Math.floor(pt % 60)).padStart(2, '0'); a.classList.toggle('soon', pt < 30); }
+  else if (ais.length) {
     const wt = t => t.aiS ? t.aiS.waveT : t.aiWaveT, nx = ais.reduce((m, t) => wt(t) < wt(m) ? t : m), tt = Math.max(0, wt(nx));
     a.textContent = '⚔ ' + nx.name + ' greift an in ' + Math.floor(tt / 60) + ':' + String(Math.floor(tt % 60)).padStart(2, '0');
     a.classList.toggle('soon', tt < 30);

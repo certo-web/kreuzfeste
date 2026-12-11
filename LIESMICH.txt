@@ -127,3 +127,10 @@ Belagerungszelte lassen sich nicht aufschlagen, wenn Feinde näher als 6 Felder 
 Warenversand an Verbündete: ganz oder gar nicht – reicht der Bestand oder der Lagerplatz nicht, wird nichts geschickt.
 Extreme: Jeder Computer-Lord hat einen Außenposten (dunkles Heerlager) im Feld. Er schickt jede Minute Truppen los,
   alle 3 Minuten mehr. Zerstört ihn, dann ist Schluss mit dem Nachschub.
+Friedenszeit: im Startmenü unter Startbedingungen „Friedenszeit (Min.)“ (0–60). Solange sie läuft, kann niemand
+  angreifen – weder Spieler noch Computer. Oben läuft die Restzeit; danach beginnt die Uhr für die Angriffe.
+Karteneditor: im Startmenü „✎ Karteneditor“. Gelände malen (Sand, Oase, Wasser, Stein, Eisen, Pech, Felsen),
+  Palmen setzen/entfernen, Hügel und Senken, bis zu 4 Burgplätze. Linksklick malt, Rechtsklick radiert, Mausrad zoomt,
+  Leertaste + Ziehen verschiebt, Strg+Z macht rückgängig. Speichern legt die Karte im Browser ab; Export/Import als
+  Datei zum Weitergeben. „Spielen“ wählt die Karte im Startmenü aus – auch für Mehrspieler (die Mitspieler bekommen
+  die Karte automatisch vom Gastgeber).
