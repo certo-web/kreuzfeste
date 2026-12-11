@@ -217,16 +217,17 @@ const PRICES = { pitch: [20, 9], wood: [4, 2], stone: [7, 3], iron: [22, 11], ap
 const CFG_DEF = [
   ['gold', 'Gold', 0, 50000, 250], ['wood', 'Holz', 0, 2000, 10], ['stone', 'Stein', 0, 2000, 10],
   ['iron', 'Eisen', 0, 500, 5], ['food', 'Nahrung', 0, 2000, 10], ['weapons', 'Waffen je Sorte', 0, 200, 1],
-  ['peasants', 'Bauern', 4, 60, 1], ['popularity', 'Beliebtheit', 50, 100, 1],
+  ['peasants', 'Bauern', 4, 60, 1], ['troops', 'Starttruppen', 0, 40, 1], ['popularity', 'Beliebtheit', 50, 100, 1],
   ['firstWave', 'Erster Angriff (Min.)', 1, 30, 0.5], ['waveEvery', 'Angriffsabstand (Min.)', 1, 10, 0.5],
   ['aiPower', 'Stärke des Emirs (×)', 0.25, 5, 0.25],
 ];
 const PRESETS = {
-  classic: { gold: 2000, wood: 150, stone: 80, iron: 0, food: 80, weapons: 0, peasants: 10, popularity: 65, firstWave: 6, waveEvery: 3, aiPower: 1, extreme: false },
-  rich: { gold: 20000, wood: 800, stone: 500, iron: 100, food: 600, weapons: 20, peasants: 30, popularity: 80, firstWave: 10, waveEvery: 4, aiPower: 1, extreme: false },
-  war: { gold: 8000, wood: 400, stone: 300, iron: 50, food: 300, weapons: 40, peasants: 40, popularity: 75, firstWave: 3, waveEvery: 2, aiPower: 2, extreme: false },
-  extreme: { gold: 30000, wood: 1500, stone: 1500, iron: 300, food: 1000, weapons: 80, peasants: 60, popularity: 90, firstWave: 4, waveEvery: 2, aiPower: 3, extreme: true },
+  classic: { gold: 2000, wood: 150, stone: 80, iron: 0, food: 80, weapons: 0, peasants: 10, troops: 6, popularity: 65, firstWave: 6, waveEvery: 3, aiPower: 1, extreme: false },
+  rich: { gold: 20000, wood: 800, stone: 500, iron: 100, food: 600, weapons: 20, peasants: 30, troops: 12, popularity: 80, firstWave: 10, waveEvery: 4, aiPower: 1, extreme: false },
+  war: { gold: 8000, wood: 400, stone: 300, iron: 50, food: 300, weapons: 40, peasants: 40, troops: 20, popularity: 75, firstWave: 3, waveEvery: 2, aiPower: 2, extreme: false },
+  extreme: { gold: 30000, wood: 1500, stone: 1500, iron: 300, food: 1000, weapons: 80, peasants: 60, troops: 30, popularity: 90, firstWave: 4, waveEvery: 2, aiPower: 3, extreme: true },
 };
+const START_MIX = ['archer', 'spearman', 'archer', 'spearman', 'maceman', 'arabarcher', 'crossbowman', 'desertwarrior', 'pikeman', 'swordsman', 'slinger', 'archer'];
 const CFG = { ...PRESETS.classic, ai: true, ally: 'coop', lords: ['kadar'], size: 160 };
 const LORDS = {
   kadar: { name: 'Emir Kadar', voice: 'emir', desc: 'Ausgewogen. Mittlere Steuern, gemischte Heere, gelegentliche Überfälle, später Katapulte, Türme und Leitern.', waves: 3 },
@@ -631,6 +632,8 @@ function setupHumanBase(tm) {
   tm.campfire = { x: px(6.5), y: py(6.5) };
   { const { k, d } = slotDir(tm.slot); tm.arrive = freeNear(clamp(k.x - d.x * 13, 1, N - 2), clamp(k.y - d.y * 13, 1, N - 2), tm.id); }
   tm.lord = guard(spawnUnit('lord', tm.id, px(4.6), py(4.6)));
+  { const n = CFG.troops ?? 6;   // a small guard stands ready in front of the keep from the start
+    for (let i = 0; i < n; i++) { const f = freeNear(px(2.5 + (i % 6) * .9), py(8.5 + Math.floor(i / 6) * .9), tm.id); guard(spawnUnit(START_MIX[i % START_MIX.length], tm.id, f.x + rnd(-.2, .2), f.y + rnd(-.2, .2))); } }
   for (let i = 0; i < CFG.peasants; i++) spawnUnit('peasant', tm.id, tm.campfire.x + rnd(-1.5, 1.5), tm.campfire.y + rnd(-1.5, 1.5));
   stashStartGoods(tm);
 }

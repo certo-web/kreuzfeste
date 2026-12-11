@@ -118,3 +118,6 @@ Verbündete (Team-Fenster, Taste J oder Knopf „Team“ oben):
 Bauern & Rekrutieren: Gibt es keine freien Bauern, holt die Kaserne Arbeiter aus den Betrieben
   (Nahrungsbetriebe zuletzt). Sind nur noch wenige Bauern da, ziehen neue schneller zu (bei Beliebtheit ab 50).
 Der Burgherr hält mehr aus (1500) und erholt sich, wenn er 8 Sekunden lang nicht getroffen wird.
+Starttruppen: Jeder Spieler beginnt mit einer kleinen Wache vor dem Bergfried – gemischt aus europäischen und
+  arabischen Kämpfern. Klassisch 6, Reicher Start 12, Kriegsherr 20, Extreme 30; im Startmenü mit dem Regler
+  „Starttruppen“ frei einstellbar (0 = keine). Weitere Soldaten aus Kaserne (Waffen + Gold) oder Söldnerposten (nur Gold).
