@@ -164,6 +164,7 @@
     $e('#edBack').onclick = () => { if (E.dirty && !confirm('Ungespeicherte Änderungen verwerfen?')) return; close(); };
     $e('#edSave').onclick = () => save();
     $e('#edPlay').onclick = play;
+    $e('#edIso').onclick = () => isoEnter();
     $e('#edName').oninput = e => { E.name = e.target.value.slice(0, 30); E.dirty = true; };
     $e('#edNew').onclick = () => {
       const tpl = $e('#edTpl').value, n = +$e('#edSize').value;
@@ -200,11 +201,112 @@
     addEventListener('keydown', e => {
       if (ed.classList.contains('hidden') || e.target.tagName === 'INPUT') return;
       if (e.code === 'Space') { E.space = true; e.preventDefault(); }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { const u = E.undo.pop(); if (u) { Object.assign(E, u); redrawTerrain(); draw(); } e.preventDefault(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { const u = E.undo.pop(); if (u && u.T.length === E.T.length) { E.T.set(u.T); E.H.set(u.H); E.trees.set(u.trees); E.keeps = u.keeps; redrawTerrain(); draw(); } e.preventDefault(); }
     }, true);
     addEventListener('keyup', e => { if (e.code === 'Space') E.space = false; });
     addEventListener('resize', () => { if (!ed.classList.contains('hidden')) { resize(); draw(); } });
   }
-  window.KFEditor = { E, blank, fromTemplate, fromData, toData, validate, paint, open };
+
+  // ================================================================ map editor in game view
+  // The world is shown with the real renderer; E.T and E.H are the very arrays the game draws, palms are mirrored into G.trees.
+  const ISO = { tab: 0, start: null, down: false, last: null };
+  const ISO_TABS = [['Gelände', '⛰', TOOLS[0][1].map(q => q[0])], ['Natur', '🌴', ['tree', 'notree', 'clear']], ['Höhe', '◭', ['up', 'down', 'flat']], ['Burgplätze', '🏰', ['k0', 'k1', 'k2', 'k3']]];
+  const TOOL_NAME = Object.fromEntries([...TOOLS.flatMap(g => g[1].map(q => [q[0], q[1]])), ['clear', 'Fläche räumen (Rahmen ziehen)']]);
+  function syncTrees(x0, y0, x1, y1) {
+    for (let y = Math.max(0, y0); y <= Math.min(N - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(N - 1, x1); x++) {
+      const i = y * N + x, o = G.occ[i];
+      if (E.trees[i] && !o) addTree(x, y); else if (!E.trees[i] && o && o.kind === 'tree') removeTree(o);
+    }
+  }
+  function refresh() { resetTerrain(); G.miniBg = null; G.waterList = null; }
+  async function isoEnter() {
+    if (typeof loadImages === 'function') { $e('#edStatus').textContent = 'Lade Spielansicht …'; await loadImages(); }
+    setMapSize(E.n);
+    G = { t: 0, speed: 0, over: false, bver: 0, tver: 0, T: E.T, H: E.H, occ: new Array(NN).fill(null), buildings: [], units: [], trees: [], oxen: [], animals: [], wear: new Float32Array(NN), proj: [], fx: [], fires: [], clouds: [], ladders: [], delayed: [], tunnels: [], teams: [], selUnits: [], selB: null, build: null, tab: 0, groups: {}, edit: true };
+    ME = 0; const tm = newTeam(0, true, 0, 'Editor'); tm.color = 0; G.teams[0] = tm;
+    for (let i = 0; i < NN; i++) if (E.trees[i]) addTree(i % N, (i / N) | 0);
+    refresh(); input.mode = null;
+    $e('#editor').classList.add('hidden'); $e('#start').classList.add('hidden'); document.body.classList.add('editing');
+    buildCats(); refreshInfo(); const k = E.keeps.find(Boolean); centerOn(k ? k[0] : N / 2, k ? k[1] : N / 2);
+    if (!window.__loop) { window.__loop = 1; requestAnimationFrame(frame); }
+  }
+  function isoLeave(to) {   // to: 'top' (back to the top view) or 'start'
+    if (!G || !G.edit) return;
+    G.speed = 0; document.body.classList.remove('editing');
+    if (to === 'top') { $e('#editor').classList.remove('hidden'); resize(); redrawTerrain(); fit(); draw(); }
+    else close();
+  }
+  function isoCats() {
+    const c = $e('#cats'); c.innerHTML = '';
+    ISO_TABS.forEach(([name, ic], i) => { const b = document.createElement('div'); b.className = 'cat' + (i === ISO.tab ? ' on' : ''); b.innerHTML = `<span style="font-size:22px;line-height:28px">${ic}</span><span>${name}</span>`; b.onclick = () => { ISO.tab = i; click(440); isoCats(); }; c.appendChild(b); });
+    const tools = document.createElement('div'); tools.id = 'tools';
+    tools.innerHTML = `<div class="tool tex-wood" id="isoTop" data-tip="Zur Draufsicht wechseln">🗺 Draufsicht</div>`;
+    c.appendChild(tools);
+    $e('#isoTop').onclick = () => isoLeave('top');
+    const box = $e('#btns'); box.innerHTML = '';
+    for (const id of ISO_TABS[ISO.tab][2]) {
+      const terr = TOOLS[0][1].find(q => q[0] === id), col = terr ? `rgb(${COLS[terr[2]].join(',')})` : id[0] === 'k' ? KCOL[+id[1]] : id === 'tree' ? '#3e6828' : id === 'notree' ? '#8a6a3a' : id === 'clear' ? '#c9a46a' : id === 'up' ? '#b89060' : id === 'down' ? '#6a5236' : '#a08a64';
+      const ic = { tree: '🌴', notree: '🪓', clear: '⬚', up: '▲', down: '▼', flat: '▬' }[id] || (id[0] === 'k' ? '🏰' : '');
+      const el = document.createElement('div'); el.className = 'bb' + (E.tool === id ? ' sel' : '');
+      el.innerHTML = `<div style="width:44px;height:30px;margin:2px auto;border-radius:4px;border:1px solid #1a0f06;background:${col};display:flex;align-items:center;justify-content:center;font-size:18px;color:#fff;text-shadow:0 1px 2px #000">${ic}${id[0] === 'k' ? (+id[1] + 1) : ''}</div><b>${TOOL_NAME[id]}</b>`;
+      el.onclick = () => { E.tool = id; click(600); isoCats(); refreshInfo(); };
+      box.appendChild(el);
+    }
+  }
+  let isoKey = '';
+  function isoInfo() {
+    const v = validate(), key = [E.tool, E.size, v, warnings(), E.name, E.dirty].join('|'); if (key === isoKey) return; isoKey = key;
+    $e('#info').innerHTML = `<h3>Karteneditor · Spielansicht</h3>
+      <div class="row"><input id="isoName" value="${escH(E.name)}" maxlength="30" style="flex:1;font:600 13px 'Alegreya Sans';padding:2px 6px"></div>
+      <div class="seg" style="margin:3px 0">${[1, 3, 5, 9, 15, 25].map(sz => `<button class="${E.size === sz ? 'on' : ''}" data-sz="${sz}" title="Pinselgröße">${sz}</button>`).join('')}</div>
+      <div class="m">Werkzeug: <b>${TOOL_NAME[E.tool] || '–'}</b> · Pinsel ${E.size}<br>Linksklick/Ziehen malt · <b>Shift</b> + Klick radiert · Rechts ziehen verschiebt · Mausrad zoomt · Strg+Z zurück</div>
+      <div class="m" style="color:${v ? '#a02010' : '#2a6a1a'}">${v ? '⚠ ' + v : '✓ Spielbar'}${v ? '' : warnings()}</div>
+      <div class="row" style="flex-wrap:wrap;gap:4px">
+        <button class="btn" id="isoSave">Speichern</button><button class="btn" id="isoPlay">▶ Spielen</button>
+        <select id="isoTpl">${Object.entries(MAPS).filter(([id]) => id !== 'custom').map(([id, M]) => `<option value="${id}">${M.name}</option>`).join('')}</select><button class="btn" id="isoAuto" title="Neue Landschaft aus diesem Kartentyp erzeugen (Burgplätze bleiben)">⚄ Automatisch</button>
+        <button class="btn" id="isoExit">Beenden</button></div>`;
+    $e('#info').querySelectorAll('[data-sz]').forEach(b => b.onclick = () => { E.size = +b.dataset.sz; click(); isoKey = ''; refreshInfo(); });
+    $e('#isoName').oninput = e => { E.name = e.target.value.slice(0, 30); E.dirty = true; };
+    $e('#isoName').onkeydown = e => e.stopPropagation();
+    $e('#isoSave').onclick = () => { if (save()) { isoKey = ''; msg('Karte gespeichert: ' + E.name); } };
+    $e('#isoPlay').onclick = () => { const d = save(); if (!d) return; document.body.classList.remove('editing'); CFG.map = 'custom'; CFG.custom = d; CFG.size = d.n; setMapSize(d.n); close(); lobbyChanged(); };
+    $e('#isoExit').onclick = () => { if (E.dirty && !confirm('Ungespeicherte Änderungen verwerfen?')) return; isoLeave('start'); };
+    $e('#isoAuto').onclick = () => { const keeps = E.keeps.map(k => k && k.slice()); pushUndo(); fromTemplate($e('#isoTpl').value, E.n); if (keeps.some(Boolean)) { E.keeps = keeps; for (const k of keeps) if (k) clearKeep(k); } E.dirty = true; isoEnter(); };
+  }
+  function isoDown(e) {
+    const p = input.hover; if (!p || p.x < 0 || p.y < 0 || p.x >= N || p.y >= N) return;
+    pushUndo(); E.dirty = true;
+    if (E.tool === 'clear') { ISO.start = { ...p }; return; }
+    ISO.down = e.shiftKey ? 'erase' : 'paint'; ISO.last = p; isoPaint(p);
+  }
+  function isoPaint(p) {
+    const a = ISO.last || p, steps = Math.max(1, Math.ceil(Math.hypot(p.x - a.x, p.y - a.y) / Math.max(1, E.size / 3)));
+    for (let i = 1; i <= steps || i === 1; i++) { const q = { x: Math.round(a.x + (p.x - a.x) * i / steps), y: Math.round(a.y + (p.y - a.y) * i / steps) }; paint(q, ISO.down === 'erase'); if (steps === 0) break; }
+    const r = Math.ceil(E.tool[0] === 'k' ? 15 : E.size / 2 + 2);
+    syncTrees(Math.min(a.x, p.x) - r, Math.min(a.y, p.y) - r, Math.max(a.x, p.x) + r, Math.max(a.y, p.y) + r);
+    ISO.last = p; refresh(); isoKey = ''; refreshInfo();
+  }
+  function isoMove() { if (ISO.down && E.tool[0] !== 'k' && E.tool !== 'clear' && input.hover) { const p = input.hover; if (!ISO.last || p.x !== ISO.last.x || p.y !== ISO.last.y) isoPaint(p); } }
+  function isoUp() {
+    if (ISO.start && input.hover) {   // clear a whole area at once: sand, no palms, gentle ground
+      const a = ISO.start, h = input.hover, x0 = Math.max(0, Math.min(a.x, h.x)), x1 = Math.min(N - 1, Math.max(a.x, h.x)), y0 = Math.max(0, Math.min(a.y, h.y)), y1 = Math.min(N - 1, Math.max(a.y, h.y));
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { E.T[y * N + x] = SAND; E.trees[y * N + x] = 0; }
+      for (let y = y0; y <= y1 + 1; y++) for (let x = x0; x <= x1 + 1; x++) E.H[y * NH + x] = Math.min(E.H[y * NH + x], 1.2);
+      syncTrees(x0, y0, x1, y1); refresh(); isoKey = ''; refreshInfo(); msg((x1 - x0 + 1) * (y1 - y0 + 1) + ' Felder geräumt.');
+    }
+    ISO.start = null; ISO.down = false; ISO.last = null;
+  }
+  function isoDraw() {
+    const h = input.hover;
+    E.keeps.forEach((k, i) => { if (!k) return; drawBuilding({ kind: 'b', type: 'keep', x: k[0] - 2, y: k[1] - 2, s: 4, team: 0, built: 1, hp: 1, maxhp: 1, workers: [] }, true, .55); const p = toScreen(k[0], k[1]); label(p.x, p.y - 90 * cam.z, 'Burgplatz ' + (i + 1), KCOL[i]); });
+    if (!h) return;
+    if (ISO.start) { const a = ISO.start, x0 = Math.min(a.x, h.x), y0 = Math.min(a.y, h.y); tileDiamond(x0, y0, 1, 'rgba(0,0,0,0)', '#fff'); ctx.save(); ctx.setLineDash([6, 4]); tileRect(x0, y0, Math.abs(h.x - a.x) + 1, Math.abs(h.y - a.y) + 1, '#ffe08a'); ctx.restore(); return; }
+    if (E.tool[0] === 'k') { tileDiamond(h.x - 2, h.y - 2, 4, 'rgba(255,240,180,.25)', KCOL[+E.tool[1]]); return; }
+    const r = E.size / 2;
+    for (let y = Math.floor(h.y + .5 - r); y < h.y + .5 + r; y++) for (let x = Math.floor(h.x + .5 - r); x < h.x + .5 + r; x++) if (x >= 0 && y >= 0 && x < N && y < N && Math.hypot(x - h.x, y - h.y) <= r) tileDiamond(x, y, 1, 'rgba(255,240,200,.18)', null);
+  }
+  function isoKeyFn(k) { if (k === 'undo') { const u = E.undo.pop(); if (u) { E.T.set(u.T); E.H.set(u.H); E.trees.set(u.trees); E.keeps = u.keeps; syncTrees(0, 0, N - 1, N - 1); refresh(); isoKey = ''; refreshInfo(); } } else if (k === 'Escape') { ISO.start = null; ISO.down = false; } }
+
+  window.KFEditor = { E, blank, fromTemplate, fromData, toData, validate, paint, open, isoEnter, isoLeave, isoCats, isoInfo, isoDown, isoMove, isoUp, isoDraw, isoKey: isoKeyFn };
   bind();
 })();

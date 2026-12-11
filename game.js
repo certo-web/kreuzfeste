@@ -144,6 +144,7 @@ const B = {
   church2:    { name: 'Kirche', s: 4, hp: 800, cost: { stone: 40, gold: 500 }, req: 'church', desc: 'Zweite Stufe (braucht eine Kapelle). Segnet bis zu 50 Bauern, +1 Beliebtheit zusätzlich.', k: 0.95 },
   cathedral:  { name: 'Kathedrale', s: 5, hp: 1500, cost: { stone: 120, gold: 1000 }, req: 'church2', desc: 'Höchste Stufe (braucht eine Kirche). Segnet bis zu 120 Bauern, +2 Beliebtheit zusätzlich – Euer Volk ist tief religiös.', k: 1.0 },
   pitchrig:   { name: 'Pechsieder', s: 2, hp: 200, cost: { wood: 20 }, workers: 1, desc: 'Auf oder neben einem schwarzen Pechfeld bauen. Schöpft Pech und bringt es ins Lager – daraus werden Pechgräben.', k: 0.95, wood: 1 },
+  kennel:     { name: 'Hundezwinger', s: 2, hp: 250, cost: { wood: 10, gold: 100 }, spr: 'hunter', wood: 1, desc: 'Hält 4 Kriegshunde. Nähert sich ein Feind auf 12 Felder, stürmen sie von selbst los; nach dem Kampf kehren sie zurück. Neue Hunde wachsen nach (alle 40 s).', k: 0.82 },
   outpost:    { name: 'Außenposten', s: 3, hp: 1500, cost: {}, spr: 'mercpost', nomenu: 1, wood: 1, desc: 'Feindliches Heerlager (Extreme): schickt in Abständen Truppen los, mit der Zeit immer mehr. Zerstören stoppt den Nachschub.', k: 0.88 },
   oxtether:   { name: 'Ochsengespann', s: 1, hp: 120, cost: { wood: 5 }, desc: 'Ein kleiner Unterstand zum Anbinden mit Heu und Tränke. Der Ochse holt Stein vom Steinbruch und Erz von der Mine – 12 Stein oder 6 Eisen je Fahrt. Ist sein Haufen voll, tragen die Arbeiter selbst.', k: 1.15, wood: 1 },
 };
@@ -154,7 +155,7 @@ const LINK = { keep: 1, stairs: 1 };   // only stairs (and the own keep) lead fr
 const GATES = ['gate', 'biggate'], TOWER_RANGE = { keep: 3, tower: 3, lookout: 5, greattower: 3, biggate: 2.5, gate: 2.5 };
 const BRAZIER_ON = ['wall', 'tower', 'lookout', 'greattower', 'gate', 'biggate', 'lowwall'];
 const CATS = [
-  ['Burg', 'tower', ['wall', 'lowwall', 'stairs', 'tower', 'lookout', 'greattower', 'gate', 'biggate', 'moat', 'drawbridge', 'pitch', 'pit', 'oilpot', 'brazier']],
+  ['Burg', 'tower', ['wall', 'lowwall', 'stairs', 'tower', 'lookout', 'greattower', 'gate', 'biggate', 'moat', 'drawbridge', 'pitch', 'pit', 'oilpot', 'brazier', 'kennel']],
   ['Militär', 'barracks', ['barracks', 'mercpost', 'stable', 'siege', 'tunguild', 'armory']],
   ['Wirtschaft', 'woodcutter', ['woodcutter', 'quarry', 'oxtether', 'ironmine', 'pitchrig', 'stockpile', 'market']],
   ['Nahrung', 'orchard', ['orchard', 'hunter', 'dairy', 'wheatfarm', 'mill', 'bakery', 'granary']],
@@ -225,6 +226,7 @@ const U = {
   mangonel:  { crew: 1, name: 'Mangonel', hp: 300, dmg: 16, range: 10, minRange: 2, speed: 0, cd: 5, bld: 20, sight: 11, cost: { gold: 150 }, h: 60, siege: 1, fixed: 1, tw: 1, w: 84 },
   ballista:  { crew: 1, name: 'Ballista', hp: 300, dmg: 70, range: 16, minRange: 2, speed: 0, cd: 4, bld: 10, sight: 17, cost: { gold: 150 }, h: 60, siege: 1, fixed: 1, tw: 1, antiSiege: 1, w: 84 },
   ox:        { name: 'Ochse', hp: 80, dmg: 0, range: 0, speed: 1.35, cd: 9, bld: 0, sight: 0, h: 40, mounted: 1 },
+  dog:       { name: 'Kriegshund', hp: 45, dmg: 9, range: 1.1, speed: 3.1, cd: .8, bld: 0, sight: 9, h: 22, dog: 1 },
 };
 const TOWER_ENG = ['mangonel', 'ballista'];
 const UTYPES = Object.keys(U);
@@ -239,7 +241,7 @@ const CFG_DEF = [
   ['gold', 'Gold', 0, 50000, 250], ['wood', 'Holz', 0, 2000, 10], ['stone', 'Stein', 0, 2000, 10],
   ['iron', 'Eisen', 0, 500, 5], ['food', 'Nahrung', 0, 2000, 10], ['weapons', 'Waffen je Sorte', 0, 200, 1],
   ['peasants', 'Bauern', 4, 60, 1], ['troops', 'Starttruppen', 0, 40, 1], ['popularity', 'Beliebtheit', 50, 100, 1],
-  ['peace', 'Friedenszeit (Min.)', 0, 60, 1], ['firstWave', 'Erster Angriff (Min.)', 1, 30, 0.5], ['waveEvery', 'Angriffsabstand (Min.)', 1, 10, 0.5],
+  ['peace', 'Friedenszeit (Min.)', 0, 60, 1], ['ecoGoal', 'Wirtschaftsziel (nur Wirtschaftssieg)', 5000, 100000, 1000], ['firstWave', 'Erster Angriff (Min.)', 1, 30, 0.5], ['waveEvery', 'Angriffsabstand (Min.)', 1, 10, 0.5],
   ['aiPower', 'Stärke des Emirs (×)', 0.25, 5, 0.25],
 ];
 const PRESETS = {
@@ -250,7 +252,9 @@ const PRESETS = {
 };
 const START_MIX = ['archer', 'spearman', 'archer', 'spearman', 'maceman', 'arabarcher', 'crossbowman', 'desertwarrior', 'pikeman', 'swordsman', 'slinger', 'archer'];
 const inPeace = () => !!(G && CFG.peace > 0 && G.t < CFG.peace * 60);
-const CFG = { ...PRESETS.classic, peace: 0, ai: true, ally: 'coop', lords: ['kadar'], size: 160 };
+const pactOf = (a, b) => G && G.pacts && G.pacts.find(p => ((p.a === a && p.b === b) || (p.a === b && p.b === a)) && G.t < p.until);
+const peaceBetween = (a, b) => inPeace() || !!pactOf(a, b);
+const CFG = { ...PRESETS.classic, peace: 0, mode: 'conquest', ecoGoal: 25000, ai: true, ally: 'coop', lords: ['kadar'], size: 160 };
 const LORDS = {
   kadar: { name: 'Emir Kadar', voice: 'emir', desc: 'Ausgewogen. Mittlere Steuern, gemischte Heere, gelegentliche Überfälle, später Katapulte, Türme und Leitern.', waves: 3 },
   malik: { name: 'Wesir Malik', voice: 'malik', desc: 'Gierig und Belagerungsmeister. Hohe Steuern, viel Eisen, früh Katapulte, Rammböcke und Feuer. Greift den Reichsten an.', waves: 2 },
@@ -661,6 +665,22 @@ function setupHumanBase(tm) {
   for (let i = 0; i < CFG.peasants; i++) spawnUnit('peasant', tm.id, tm.campfire.x + rnd(-1.5, 1.5), tm.campfire.y + rnd(-1.5, 1.5));
   stashStartGoods(tm);
 }
+function kennelTick(dt) {
+  for (const b of G.buildings) {
+    if (b.type !== 'kennel' || b.built < 1) continue;
+    b.dogs = b.dogs ?? 4; b.dogT = (b.dogT ?? 40) - dt; if (b.dogT <= 0) { b.dogT = 40; if (b.dogs < 4) b.dogs++; }
+    b.scanT = (b.scanT ?? 0) - dt; if (b.scanT > 0 || !b.dogs) continue; b.scanT = .5;
+    const c = bCenter(b); let foe = null; unitsNear(c.x, c.y, 12, u => { if (hostile(u.team, b.team) && !u.dead && !u.under && u.L === 0 && !peaceBetween(u.team, b.team) && dist(u.x, u.y, c.x, c.y) < 12) { foe = u; return true; } });
+    if (!foe) continue;
+    for (; b.dogs > 0; b.dogs--) { const p = spawnPoint(b, b.team), d = spawnUnit('dog', b.team, p.x + rnd(-.3, .3), p.y + rnd(-.3, .3)); d.stance = 'aggr'; d.kennel = b.id; d.life = 45; d.target = foe; guard(d); }
+    fxAdd({ type: 'snd', name: 'drums', x: c.x, y: c.y, v: .25 });
+  }
+  for (const d of G.units) if (d.type === 'dog' && !d.dead) {   // back into the kennel once the fight is over
+    d.life -= dt; const k = bById(d.kennel);
+    if (!k) { if (d.life < -30) { d.silent = true; killUnit(d); } continue; }
+    if (d.life <= 0 && !d.target) { const c = bCenter(k); if (dist(d.x, d.y, c.x, c.y) < 2.5) { d.silent = true; killUnit(d); k.dogs = Math.min(4, (k.dogs || 0) + 1); } else if (!d.path || d.pi >= d.path.length) { d.home = { x: c.x, y: c.y + 1.5, L: 0 }; pathTo(d, goalNear(c.x, c.y, 2, 0), c.x, c.y); } }
+  }
+}
 function setupOutpost(tm) {   // a war camp out in the open, between the lord's castle and the middle of the map
   const k = bCenter(tm.keep), L = dist(k.x, k.y, N / 2, N / 2) || 1, dx = (N / 2 - k.x) / L, dy = (N / 2 - k.y) / L;
   for (let d = 24; d < 44; d++) for (const o of [0, -3, 3, -6, 6]) {
@@ -1022,10 +1042,11 @@ function unitsNear(x, y, r, cb) {   // calls cb for every unit in the grid cells
 }
 function enemiesNear(u, r) {
   if (inPeace()) return null;   // peace time: nobody looks for a fight
+  const pacted = G.pacts && G.pacts.length ? v => !!pactOf(u.team, v.team) : null;
   let best = null, bd = r; const mr = U[u.type].minRange || 0;
   if (U[u.type].ram || U[u.type].ladder || U[u.type].tower || U[u.type].shield) return null;
   unitsNear(u.x, u.y, r, v => {
-    if (!hostile(v.team, u.team) || v.dead || v.under || !canHit(u, v) || (v === u.noReach && G.t < u.noReachT)) return;
+    if (!hostile(v.team, u.team) || v.dead || v.under || !canHit(u, v) || (v === u.noReach && G.t < u.noReachT) || (pacted && pacted(v))) return;
     const d = dist(u.x, u.y, v.x, v.y);
     if (d < bd && d >= mr) { bd = d; best = v; }
   });
@@ -1127,12 +1148,12 @@ function attack(u, tgt) {
   }
 }
 function damage(tgt, amt, src) {
-  if (src && src.team != null && tgt.team != null && hostile(src.team, tgt.team) && inPeace()) return;
+  if (src && src.team != null && tgt.team != null && hostile(src.team, tgt.team) && peaceBetween(src.team, tgt.team)) return;
   if (tgt.kind === 'b') {
     if (tgt.type === 'keep') return;
     tgt.hp -= amt; tgt.flash = .15;
     const tm = G.teams[tgt.team];
-    if (tm && tm.human && !B[tgt.type].flat) {
+    if (tm && tm.human && !B[tgt.type].flat && src && src.team != null && hostile(src.team, tgt.team)) {   // only a real enemy is an attack (a fire is not)
       if (tgt.type === 'granary' || tgt.type === 'armory') notify(tgt.team, B[tgt.type].name + ' wird angegriffen!', 1, 'ev_' + tgt.type + '_attack', 30, fmtPos(tgt));
       else notify(tgt.team, 'Die Burg wird angegriffen!', 1, 'adv_attack', 35, { x: tgt.x + tgt.s / 2, y: tgt.y + tgt.s / 2 });
       for (const a of G.teams) if (a && a.human && a.id !== tgt.team && !hostile(a.id, tgt.team)) notify(a.id, 'Dein Verbündeter wird angegriffen!', 1, 'adv_ally', 60);
@@ -1144,6 +1165,7 @@ function damage(tgt, amt, src) {
   if (tgt.dead || tgt.under) return;
   if ((U[tgt.type].ram || U[tgt.type].tower) && (!src || !U[src.type] || U[src.type].ranged)) amt *= .2;     // rams and towers are covered with hides
   if (src && src.kind === 'u' && U[src.type]) amt *= COMBAT_PACE;   // battles take time: soldiers are not cut down in a blink
+  if (src && src.kind === 'u' && U[src.type] && U[src.type].ranged && !tgt.moving) { if (tgt.form === 'wall' && !U[tgt.type].ranged) amt *= .7; else if (tgt.form === 'loose') amt *= .85; }   // shields up / spread out
   tgt.hp -= amt; tgt.flash = .15; tgt.hitT = G.t;
   if (src && src.kind === 'u' && U[src.type] && !tgt.target && !tgt.retreat && tgt.st !== 'move' && tgt.type !== 'peasant' && !U[tgt.type].siege && canHit(tgt, src)) tgt.target = src;
   if (tgt.type === 'lord' && tgt.hp < tgt.maxhp * .5) {
@@ -1349,7 +1371,7 @@ function towerTick(u, dt) {
       G.ladders.push({ x: fx, y: fy, wx: best[0], wy: best[1], team: u.team, tower: u.id }); u.docked = true; u.path = null;
       for (const v of G.units) if (v.team === u.team && (v.st === 'wave' || v.st === 'amove' || v.ordered)) v.repath = 0;
       fxAdd({ type: 'snd', name: 'gatecrash', x: fx, y: fy, v: .5 });
-      if (G.teams[w.team] && G.teams[w.team].human) notify(w.team, 'Ein Belagerungsturm hat an der Mauer angelegt!', 1, 'adv_ladder', 30, { x: fx, y: fy });
+      if (G.teams[w.team] && G.teams[w.team].human) notify(w.team, 'Ein Belagerungsturm hat an der Mauer angelegt!', 1, 'sg_enemytower', 30, { x: fx, y: fy });
       if (G.teams[u.team] && G.teams[u.team].human) notify(u.team, 'Der Belagerungsturm hat angelegt – Truppen können auf die Mauer.', 0, null, 10);
       return;
     }
@@ -1392,7 +1414,7 @@ function collapseTunnel(t, tgt) {
   const hit = G.buildings.filter(b => hostile(b.team, t.team) && b.type !== 'keep' && !B[b.type].flat && distToB(t.tx, t.ty, b) < 1.3);
   if (!hit.includes(tgt)) hit.push(tgt);
   const owner = tgt.team;
-  for (const b of hit) { if (b.type === 'gate' || b.type === 'tower') damage(b, b.maxhp * .75); else destroyBuilding(b); }
+  for (const b of hit) { if (b.type === 'gate' || b.type === 'tower') damage(b, b.maxhp * .75, { team: t.team }); else destroyBuilding(b); }
   for (let i = 0; i < 14; i++) fxAdd({ type: 'dust', x: t.tx + rnd(-1.4, 1.4), y: t.ty + rnd(-1.4, 1.4), z: rnd(0, 2), life: rnd(1, 2.2), r: rnd(10, 22) });
   fxAdd({ type: 'snd', name: 'collapse', x: t.tx, y: t.ty, v: 1 });
   if (G.teams[owner] && G.teams[owner].human) notify(owner, 'Ein Tunnel ist eingestürzt – die Mauer ist gefallen!', 1, 'sg_collapse', 15, { x: t.tx, y: t.ty });
@@ -1529,19 +1551,19 @@ function impact(p) {
   const tm = p.team;
   if (p.kind === 'stone') {
     const o = G.occ[Math.floor(p.ty) * N + Math.floor(p.tx)];
-    if (o && o.kind === 'b' && hostile(o.team, tm)) damage(o, p.bld);
+    if (o && o.kind === 'b' && hostile(o.team, tm)) damage(o, p.bld, { team: tm });
     for (const u of G.units.slice()) if (hostile(u.team, tm) && !u.under && dist(u.x, u.y, p.tx, p.ty) < (p.big ? 1.4 : 1)) damage(u, p.dmg);
     for (let i = 0; i < 6; i++) fxAdd({ type: 'dust', x: p.tx + rnd(-.5, .5), y: p.ty + rnd(-.5, .5), z: 0, life: 1, r: 10 });
     fxAdd({ type: 'snd', name: 'collapse', x: p.tx, y: p.ty, v: .5 });
   } else if (p.kind === 'fire' || p.kind === 'oil') {
     const r = p.small ? .9 : p.kind === 'oil' ? 2 : 1.3;
     G.fires.push({ x: p.tx, y: p.ty, r, t: 0, life: p.small ? 5 : p.kind === 'oil' ? 9 : 6, team: tm, dps: p.small ? 14 : p.kind === 'oil' ? 22 : 15 });
-    for (const b of G.buildings) if (hostile(b.team, tm) && distToB(p.tx, p.ty, b) < r && b.type !== 'keep') { igniteB(b); damage(b, 30); }
+    for (const b of G.buildings) if (hostile(b.team, tm) && distToB(p.tx, p.ty, b) < r && b.type !== 'keep') { igniteB(b); damage(b, 30, { team: tm }); }
     fxAdd({ type: 'snd', name: 'explode', x: p.tx, y: p.ty });
   } else if (p.kind === 'cow') {
     G.clouds.push({ x: p.tx, y: p.ty, r: 2.4, t: 0, life: 20, team: tm });
     const o = G.occ[Math.floor(p.ty) * N + Math.floor(p.tx)];
-    if (o && o.kind === 'b' && hostile(o.team, tm)) damage(o, 25);
+    if (o && o.kind === 'b' && hostile(o.team, tm)) damage(o, 25, { team: tm });
     fxAdd({ type: 'snd', name: 'moo', x: p.tx, y: p.ty });
     for (const h of G.teams) if (h && h.human && hostile(h.id, tm) && h.keep && dist(h.keep.x, h.keep.y, p.tx, p.ty) < 25) notify(h.id, 'Seuche! Ein Kadaver wurde in die Burg geschleudert.', 1, 'adv_plague', 40);
   }
@@ -2124,7 +2146,8 @@ const CMD_SCHEMA = {
   ration: { v: 'int' }, tax: { v: 'int' }, trade: { r: 'good', n: 'qty?', dir: 'dir' }, rally: { x: 'num', y: 'num' },
   product: { id: 'int', v: 'str' }, stance: { ids: 'ids', v: 'str' }, recruit: { type: 'utype', bid: 'int', n: 'qty?' },
   reload: { ids: 'ids' }, surrender: {}, tactic: { id: 'str', x: 'num', y: 'num' }, stop: { ids: 'ids' }, ammo: { ids: 'ids', ammo: 'str' },
-  order: { ids: 'ids', x: 'num', y: 'num', tu: 'int?', tb: 'int?', amove: 'bool?' },
+  order: { ids: 'ids', x: 'num', y: 'num', tu: 'int?', tb: 'int?', amove: 'bool?', form: 'str?' },
+  demolishMany: { ids: 'ids' }, ping: { x: 'num', y: 'num' }, tribute: { to: 'int', r: 'res', n: 'amt' }, pact: { to: 'int', min: 'int' },
   repair: { id: 'int' }, disband: { ids: 'ids' }, towall: { ids: 'ids' },
   gift: { to: 'int', r: 'res', n: 'amt' }, ask: { to: 'int', r: 'res', n: 'amt' }, askans: { id: 'int', v: 'bool' },
   gate: { id: 'int', v: 'bool' }, bridge: { id: 'int', v: 'bool' }, towereng: { id: 'int', eng: 'utype' },
@@ -2189,6 +2212,39 @@ function execRaw(team, c) {
       if (c.dir > 0) { if (res.gold < PRICES[r][0] * n) return reject(team, 'Nicht genug Gold.', 1, 'adv_gold', 10); if (storeFree(team, r) >= 1 && storeFree(team, r) < n) n = Math.floor(storeFree(team, r)); if (storeFree(team, r) < n || n < 1) return reject(team, (B[STORE_OF[r]] ? B[STORE_OF[r]].name : 'Lager') + ' ist voll – oder fehlt.', 1, 'adv_full', 10); res.gold -= PRICES[r][0] * n; res[r] += n; }
       else { if (res[r] < n) return; res[r] -= n; res.gold += PRICES[r][1] * n; } break; }
     case 'rally': tm.rally = { x: +c.x, y: +c.y }; break;
+    case 'demolishMany': {
+      let n = 0; for (const id of c.ids.slice(0, 200)) { const b = bById(id); if (!b || b.team !== team || b.type === 'keep') continue; for (const k in B[b.type].cost) if (k !== 'gold') res[k] += Math.floor(B[b.type].cost[k] / 2); destroyBuilding(b, true); n++; }
+      if (n > 1) notify(team, n + ' Gebäude abgerissen – halbe Kosten zurück.', 0, null, 0); break;
+    }
+    case 'ping': {
+      const x = clamp(+c.x, 0, N), y = clamp(+c.y, 0, N), f = { type: 'ping', x, y, z: 0, t: 0, life: 7, col: (TEAMC[tm.color] || TEAMC[0]).col, who: tm.name };
+      for (const a of G.teams) if (a && a.human && !hostile(a.id, team)) { if (a.id === ME) G.fx.push({ ...f }); else netEvent(a.id, { k: 'fx', f: { ...f } }); if (a.id !== team) notify(a.id, '📍 ' + tm.name + ' markiert eine Stelle auf der Karte.', 0, null, 4, { x, y }); }
+      fxAdd({ type: 'snd', name: 'ui_page', team }); break;
+    }
+    case 'tribute': {
+      const to = G.teams[c.to]; if (!to || !to.alive || c.to === team) return reject(team, 'Tribut geht nur an einen lebenden Gegner.', 1);
+      const n = allyXfer(team, c.to, c.r, c.n); if (!n) break;
+      if (to.ai && hostile(team, c.to)) {   // a computer lord accepts and calls back his men; the next attack comes later
+        const val = c.r === 'gold' ? n : n * ((PRICES[c.r] && PRICES[c.r][1]) || 2), A = to.aiS;
+        const back = recallArmy(c.to, team), delay = Math.min(600, Math.round(val / 4));
+        if (A) A.waveT = Math.max(A.waveT, 0) + delay;
+        notify(team, to.name + ' nimmt den Tribut an' + (back ? ' und zieht ' + back + ' Mann zurück' : '') + '. Der nächste Angriff verzögert sich um ' + Math.round(delay / 60) + ' Min.', 0, null, 0);
+      }
+      break;
+    }
+    case 'pact': {
+      const to = G.teams[c.to], min = clamp(c.min | 0, 1, 60); if (!to || !to.alive || c.to === team || !hostile(team, c.to)) return reject(team, 'Ein Pakt geht nur mit einem Gegner.', 1);
+      if (pactOf(team, c.to)) return reject(team, 'Mit ' + to.name + ' besteht schon ein Pakt.', 1);
+      if (to.ai) {
+        const price = pactPrice(c.to, min); if (res.gold < price) return reject(team, to.name + ' verlangt ' + price + ' Gold für ' + min + ' Minuten Frieden.', 1, 'adv_gold', 5);
+        LCAUSE = 'Diplomatie'; res.gold -= price; to.res.gold += price; makePact(team, c.to, min);
+        notify(team, to.name + ' nimmt ' + price + ' Gold und schließt einen Nichtangriffspakt für ' + min + ' Minuten.', 0, null, 0); break;
+      }
+      G.reqs = G.reqs || []; if (G.reqs.some(q => q.kind === 'pact' && q.from === team && q.to === c.to)) return reject(team, 'Das Angebot wartet noch auf Antwort.', 1);
+      G.reqs.push({ id: (G.reqId = (G.reqId || 0) + 1), kind: 'pact', from: team, to: c.to, r: 'gold', n: min, t: G.t });
+      notify(c.to, '✉ ' + tm.name + ' bietet einen Nichtangriffspakt für ' + min + ' Minuten an – antworten im Team-Fenster (J).', 0, null, 0);
+      notify(team, 'Pakt-Angebot an ' + to.name + ' gesendet.', 0, null, 0); break;
+    }
     case 'gift': case 'ask': {
       const to = G.teams[c.to]; if (!to || !to.alive || c.to === team || hostile(team, c.to)) return reject(team, 'Das geht nur mit einem lebenden Verbündeten.', 1);
       if (c.k === 'gift') { allyXfer(team, c.to, c.r, c.n); break; }
@@ -2205,6 +2261,7 @@ function execRaw(team, c) {
       const i = (G.reqs || []).findIndex(q => q.id === c.id && (q.to === team || (q.from === team && !c.v))); if (i < 0) return;
       const q = G.reqs.splice(i, 1)[0];
       if (q.from === team) break;   // own request withdrawn
+      if (q.kind === 'pact') { if (c.v) { makePact(team, q.from, q.n); for (const id of [team, q.from]) notify(id, 'Nichtangriffspakt zwischen ' + tm.name + ' und ' + G.teams[q.from].name + ' für ' + q.n + ' Minuten.', 0, null, 0); } else notify(q.from, tm.name + ' lehnt den Pakt ab.', 1, null, 0); break; }
       if (c.v) allyXfer(team, q.from, q.r, q.n);
       else notify(q.from, tm.name + ' lehnt ab: ' + q.n + ' ' + RES_NAMES[q.r] + '.', 1, null, 0);
       break;
@@ -2302,11 +2359,11 @@ function execRaw(team, c) {
     case 'stop': for (const u of byIds(team, c.ids)) { u.path = null; u.target = null; u.st = 'idle'; u.ordered = false; guard(u); } break;
     case 'ammo': for (const u of byIds(team, c.ids)) if (U[u.type].siege) u.ammo = AMMO[c.ammo] ? c.ammo : 'stone'; break;
     case 'order': {
-      if (inPeace()) {   // still walk there, but no attack order against an enemy
-        const tu = c.tu != null && G.units.find(u => u.id === c.tu), tb = c.tb != null && bById(c.tb);
-        if ((tu && hostile(tu.team, team)) || (tb && hostile(tb.team, team))) { delete c.tu; delete c.tb; notify(team, 'Friedenszeit – angreifen geht erst in ' + Math.ceil((CFG.peace * 60 - G.t) / 60) + ' Min.', 1, null, 3); }
-        c.amove = false;
-      }
+      { const tu = c.tu != null && G.units.find(u => u.id === c.tu), tb = c.tb != null && bById(c.tb), foe = tu ? tu.team : tb ? tb.team : null;
+        if (inPeace() || (foe != null && pactOf(team, foe))) {   // still walk there, but no attack order against an enemy at peace
+          if (foe != null && hostile(foe, team)) { delete c.tu; delete c.tb; notify(team, inPeace() ? 'Friedenszeit – angreifen geht erst in ' + Math.ceil((CFG.peace * 60 - G.t) / 60) + ' Min.' : 'Mit ' + G.teams[foe].name + ' besteht ein Nichtangriffspakt.', 1, null, 3); }
+          if (inPeace()) c.amove = false;
+        } }
       orderUnits(team, c); break;
     }
     case 'tent': {
@@ -2345,6 +2402,21 @@ function tilesAround(tx, ty, L, n, team) {
   }
   return out;
 }
+const FORMS = { clump: 'Haufen', line: 'Reihe', wall: 'Schildwall', loose: 'Locker' };
+function formationSpots(sel, x, y, form, team) {   // rows across the direction of march; shield wall: melee in front, archers behind
+  let cx = 0, cy = 0; for (const u of sel) { cx += u.x; cy += u.y; } cx /= sel.length; cy /= sel.length;
+  let dx = x - cx, dy = y - cy; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l; const px = -dy, py = dx, n = sel.length;
+  const sp = form === 'loose' ? 2.3 : 1, cols = form === 'line' ? Math.max(4, Math.ceil(n / 2)) : form === 'wall' ? Math.max(3, Math.ceil(Math.sqrt(n * 2.5))) : Math.max(2, Math.ceil(Math.sqrt(n)));
+  const order = sel.slice().sort((a, b) => (U[a.type].ranged ? 1 : 0) - (U[b.type].ranged ? 1 : 0) || (a.x * px + a.y * py) - (b.x * px + b.y * py));
+  const taken = new Set(), spots = [];
+  order.forEach((u, i) => {
+    const row = Math.floor(i / cols), inRow = Math.min(cols, n - row * cols), col = i % cols - (inRow - 1) / 2;
+    const fx = x + px * col * sp - dx * row * sp, fy = y + py * col * sp - dy * row * sp;
+    const cand = tilesAround(clamp(Math.floor(fx), 0, N - 1), clamp(Math.floor(fy), 0, N - 1), 0, 12, team).find(([a, b]) => !taken.has(a + ',' + b));
+    const s = cand || [Math.floor(x), Math.floor(y)]; taken.add(s[0] + ',' + s[1]); spots.push(s);
+  });
+  return { spots, order };
+}
 function orderUnits(team, c) { PF_BIG = true; try { orderUnits0(team, c); } finally { PF_BIG = false; } }
 function orderUnits0(team, c) {
   let sel = byIds(team, c.ids).filter(u => !u.dead && !u.under);
@@ -2376,10 +2448,12 @@ function orderUnits0(team, c) {
       return;
     }
   }
-  const tx = clamp(Math.floor(c.x), 0, N - 1), ty = clamp(Math.floor(c.y), 0, N - 1);
-  const spots = tilesAround(tx, ty, 0, sel.length * 2, team);
+  const tx = clamp(Math.floor(c.x), 0, N - 1), ty = clamp(Math.floor(c.y), 0, N - 1), form = FORMS[c.form] ? c.form : 'clump';
+  let spots = tilesAround(tx, ty, 0, sel.length * 2, team);
   if (!spots.length) return;
-  const order = sel.slice().sort((a, b) => dist(a.x, a.y, c.x, c.y) - dist(b.x, b.y, c.x, c.y));
+  let order = sel.slice().sort((a, b) => dist(a.x, a.y, c.x, c.y) - dist(b.x, b.y, c.x, c.y));
+  for (const u of sel) u.form = form;
+  if (form !== 'clump' && sel.length > 1) { const r = formationSpots(sel, c.x, c.y, form, team); spots = r.spots; order = r.order; }
   order.forEach((u, i) => {
     const [gx, gy] = spots[Math.min(spots.length - 1, i)];
     u.target = null; u.ordered = false; u.retreat = false;
@@ -2392,7 +2466,7 @@ function orderUnits0(team, c) {
 // ================================================================ AI
 function pickWaveTarget(aiTeam) {   // nearest / weakest (fewest soldiers) / richest (most gold) – from the lord's personality
   let best = null, bd = 1e9; const me = G.teams[aiTeam], mode = PS(me).att.target;
-  for (const t of G.teams) if (t && t.alive && hostile(t.id, aiTeam) && t.lord && !t.lord.dead) {
+  for (const t of G.teams) if (t && t.alive && hostile(t.id, aiTeam) && t.lord && !t.lord.dead && !pactOf(t.id, aiTeam)) {
     let d = dist(t.lord.x, t.lord.y, me.keep.x, me.keep.y) * (0.6 + Math.random() * .8) * (t.human ? 1 : 1.6);
     if (mode === 'weakest') d *= .4 + G.units.filter(u => u.team === t.id && u.type !== 'peasant' && u.type !== 'lord').length / 25;
     if (mode === 'richest') d /= 1 + t.res.gold / 2500;
@@ -2655,7 +2729,7 @@ function delayedTick() {
     const e = G.delayed[i]; if (G.t < e.t) continue; G.delayed.splice(i, 1);
     const r = e.f === 'volley' ? 3 : 3.2;
     for (const u of G.units.slice()) if (hostile(u.team, e.team) && dist(u.x, u.y, e.x, e.y) < r) damage(u, e.f === 'volley' ? (u.L === 1 ? 20 : 45) : 120, { team: e.team, kind: 'p' });
-    if (e.f === 'rocks') { for (const b of G.buildings.slice()) if (hostile(b.team, e.team) && distToB(e.x, e.y, b) < r) damage(b, 160); for (let j = 0; j < 8; j++) fxAdd({ type: 'dust', x: e.x + rnd(-2, 2), y: e.y + rnd(-2, 2), z: 0, life: 1.2, r: 12 }); fxAdd({ type: 'snd', name: 'collapse', x: e.x, y: e.y }); }
+    if (e.f === 'rocks') { for (const b of G.buildings.slice()) if (hostile(b.team, e.team) && distToB(e.x, e.y, b) < r) damage(b, 160, { team: e.team }); for (let j = 0; j < 8; j++) fxAdd({ type: 'dust', x: e.x + rnd(-2, 2), y: e.y + rnd(-2, 2), z: 0, life: 1.2, r: 12 }); fxAdd({ type: 'snd', name: 'collapse', x: e.x, y: e.y }); }
   }
   if (CFG.extreme) for (const t of G.teams) if (t && t.alive && t.human) t.charge = Math.min(100, (t.charge || 0) + 1 / 30 * .45);
 }
@@ -2680,6 +2754,16 @@ function lordDied(team) {
     notifyHumans(tm.name + ' wurde besiegt!', 1, null, team);
   } else notifyHumans(tm.name + ' ist gefallen!', 0, lordVoice(team, 'lose'));
   checkEnd();
+}
+function wealthOf(t) { const r = t.res; let v = r.gold || 0; for (const k in r) if (k !== 'gold' && PRICES[k]) v += (r[k] || 0) * PRICES[k][1]; return Math.floor(v); }
+function ecoTick() {   // economic victory: the first to reach the goal wins for his whole alliance
+  if (CFG.mode !== 'eco' || G.over) return;
+  G.ecoT = (G.ecoT || 0) - 1 / 30; if (G.ecoT > 0) return; G.ecoT = 1;
+  const best = G.teams.filter(t => t && t.alive).sort((a, b) => wealthOf(b) - wealthOf(a))[0];
+  if (!best || wealthOf(best) < CFG.ecoGoal) return;
+  notifyHumans('💰 ' + best.name + ' hat das Wirtschaftsziel von ' + CFG.ecoGoal + ' Gold-Wert erreicht!', 0);
+  for (const t of G.teams) if (t && t.human && !t.endSent) { t.endSent = 1; sendEnd(t.id, !hostile(t.id, best.id)); }
+  G.over = true;
 }
 function checkEnd() {
   const alive = G.teams.filter(t => t && t.alive);
@@ -2716,7 +2800,22 @@ function allyXfer(from, to, r, n) {   // goods change hands between allies; capp
   notify(from, n + ' ' + RES_NAMES[r] + ' an ' + Bt.name + ' geschickt.', 0, null, 0);
   return n;
 }
-function reqTick() {   // requests expire after a while; computer allies answer on their own
+function recallArmy(aiId, victim) {   // the computer's attackers on their way to a team go back home
+  const tm = G.teams[aiId]; let n = 0; if (!tm) return 0; const home = tm.spawn || bCenter(tm.keep);
+  for (const u of G.units) if (u.team === aiId && (u.st === 'wave' || u.raid) && (victim == null || u.goalTeam === victim || (u.target && u.target.team === victim))) {
+    u.st = 'move'; u.raid = false; u.goalTeam = null; u.target = null; u.home = { x: home.x + rnd(-2, 2), y: home.y + rnd(-2, 2), L: 0 }; pathTo(u, goalNear(u.home.x, u.home.y, 1.5, 0), u.home.x, u.home.y); n++;
+  }
+  return n;
+}
+function pactPrice(aiId, min) { const tm = G.teams[aiId]; return Math.round((150 + min * 45) * (CFG.aiPower || 1) * (CFG.extreme ? 1.5 : 1) * (PS(tm).att.target === 'richest' ? 1.4 : 1) / 10) * 10; }
+function makePact(a, b, min) {
+  G.pacts = (G.pacts || []).filter(p => !((p.a === a && p.b === b) || (p.a === b && p.b === a)));
+  G.pacts.push({ a, b, until: G.t + min * 60 });
+  for (const [x, y] of [[a, b], [b, a]]) if (G.teams[x] && G.teams[x].ai) recallArmy(x, y);
+  for (const u of G.units) if ((u.team === a && u.target && u.target.team === b) || (u.team === b && u.target && u.target.team === a)) u.target = null;
+}
+function reqTick() {
+  if (G.pacts && G.pacts.length) for (const p of G.pacts.slice()) if (G.t >= p.until) { G.pacts.splice(G.pacts.indexOf(p), 1); for (const [x, y] of [[p.a, p.b], [p.b, p.a]]) if (G.teams[y]) notify(x, '⚔ Der Nichtangriffspakt mit ' + G.teams[y].name + ' ist abgelaufen.', 1, null, 0); }   // requests expire after a while; computer allies answer on their own
   if (!G.reqs || !G.reqs.length) return;
   for (const q of G.reqs.slice()) {
     const to = G.teams[q.to], fr = G.teams[q.from];
@@ -2741,7 +2840,7 @@ function netEvent(team, ev) { if (NET.mode === 'host') NET.events.push({ ...ev, 
 
 // ================================================================ update (authoritative)
 function update(dt) {
-  if (G.over) return;
+  if (G.over || G.edit) return;   // the map editor shows the world but runs no simulation
   if (G.netWait) { G.netWaitT -= dt; if (G.netWaitT <= 0) { G.netWait = false; NET.bSnapT = 0; NET.lastB = -1; msg('Nicht alle Mitspieler haben geladen – das Spiel startet trotzdem.', 1); } return; }
   G.t += dt;
   if (G.storm > 0) G.storm -= dt;
@@ -2754,7 +2853,7 @@ function update(dt) {
   for (const tm of G.teams) if (tm) wrapRes(tm);
   LCAUSE = 'Wirtschaft';
   for (const tm of G.teams) if (tm && tm.alive) { if (tm.human) economyTick(tm, dt); else if (tm.ai && tm.keep) aiEconTick(tm, dt); }
-  LCAUSE = 'KI-Heer'; aiTick(dt); reqTick(); outpostTick(dt);
+  LCAUSE = 'KI-Heer'; aiTick(dt); reqTick(); outpostTick(dt); ecoTick(); kennelTick(dt);
   if (CFG.peace > 0 && !G.peaceDone && !inPeace()) { G.peaceDone = 1; notifyHumans('⚔ Die Friedenszeit ist vorbei – ab jetzt darf angegriffen werden!', 1); for (const h of G.teams) if (h && h.human) fxAdd({ type: 'snd', name: 'horn', team: h.id }); }
   LCAUSE = 'Belagerung'; siegeTick(dt);
   LCAUSE = 'Einheiten';
@@ -2974,7 +3073,7 @@ function onClientData(d) {
   }
 }
 const PK = ['arrow', 'stone', 'fire', 'oil', 'cow'];
-const PROTO = 7;
+const PROTO = 8;
 function takeSnapshot(d) {
   if (d.seq != null && d.seq <= (NET.lastSeq ?? -1)) return;               // stale or duplicate
   if (!G.gotFull && !(d.b && d.tr)) return;                                // wait for the first complete snapshot
@@ -2995,7 +3094,8 @@ function encodeSnap(full, trees = full) {
   s.p = G.proj.filter(p => p.t >= 0).map(p => [PK.indexOf(p.kind), +p.sx.toFixed(2), +p.sy.toFixed(2), +p.sz.toFixed(2), +p.tx.toFixed(2), +p.ty.toFixed(2), +p.tz.toFixed(2), +p.t.toFixed(3), +p.dur.toFixed(3)]);
   s.f = G.fires.map(f => [+f.x.toFixed(2), +f.y.toFixed(2), f.r, +(f.life - f.t).toFixed(2)]);
   s.c = G.clouds.map(c => [+c.x.toFixed(2), +c.y.toFixed(2), c.r, +(c.life - c.t).toFixed(2)]);
-  s.rq = (G.reqs || []).map(q => [q.id, q.from, q.to, q.r, q.n]);
+  s.rq = (G.reqs || []).map(q => [q.id, q.from, q.to, q.r, q.n, q.kind || 0]);
+  s.pa = (G.pacts || []).map(p => [p.a, p.b, Math.round(p.until)]);
   s.tm = G.teams.map(t => t && { stats: t.stats, charge: t.charge, res: t.res, pop: t.pop, ration: t.ration, tax: t.tax, month: t.month, monthT: t.monthT, alive: t.alive, rally: t.rally, peas: peasants(t.id).length, idle: peasants(t.id).filter(p => !p.job).length, housing: housing(t.id), lordId: t.lord && t.lord.id, keepId: t.keep && t.keep.id, campfire: t.campfire, fx: t.human ? popEffects(t.id) : null, name: t.name, alliance: t.alliance, human: t.human, slot: t.slot, ai: t.ai, color: t.color, lk: t.lk, ff: t.human ? ffOf(t.id) : 0, aiWaveT: t.aiS ? t.aiS.waveT : null, aiWave: t.aiS ? t.aiS.wave : null });
   return s;
 }
@@ -3078,7 +3178,8 @@ function applySnapshot(s) {
     });
   }
   if (s.tr) G.trees = s.tr.map(a => ({ kind: 'tree', x: a[0], y: a[1], id: a[2] }));
-  if (s.rq) G.reqs = s.rq.map(a => ({ id: a[0], from: a[1], to: a[2], r: a[3], n: a[4] }));
+  if (s.rq) G.reqs = s.rq.map(a => ({ id: a[0], from: a[1], to: a[2], r: a[3], n: a[4], kind: a[5] || undefined }));
+  if (s.pa) G.pacts = s.pa.map(a => ({ a: a[0], b: a[1], until: a[2] }));
   if (s.b || s.tr) {
     G.occ.fill(null);
     for (const t of G.trees) G.occ[t.y * N + t.x] = t;
@@ -3815,6 +3916,19 @@ function gateClip(b) {   // the archway of a gate on screen: the passage lane on
   const hull = lo.slice(0, -1).concat(up.slice(0, -1));
   ctx.beginPath(); ctx.moveTo(hull[0].x, hull[0].y); for (const p of hull.slice(1)) ctx.lineTo(p.x, p.y); ctx.closePath(); ctx.clip();
 }
+function drawDog(u, p, z) {   // a lean desert hound, drawn by hand: body, head, legs in a trot
+  const t = G.t * 10 + u.id, run = u.moving ? Math.sin(t) : 0, f = u.face < 0 ? -1 : 1;
+  ctx.save(); ctx.translate(p.x, p.y); ctx.scale(f * z * 1.45, z * 1.45);
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(0, 1, 8, 2.5, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#4a3220'; ctx.lineWidth = 1.6; ctx.lineCap = 'round';
+  for (const [x, ph] of [[-5, 0], [-3, Math.PI], [4, Math.PI], [6, 0]]) { ctx.beginPath(); ctx.moveTo(x, -6); ctx.lineTo(x + Math.sin(t + ph) * 2 * (u.moving ? 1 : 0), 0); ctx.stroke(); }
+  ctx.fillStyle = '#7a4e2a'; ctx.beginPath(); ctx.ellipse(0, -8 + run * .4, 7.5, 3.4, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(8, -11 + run * .4, 3.2, 2.6, -.3, 0, 7); ctx.fill(); ctx.beginPath(); ctx.moveTo(10, -12); ctx.lineTo(13, -11); ctx.lineTo(10.5, -9.5); ctx.fill();
+  ctx.fillStyle = '#5a3a20'; ctx.beginPath(); ctx.moveTo(7, -13); ctx.lineTo(7.5, -16); ctx.lineTo(9, -13); ctx.fill();
+  ctx.strokeStyle = '#7a4e2a'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-7, -9); ctx.quadraticCurveTo(-11, -13 - run, -12, -10); ctx.stroke();
+  ctx.fillStyle = myTeamCol(u.team); ctx.fillRect(4, -10.5 + run * .4, 2, 3);
+  ctx.restore();
+}
 function drawUnit(u) {
   if (u.under) return;
   if (u.inGate && G.buildings.includes(u.inGate) && FLK < .5) { const g0 = u.inGate; u.inGate = null; ctx.save(); gateClip(g0); drawUnit(u); ctx.restore(); u.inGate = g0; return; }
@@ -3839,8 +3953,9 @@ function drawUnit(u) {
     const cr = u.crew ?? d.crew;
     if (cr < d.crew && !hostile(u.team, ME)) bubble(p.x, p.y - hgt - 10 * z, 'Unbemannt ' + cr + ' / ' + d.crew);
   } else {
-    const sh = unitSheet(u);
-    if (sh) {
+    const sh = d.dog ? null : unitSheet(u);
+    if (d.dog) drawDog(u, p, z);
+    else if (sh) {
       const fw = sh.im.width / 8, fh = sh.im.height, w = hgt * fw / fh;
       ctx.save(); ctx.translate(p.x, p.y + 2 * z); if (u.face < 0) ctx.scale(-1, 1);
       if (u.drunk > 0) { const w = Math.sin(G.t * 2.1 + u.id) * .16 + Math.sin(G.t * 5.3 + u.id * 2) * .05; ctx.translate(Math.sin(G.t * 1.7 + u.id) * 2.5 * z, 0); ctx.rotate(w); }
@@ -3883,6 +3998,12 @@ function drawFx(f) {
     ctx.font = `800 ${Math.round(12 * cam.z)}px "Alegreya Sans",sans-serif`; ctx.textAlign = 'center';
     ctx.fillStyle = `rgba(30,20,5,${1 - k})`; ctx.fillText(f.txt, p.x + 1, p.y + 1);
     ctx.fillStyle = `rgba(255,236,170,${1 - k})`; ctx.fillText(f.txt, p.x, p.y);
+  } else if (f.type === 'ping') {   // a flag with rings, seen by the allies who were pinged
+    const p = toScreen(f.x, f.y, 0), z0 = cam.z;
+    for (let i = 0; i < 3; i++) { const q = ((G.t * .8 + i / 3) % 1); ctx.strokeStyle = f.col; ctx.globalAlpha = (1 - q) * (1 - k * .6); ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(p.x, p.y, (10 + q * 40) * z0, (5 + q * 20) * z0, 0, 0, 7); ctx.stroke(); }
+    ctx.globalAlpha = 1 - k * k; ctx.strokeStyle = '#2a1a0c'; ctx.lineWidth = 2 * z0; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - 34 * z0); ctx.stroke();
+    ctx.fillStyle = f.col; ctx.beginPath(); ctx.moveTo(p.x, p.y - 34 * z0); ctx.lineTo(p.x + 16 * z0, p.y - 29 * z0); ctx.lineTo(p.x, p.y - 23 * z0); ctx.fill();
+    ctx.font = '700 ' + Math.round(11 * Math.max(.8, z0)) + 'px "Alegreya Sans"'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(f.who || '', p.x, p.y - 38 * z0); ctx.globalAlpha = 1;
   } else if (f.type === 'mark') {
     const p = toScreen(f.x, f.y, f.z || 0);
     ctx.strokeStyle = f.col; ctx.globalAlpha = 1 - k; ctx.lineWidth = 2.5;
@@ -4043,8 +4164,10 @@ function render() {
       for (let y = miny; y <= maxy; y++) for (let x = minx; x <= maxx; x++) if (G.T[y * N + x] === want && !(G.occ[y * N + x] && G.occ[y * N + x].kind === 'b')) tileDiamond(x, y, 1, 'rgba(255,230,120,.22)');
     }
   }
-  if (input.mode === 'demolish' && G.hoverObj && G.hoverObj.kind === 'b' && G.hoverObj.team === ME && G.hoverObj.type !== 'keep') tileDiamond(G.hoverObj.x, G.hoverObj.y, G.hoverObj.s, 'rgba(220,40,20,.35)', '#f55');
+  if (input.mode === 'demolish' && input.demStart) { for (const b of demBox(input.demStart, input.hover)) tileDiamond(b.x, b.y, b.s, 'rgba(220,40,20,.35)', '#f55'); const a = input.demStart, h = input.hover, x0 = Math.min(a.x, h.x), y0 = Math.min(a.y, h.y); ctx.save(); ctx.setLineDash([6, 4]); tileRect(x0, y0, Math.abs(h.x - a.x) + 1, Math.abs(h.y - a.y) + 1, '#ff8a6a'); ctx.restore(); }
+  else if (input.mode === 'demolish' && G.hoverObj && G.hoverObj.kind === 'b' && G.hoverObj.team === ME && G.hoverObj.type !== 'keep') tileDiamond(G.hoverObj.x, G.hoverObj.y, G.hoverObj.s, 'rgba(220,40,20,.35)', '#f55');
   if (me && me.rally && G.selB && G.selB.type === 'barracks') { const p = toScreen(me.rally.x, me.rally.y); ctx.strokeStyle = '#3b2716'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - 30); ctx.stroke(); ctx.fillStyle = myTeamCol(ME); ctx.beginPath(); ctx.moveTo(p.x, p.y - 30); ctx.lineTo(p.x + 16, p.y - 25); ctx.lineTo(p.x, p.y - 20); ctx.fill(); }
+  if (G.edit) KFEditor.isoDraw();
   for (const b of G.buildings) if (B[b.type].flat && vis(b.x, b.y)) drawFlat(b); else if (b.type === 'stockpile' && (vis(b.x, b.y) || vis(b.x + 3, b.y + 3))) drawStockpilePad(b);
   drawHazards();
   drawTunnels(vis);
@@ -4119,7 +4242,7 @@ function render() {
   if (cursorInfo) label(input.mx, input.my - 20, cursorInfo[0], cursorInfo[1]);
   else if (input.mode === 'amove') label(input.mx, input.my - 18, 'Angriffsbewegung – Ziel anklicken', '#ffb38a');
   else if (input.mode && input.mode.startsWith('tac:')) { const t = TACTICS.find(q => 'tac:' + q.id === input.mode), w = toWorld(input.mx, input.my); if (t.r) { ctx.strokeStyle = '#ffcf5a'; ctx.lineWidth = 2; ctx.beginPath(); const p = toScreen(w.x, w.y); ctx.ellipse(p.x, p.y, t.r * TW / 2 * cam.z * 1.41, t.r * TH / 2 * cam.z * 1.41, 0, 0, 7); ctx.stroke(); } label(input.mx, input.my - 18, t.name + ' – Ziel anklicken', '#ffe08a'); }
-  else if (input.mode === 'demolish') label(input.mx, input.my - 18, 'Abreißen – eigenes Gebäude anklicken', '#ffb38a');
+  else if (input.mode === 'demolish') label(input.mx, input.my - 18, input.demStart ? 'Loslassen: ' + demBox(input.demStart, input.hover).length + ' Gebäude abreißen' : 'Abreißen – anklicken oder Rahmen ziehen für mehrere', '#ffb38a');
   else if (!G.build && G.hoverObj && !input.drag) {
     const ob = G.hoverObj, enemy = hostile(ob.team, ME);
     const nm = ob.kind === 'b' ? B[ob.type].name : U[ob.type].name;
@@ -4153,6 +4276,7 @@ function renderMini() {
   mctx.fillStyle = '#3d6a2a'; for (const t of G.trees) mctx.fillRect(t.x, t.y, 1, 1);
   for (const b of G.buildings) { mctx.fillStyle = myTeamCol(b.team); mctx.fillRect(b.x, b.y, b.s, b.s); }
   for (const u of G.units) { if (u.type === 'peasant') continue; mctx.fillStyle = u.team === ME ? '#fff' : hostile(u.team, ME) ? '#ff7060' : '#bfe0ff'; mctx.fillRect(u.x - .7, u.y - .7, 1.4, 1.4); }
+  for (const f of G.fx) if (f.type === 'ping') { const q = (G.t * 1.5) % 1; mctx.strokeStyle = f.col; mctx.lineWidth = 1.5 / k; mctx.beginPath(); mctx.arc(f.x, f.y, 2 + q * 7, 0, 7); mctx.stroke(); mctx.fillStyle = f.col; mctx.fillRect(f.x - 1.5, f.y - 1.5, 3, 3); }
   const c = [toWorld(0, TOP_H), toWorld(W, TOP_H), toWorld(W, H - PANEL_H), toWorld(0, H - PANEL_H)];
   mctx.strokeStyle = '#fff'; mctx.lineWidth = 1 / k;
   mctx.beginPath(); mctx.moveTo(c[0].x, c[0].y); for (const p of c.slice(1)) mctx.lineTo(p.x, p.y); mctx.closePath(); mctx.stroke();
@@ -4189,6 +4313,7 @@ function msg(t, warn, pos) {
   clearTimeout(msgTimer); msgTimer = setTimeout(() => cur.classList.add('hidden'), warn ? 6000 : 4200);
 }
 function buildCats() {
+  if (G.edit && window.KFEditor) return KFEditor.isoCats();
   const c = $('#cats'); c.innerHTML = '';
   CATS.forEach(([name, ic], i) => {
     const b = document.createElement('div'); b.className = 'cat' + (i === G.tab ? ' on' : '');
@@ -4200,7 +4325,7 @@ function buildCats() {
   const client = NET.mode === 'client';
   tools.innerHTML = `
     <div class="tool tex-wood" id="tKeep" data-tip="Bergfried betreten (K)"><img src="assets/keep.png" style="height:28px" alt="">Bergfried</div>
-    <div class="tool tex-wood ${input.mode === 'demolish' ? 'on' : ''}" id="tDem" data-tip="Abreißen: eigenes Gebäude anklicken (halbe Kosten zurück)">⚒ Abreißen</div>
+    <div class="tool tex-wood ${input.mode === 'demolish' ? 'on' : ''}" id="tDem" data-tip="Abreißen: eigenes Gebäude anklicken oder mit gedrückter Maustaste einen Rahmen über mehrere ziehen (halbe Kosten zurück)">⚒ Abreißen</div>
     <div class="tool tex-wood ${G.speed === 0 ? 'on' : ''} ${client ? 'dis' : ''}" data-speed="0" data-tip="Pause (Leertaste)">❚❚</div>
     <div class="tool tex-wood ${G.speed === 1 ? 'on' : ''} ${client ? 'dis' : ''}" data-speed="1">1×</div>
     <div class="tool tex-wood ${G.speed === 2 ? 'on' : ''} ${client ? 'dis' : ''}" data-speed="2">2×</div>
@@ -4226,7 +4351,7 @@ function buildCats() {
   }
   updateAffordable();
 }
-function updateAffordable() { const me = T(); if (!me) return; for (const el of $$('.bb')) el.classList.toggle('no', !affordable(B[el.dataset.t].cost, me.res)); }
+function updateAffordable() { const me = T(); if (!me || G.edit) return; for (const el of $$('.bb')) if (B[el.dataset.t]) el.classList.toggle('no', !affordable(B[el.dataset.t].cost, me.res)); }
 function bindTips(root) {
   root.querySelectorAll('[data-tip]').forEach(el => {
     el.onmouseenter = () => { const t = $('#tip'); t.textContent = el.dataset.tip; t.style.display = 'block'; const r = el.getBoundingClientRect(); t.style.left = Math.min(innerWidth - 290, r.left) + 'px'; t.style.top = (r.top < 100 ? r.bottom + 6 : r.top - t.offsetHeight - 6) + 'px'; };
@@ -4275,6 +4400,7 @@ window.bridgeUI = v => { if (!G.selB) return; issue({ k: 'bridge', id: G.selB.id
 window.towerEngUI = t => { if (!G.selB) return; issue({ k: 'towereng', id: G.selB.id, eng: t }); click(380); setTimeout(refreshInfo, 150); };
 window.recruitHere = (t, id) => { if (id < 0) { msg('Dafür braucht Ihr erst: ' + B[recruitAt(t)].name, 1); uiSnd && uiSnd('ui_error'); return; } issue({ k: 'recruit', type: t, bid: id, n: 1 }); click(380); setTimeout(refreshInfo, 150); };
 function updateInfo() {
+  if (G.edit && window.KFEditor) return KFEditor.isoInfo();
   const el = $('#info'), me = T(); if (!me) return;
   const b = G.selB, sel = G.selUnits, st = stats(), res = me.res;
   let key, html;
@@ -4351,7 +4477,7 @@ function updateInfo() {
     const crewRow = engs.length ? `<div class="row"><b>Besatzung:</b> ${engs.map(u => { const cr = u.crew ?? U[u.type].crew; return `<span class="${cr < U[u.type].crew ? 'neg' : ''}">${U[u.type].name} ${cr}/${U[u.type].crew}</span>`; }).join(' · ')}<button class="btn" ${engs.some(u => (u.crew ?? U[u.type].crew) > 0) ? '' : 'disabled'} onclick="issue({k:'unman',ids:G.selUnits.map(u=>u.id)});setTimeout(refreshInfo,150)">Besatzung aussteigen</button></div>` : '';
     html = `<h3>${sel.length} Einheit${sel.length > 1 ? 'en' : ''}</h3>${c.engineer ? engRow : ''}<div class="unitrow">` + Object.entries(c).map(([t, n]) => `<div class="uchip"><img src="${unitImg(t)}" alt="" onerror="this.style.display='none'">${n}× ${U[t].name}</div>`).join('') +
       `</div>${crewRow}${cats.length ? `<div class="row"><b>Geschosse:</b> ${cats.reduce((a, u) => a + (u.shots ?? 20), 0)} / ${cats.length * 20}<button class="btn" ${res.stone >= 10 && cats.some(u => (u.shots ?? 20) < 20) ? '' : 'disabled'} onclick="issue({k:'reload',ids:G.selUnits.map(u=>u.id)});setTimeout(refreshInfo,150)">Nachladen (10 Stein je Gerät)</button></div>` : ''}${cats.length ? `<div class="row"><b>Munition:</b>${Object.entries(AMMO).map(([k, n]) => `<button class="btn ${cats[0].ammo === k ? 'on' : ''}" onclick="ammoUI('${k}')">${n}${k === 'cow' ? ' (' + res.cows + ')' : ''}</button>`).join('')}</div>` : ''}
-      <div class="cmdbar">${[['hold', 'st_hold', 'Stellung halten – bleiben stehen, schießen nur in Reichweite'], ['def', 'st_def', 'Verteidigen – greifen Feinde in der Nähe an und kehren zurück'], ['aggr', 'st_aggr', 'Angriffslustig – verfolgen jeden Feind in Sichtweite']].map(([k, ic, tt]) => `<button class="ibtn ${stance === k ? 'on' : ''}" onclick="stanceUI('${k}')" title="${tt}"><img src="assets/ui/${ic}.png" alt=""></button>`).join('')}<i class="sep"></i>
+      <div class="cmdbar">${[['hold', 'st_hold', 'Stellung halten – bleiben stehen, schießen nur in Reichweite'], ['def', 'st_def', 'Verteidigen – greifen Feinde in der Nähe an und kehren zurück'], ['aggr', 'st_aggr', 'Angriffslustig – verfolgen jeden Feind in Sichtweite']].map(([k, ic, tt]) => `<button class="ibtn ${stance === k ? 'on' : ''}" onclick="stanceUI('${k}')" title="${tt}"><img src="assets/ui/${ic}.png" alt=""></button>`).join('')}<i class="sep"></i>${sel.length > 1 ? `<span class="forms">${Object.entries(FORMS).map(([k, n]) => `<button class="btn sm ${(G.form || 'clump') === k ? 'on' : ''}" onclick="formUI('${k}')" title="${{ clump: 'Haufen – alle eng um den Zielpunkt', line: 'Reihe – eine breite Linie quer zur Marschrichtung', wall: 'Schildwall – dichter Block, Nahkämpfer vorn, Schützen dahinter; im Stand −30 % Pfeilschaden', loose: 'Locker – weit auseinander, im Stand −15 % Pfeilschaden' }[k]}">${n}</button>`).join('')}</span><i class="sep"></i>` : ''}
         <button class="ibtn" onclick="stopUI()" title="Anhalten (X)"><img src="assets/ui/cmd_stop.png" alt=""></button><button class="ibtn ${input.mode === 'amove' ? 'on' : ''}" onclick="input.mode='amove';refreshInfo()" title="Angriffsbewegung (T) – greifen unterwegs alles an"><img src="assets/ui/cmd_amove.png" alt=""></button><button class="ibtn" ${sel.some(u => u.type !== 'lord' && !U[u.type].crew) ? '' : 'disabled'} onclick="disbandUI()" title="Auflösen – werden wieder Bauern, Waffen zurück in die Waffenkammer"><img src="assets/ui/cmd_disband.png" alt=""></button>${sel.some(u => u.type === 'lord') ? '<button class="btn" onclick="openHall()">Bergfried (K)</button>' : ''}</div>
       <div class="m">Haltung: <b>${{ hold: 'Stellung halten', def: 'Verteidigen', aggr: 'Angriffslustig' }[stance]}</b></div>
       <div class="m"><b>Linksklick</b> auf Boden: marschieren · auf Feind: angreifen · auf eigene Mauer: hinaufsteigen${c.ladderman ? ' · <b>Leiterträger: auf feindliche Mauer klicken</b>' : ''}${c.tunneler ? ' · <b>Tunnelgräber: auf feindliche Mauer, Turm oder Tor klicken</b> (nicht unter Wasser/Graben)' : ''}${c.siegetower ? ' · <b>Belagerungsturm: auf feindliche Mauer klicken</b>' : ''}${c.engineer ? ' · <b>Ingenieure: auf eigenes Gerät klicken = einsteigen, auf Zelt = mitbauen</b>' : ''}${c.trebuchet ? ' · Triboke sind ortsfest' : ''}${c.assassin ? ' · Assassinen klettern über Mauern' : ''} · <b>Rechtsklick</b>: Auswahl aufheben${onWall ? ' · <b>' + onWall + ' auf dem Wehrgang</b>' : ''}</div>`;
@@ -4398,29 +4524,40 @@ let hallKey = '';
 const TEAM_RES = ['gold', 'wood', 'stone', 'iron', 'pitch', 'apples', 'meat', 'cheese', 'bread', 'wheat', 'flour', 'hops', 'ale', 'bows', 'spears', 'maces', 'crossbows', 'pikes', 'swords', 'leather', 'armor', 'horses'];
 const alliesOf = id => G.teams.filter(t => t && t.id !== id && t.alive && !hostile(t.id, id));
 let teamKey = '';
-function openTeam() { if (!T()) return; if (!alliesOf(ME).length) { msg('Ihr habt keine Verbündeten in diesem Spiel.', 1); return; } $('#team').classList.remove('hidden'); teamKey = ''; updateTeam(); uiSnd('ui_page') || click(330); }
+const othersOf = id => G.teams.filter(t => t && t.id !== id && t.alive);
+function openTeam() { if (!T()) return; if (!othersOf(ME).length) { msg('Keine anderen Burgherren im Spiel.', 1); return; } $('#team').classList.remove('hidden'); teamKey = ''; updateTeam(); uiSnd('ui_page') || click(330); }
 function closeTeam() { $('#team').classList.add('hidden'); }
 function updateTeam() {
   const btn = $('#teamBtn');
-  if (btn && T()) { const al = alliesOf(ME).length, inc = (G.reqs || []).filter(q => q.to === ME).length; btn.style.display = al ? '' : 'none'; btn.textContent = 'Team' + (inc ? ' ✉' + inc : ''); btn.classList.toggle('soon', !!inc); }
+  if (btn && T()) { const al = othersOf(ME).length, inc = (G.reqs || []).filter(q => q.to === ME).length; btn.style.display = al ? '' : 'none'; btn.textContent = 'Diplomatie' + (inc ? ' ✉' + inc : ''); btn.classList.toggle('soon', !!inc); }
   if (!$('#team') || $('#team').classList.contains('hidden') || !T()) return;
   const al = alliesOf(ME), me = T(), qty = G.giftQty || 10, reqs = G.reqs || [];
-  const key = [qty, JSON.stringify(reqs), al.map(t => TEAM_RES.map(r => Math.floor(t.res[r] || 0)).join()).join('|'), TEAM_RES.map(r => Math.floor(me.res[r] || 0)).join()].join('#');
+  const foes = othersOf(ME).filter(t => hostile(t.id, ME));
+  const key = [qty, JSON.stringify(reqs), JSON.stringify(G.pacts || []), Math.floor(G.t / 5), G.tribR || 'gold', al.map(t => TEAM_RES.map(r => Math.floor(t.res[r] || 0)).join()).join('|'), TEAM_RES.map(r => Math.floor(me.res[r] || 0)).join()].join('#');
   if (key === teamKey) return; teamKey = key;
   const nm = id => { const t = G.teams[id]; return `<b style="color:${(t && t.color) || '#4a1a0c'}">${t ? t.name : '?'}</b>`; };
   const inc = reqs.filter(q => q.to === ME), out = reqs.filter(q => q.from === ME);
   $('#teamBody').innerHTML = `
-    ${inc.length ? `<h4>Anfragen an Euch</h4>${inc.map(q => `<div class="row treq">${nm(q.from)} bittet um <b>${q.n} ${RES_NAMES[q.r]}</b> <small>(Ihr habt ${Math.floor(me.res[q.r] || 0)})</small><span class="sp"></span><button class="btn" onclick="askAnsUI(${q.id},true)">Schicken ✓</button><button class="btn red" onclick="askAnsUI(${q.id},false)">Ablehnen ✕</button></div>`).join('')}` : ''}
-    ${out.length ? `<h4>Eure offenen Anfragen</h4>${out.map(q => `<div class="row treq">An ${nm(q.to)}: <b>${q.n} ${RES_NAMES[q.r]}</b> – wartet auf Antwort<span class="sp"></span><button class="btn" onclick="askAnsUI(${q.id},false)">Zurückziehen</button></div>`).join('')}` : ''}
-    <h4>Waren teilen</h4>
+    ${inc.length ? `<h4>Anfragen an Euch</h4>${inc.map(q => `<div class="row treq">${q.kind === 'pact' ? `${nm(q.from)} bietet einen <b>Nichtangriffspakt für ${q.n} Minuten</b> an` : `${nm(q.from)} bittet um <b>${q.n} ${RES_NAMES[q.r]}</b> <small>(Ihr habt ${Math.floor(me.res[q.r] || 0)})</small>`}<span class="sp"></span><button class="btn" onclick="askAnsUI(${q.id},true)">${q.kind === 'pact' ? 'Annehmen ✓' : 'Schicken ✓'}</button><button class="btn red" onclick="askAnsUI(${q.id},false)">Ablehnen ✕</button></div>`).join('')}` : ''}
+    ${inc.filter(q => q.kind === 'pact').length ? '' : ''}
+    ${out.length ? `<h4>Eure offenen Anfragen</h4>${out.map(q => `<div class="row treq">An ${nm(q.to)}: <b>${q.kind === 'pact' ? 'Pakt ' + q.n + ' Min.' : q.n + ' ' + RES_NAMES[q.r]}</b> – wartet auf Antwort<span class="sp"></span><button class="btn" onclick="askAnsUI(${q.id},false)">Zurückziehen</button></div>`).join('')}` : ''}
+    ${foes.length ? `<h4>Gegner – Tribut und Nichtangriffspakt</h4>
+    <div class="m" style="margin-bottom:6px">Tribut: Ihr schickt Waren oder Gold. Ein Computer-Gegner zieht dafür sein Heer zurück und greift später an. Pakt: so lange greift keiner den anderen an.</div>
+    ${foes.map(t => { const pa = pactOf(ME, t.id); return `<div class="row treq">${nm(t.id)}${t.human ? '' : ' <small>(KI)</small>'} ${pa ? `<b class="pos">🤝 Pakt noch ${Math.ceil((pa.until - G.t) / 60)} Min.</b>` : ''}<span class="sp"></span>
+      <button class="btn" title="${qty} ${RES_NAMES[G.tribR || 'gold']} als Tribut" onclick="tributeUI(${t.id})">Tribut: ${qty} ${RES_NAMES[G.tribR || 'gold']}</button>
+      ${pa ? '' : [5, 10, 20].map(m => `<button class="btn" onclick="pactUI(${t.id},${m})" title="${t.ai ? 'Kostet ' + pactPrice(t.id, m) + ' Gold' : 'Angebot – der andere muss zustimmen'}">Pakt ${m} Min.${t.ai ? ' (' + pactPrice(t.id, m) + ' G)' : ''}</button>`).join('')}</div>`; }).join('')}
+    <div class="row">Tribut in: <select onchange="G.tribR=this.value;teamKey='';updateTeam()">${TEAM_RES.map(r => `<option value="${r}" ${(G.tribR || 'gold') === r ? 'selected' : ''}>${RES_NAMES[r]}</option>`).join('')}</select> · Menge wie unten gewählt</div>` : ''}
+    ${al.length ? '<h4>Waren teilen</h4>' : ''}
     <div class="row">Menge: <div class="seg" style="flex:1">${[5, 10, 25, 50, 100, 250].map(n => `<button class="${n === qty ? 'on' : ''}" onclick="G.giftQty=${n};teamKey='';updateTeam()">${n}</button>`).join('')}</div></div>
     <div class="m" style="margin:4px 0 8px">➜ schickt die Menge an den Verbündeten · ✉ bittet ihn darum – er kann annehmen oder ablehnen. Computer-Verbündete antworten selbst.</div>
-    <table class="tteam"><tr><th></th><th>Ihr</th>${al.map(t => `<th>${nm(t.id)}${t.human ? '' : ' <small>(KI)</small>'}</th>`).join('')}</tr>
-    ${TEAM_RES.map(r => `<tr><td><img src="${icon(r)}" alt=""> ${RES_NAMES[r]}</td><td><b>${Math.floor(me.res[r] || 0)}</b></td>${al.map(t => `<td><b>${Math.floor(t.res[r] || 0)}</b> <button class="btn sm" title="${qty} ${RES_NAMES[r]} an ${t.name} schicken" ${me.res[r] >= 1 ? '' : 'disabled'} onclick="giftUI(${t.id},'${r}')">➜</button><button class="btn sm" title="${t.name} um ${qty} ${RES_NAMES[r]} bitten" onclick="askUI(${t.id},'${r}')">✉</button></td>`).join('')}</tr>`).join('')}</table>`;
+    ${al.length ? '' : '<!--'}<table class="tteam"><tr><th></th><th>Ihr</th>${al.map(t => `<th>${nm(t.id)}${t.human ? '' : ' <small>(KI)</small>'}</th>`).join('')}</tr>
+    ${TEAM_RES.map(r => `<tr><td><img src="${icon(r)}" alt=""> ${RES_NAMES[r]}</td><td><b>${Math.floor(me.res[r] || 0)}</b></td>${al.map(t => `<td><b>${Math.floor(t.res[r] || 0)}</b> <button class="btn sm" title="${qty} ${RES_NAMES[r]} an ${t.name} schicken" ${me.res[r] >= 1 ? '' : 'disabled'} onclick="giftUI(${t.id},'${r}')">➜</button><button class="btn sm" title="${t.name} um ${qty} ${RES_NAMES[r]} bitten" onclick="askUI(${t.id},'${r}')">✉</button></td>`).join('')}</tr>`).join('')}</table>${al.length ? '' : '-->'}`;
 }
 window.giftUI = (to, r) => { issue({ k: 'gift', to, r, n: G.giftQty || 10 }); click(700); teamKey = ''; setTimeout(updateTeam, 200); };
 window.askUI = (to, r) => { issue({ k: 'ask', to, r, n: G.giftQty || 10 }); click(330); teamKey = ''; setTimeout(updateTeam, 200); };
 window.askAnsUI = (id, v) => { issue({ k: 'askans', id, v }); click(v ? 700 : 200); teamKey = ''; setTimeout(updateTeam, 200); };
+window.tributeUI = to => { issue({ k: 'tribute', to, r: G.tribR || 'gold', n: G.giftQty || 10 }); click(700); teamKey = ''; setTimeout(updateTeam, 200); };
+window.pactUI = (to, min) => { issue({ k: 'pact', to, min }); click(330); teamKey = ''; setTimeout(updateTeam, 200); };
 window.openTeam = openTeam; window.closeTeam = closeTeam;
 function openHall() { if (!T()) return; const was = !$('#hall').classList.contains('hidden'); $('#hall').classList.remove('hidden'); hallKey = ''; updateHall(); if (!was && performance.now() - uiLast > 120) uiSnd('ui_page') || click(330); }
 function closeHall() { $('#hall').classList.add('hidden'); }
@@ -4464,6 +4601,7 @@ window.demolishUI = (b = G.selB) => { if (!b || b.team !== ME || b.type === 'kee
 window.recruitUI = (type, n) => { if (!G.selB) return; issue({ k: 'recruit', type, bid: G.selB.id, n }); click(380); setTimeout(refreshInfo, 150); };
 window.stopUI = () => { issue({ k: 'stop', ids: G.selUnits.map(u => u.id) }); say('sol_yes2', 2); };
 window.productUI = v => { if (!G.selB) return; issue({ k: 'product', id: G.selB.id, v }); G.selB.product = v; click(); refreshInfo(); };
+window.formUI = v => { G.form = v; click(); refreshInfo(); msg('Formation: ' + FORMS[v] + ' – gilt für den nächsten Marschbefehl.'); };
 window.stanceUI = v => { issue({ k: 'stance', ids: G.selUnits.map(u => u.id), v }); for (const u of G.selUnits) u.stance = v; say('sol_yes1', 2); refreshInfo(); };
 window.ammoUI = a => { issue({ k: 'ammo', ids: G.selUnits.map(u => u.id), ammo: a }); for (const u of G.selUnits) if (U[u.type].siege) u.ammo = a; refreshInfo(); };
 window.tentUI = t => { if (!ENGINES.includes(t)) return; if (!affordable(U[t].cost, T().res)) { msg('Nicht genug Gold: ' + costStr(U[t].cost), 1); say('adv_gold', 8); return; } B.siegetent.cost = U[t].cost; G.build = 'siegetent'; G.buildEng = t; input.mode = null; click(420); refreshInfo(); msg('Belagerungszelt für ' + U[t].name + ' aufstellen – Linksklick auf freien Boden.'); };
@@ -4492,6 +4630,7 @@ function updateHUD() {
   const pe = $('#pop'); pe.textContent = Math.round(me.pop); pe.style.color = me.pop >= 50 ? '#b6f08f' : '#ff9a85';
   $('#month').textContent = 'Monat ' + me.month + ' · ' + Math.ceil(me.monthT) + 's';
   const a = $('#atk'), ais = G.teams.filter(t => t && t.ai && t.alive);
+  if (CFG.mode === 'eco') { const w = wealthOf(me), lead = G.teams.filter(t => t && t.alive).sort((x, y) => wealthOf(y) - wealthOf(x))[0]; $('#month').textContent += ' · 💰 ' + w.toLocaleString('de') + ' / ' + CFG.ecoGoal.toLocaleString('de') + (lead && lead !== me ? ' (vorn: ' + lead.name + ' ' + wealthOf(lead).toLocaleString('de') + ')' : ' (Ihr führt)'); }
   if (inPeace()) { const pt = CFG.peace * 60 - G.t; a.textContent = '🕊 Friedenszeit noch ' + Math.floor(pt / 60) + ':' + String(Math.floor(pt % 60)).padStart(2, '0'); a.classList.toggle('soon', pt < 30); }
   else if (ais.length) {
     const wt = t => t.aiS ? t.aiS.waveT : t.aiWaveT, nx = ais.reduce((m, t) => wt(t) < wt(m) ? t : m), tt = Math.max(0, wt(nx));
@@ -4557,6 +4696,8 @@ function updateStoreTip() {
   const x = Math.min(innerWidth - el.offsetWidth - 10, input.wx + 18), y = Math.min(innerHeight - el.offsetHeight - 10, input.wy + 18);
   el.style.left = x + 'px'; el.style.top = y + 'px';
 }
+function demBox(a, h) { const x0 = Math.min(a.x, h.x), x1 = Math.max(a.x, h.x), y0 = Math.min(a.y, h.y), y1 = Math.max(a.y, h.y); return G.buildings.filter(b => b.team === ME && b.type !== 'keep' && b.x <= x1 && b.x + b.s - 1 >= x0 && b.y <= y1 && b.y + b.s - 1 >= y0); }
+function tileRect(x, y, w, h, col) { const P = [toScreen(x, y), toScreen(x + w, y), toScreen(x + w, y + h), toScreen(x, y + h)]; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(P[0].x, P[0].y); for (const q of P.slice(1)) ctx.lineTo(q.x, q.y); ctx.closePath(); ctx.stroke(); }
 function hoverTile() {
   const w = toWorld(input.mx, input.my); input.hover = { x: Math.floor(w.x), y: Math.floor(w.y) };
   if (!G || !G.T || !T()) return;
@@ -4578,6 +4719,7 @@ function sendOrder(sx, sy, amove) {
   const ev = unitAt(sx, sy, u => hostile(u.team, ME), 30);
   const ob = pickBuildingBySprite(sx, sy) || (inb(Math.floor(w.x), Math.floor(w.y)) ? G.occ[Math.floor(w.y) * N + Math.floor(w.x)] : null);
   const cmd = { k: 'order', ids: sel.map(u => u.id), x: w.x, y: w.y, amove: !!amove };
+  if (G.form && G.form !== 'clump') cmd.form = G.form;
   if (ev && !amove) { cmd.tu = ev.id; G.fx.push({ type: 'mark', x: ev.x, y: ev.y, z: ev.z, t: 0, life: .6, col: '#ff5040' }); say(['sol_atk1', 'sol_atk2', 'sol_atk3'][Math.floor(Math.random() * 3)], 2); }
   else if (ob && ob.kind === 'b' && (hostile(ob.team, ME) || WALK_Z[ob.type] != null)) {
     cmd.tb = ob.id;
@@ -4598,6 +4740,7 @@ cv.addEventListener('mousemove', e => {
   }
   input.mx = e.clientX; input.my = e.clientY; hoverTile();
   if (input.down && !G.build && (Math.abs(input.mx - input.sx) > 6 || Math.abs(input.my - input.sy) > 6)) input.drag = true;
+  if (G.edit) KFEditor.isoMove();
   if (input.paint && G.build && !LINE_TYPES.includes(G.build)) { const bo = buildOrigin(G.build); if (bo.x !== input.paint.x || bo.y !== input.paint.y) { if (!canPlace(G.build, bo.x, bo.y, ME) && affordable(B[G.build].cost, T().res)) { issue({ k: 'build', type: G.build, x: bo.x, y: bo.y }); input.paint = bo; } } }
 });
 cv.addEventListener('mousedown', e => {
@@ -4606,9 +4749,11 @@ cv.addEventListener('mousedown', e => {
   input.mx = e.clientX; input.my = e.clientY; hoverTile();
   if (e.button === 1 || e.button === 2 || false) { input.pan = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, btn: e.button }; e.preventDefault(); return; }
   if (e.button !== 0) return;
+  if (G.edit) { KFEditor.isoDown(e); return; }
+  if (e.altKey) { const w = toWorld(e.clientX, e.clientY); issue({ k: 'ping', x: w.x, y: w.y }); return; }   // Alt+click: mark a spot for your allies
   if (input.mode === 'amove') { sendOrder(e.clientX, e.clientY, true); input.mode = null; return; }
   if (input.mode && input.mode.startsWith('tac:')) { const w = toWorld(e.clientX, e.clientY); issue({ k: 'tactic', id: input.mode.slice(4), x: w.x, y: w.y }); input.mode = null; return; }
-  if (input.mode === 'demolish') { const o = G.hoverObj; if (o && o.kind === 'b' && o.team === ME && o.type !== 'keep') demolishUI(o); return; }
+  if (input.mode === 'demolish') { input.demStart = { ...input.hover }; return; }   // click: one building; drag: everything in the box
   if (G.build) {
     if (LINE_TYPES.includes(G.build)) { input.wallStart = { ...input.hover }; return; }
     const bo = buildOrigin(G.build), why = canPlace(G.build, bo.x, bo.y, ME);
@@ -4630,6 +4775,12 @@ addEventListener('mouseup', e => {
   }
   if (e.button !== 0) return;
   input.paint = null;
+  if (G.edit) { KFEditor.isoUp(); return; }
+  if (input.demStart) {
+    const ds = input.demStart; input.demStart = null;
+    if (ds.x === input.hover.x && ds.y === input.hover.y) { const o = G.hoverObj; if (o && o.kind === 'b' && o.team === ME && o.type !== 'keep') demolishUI(o); return; }
+    const ids = demBox(ds, input.hover).map(b => b.id); if (ids.length) { issue({ k: 'demolishMany', ids }); click(200); uiSnd('ui_place'); } return;
+  }
   if (LINE_TYPES.includes(G.build) && input.wallStart) {
     const pts = thickLine(wallLine(input.wallStart.x, input.wallStart.y, input.hover.x, input.hover.y, input.keys.shift), G.build);
     issue({ k: 'line', type: G.build, pts }); click(260);
@@ -4696,6 +4847,7 @@ cv.addEventListener('wheel', e => {
 cv.addEventListener('gesturestart', e => { e.preventDefault(); input.gs = cam.z; });
 cv.addEventListener('gesturechange', e => { e.preventDefault(); zoomAt((input.gs * e.scale) / cam.z, e.clientX, e.clientY); });
 mini.addEventListener('mousedown', e => {
+  if (e.altKey && G && T()) { const r = mini.getBoundingClientRect(), S = 178, k = S / N / 1.414, a = k * .707, mx = (e.clientX - r.left) * (S / r.width) - S / 2, my = (e.clientY - r.top) * (S / r.height); issue({ k: 'ping', x: (mx / a + my / a) / 2, y: (my / a - mx / a) / 2 }); return; }
   const f = ev => {
     const r = mini.getBoundingClientRect(), S = 178, k = S / N / 1.414, a = k * .707;
     const mx = (ev.clientX - r.left) * (S / r.width) - S / 2, my = (ev.clientY - r.top) * (S / r.height);
@@ -4713,6 +4865,7 @@ addEventListener('keydown', e => {
   if (k === 'u' && G.selUnits.some(u => u.team === ME) && !e.metaKey && !e.ctrlKey) { window.towallUI(); return; }
   if (k === 'r' && G.build && GATES.includes(G.build) && !e.metaKey && !e.ctrlKey) { const bo = buildOrigin(G.build); G.buildRot = 1 - (G.buildRot ?? gateRot(bo.x, bo.y, B[G.build].s, ME)); click(400); msg('Tor gedreht (R).'); refreshInfo(); return; }
   input.keys[k] = true;
+  if (G.edit) { if (e.key === 'Escape') KFEditor.isoKey('Escape'); else if ((e.ctrlKey || e.metaKey) && k === 'z') { KFEditor.isoKey('undo'); e.preventDefault(); } return; }
   if (e.key === 'Escape') { if (!$('#pause').classList.contains('hidden')) return closePause(); if (!$('#hall').classList.contains('hidden')) return closeHall(); if (!$('#team').classList.contains('hidden')) return closeTeam(); if (!G.build && !input.mode && !input.wallStart && !G.selUnits.length && !G.selB) return openPause(); G.build = null; input.mode = null; input.wallStart = null; G.selB = null; G.selUnits = []; buildCats(); refreshInfo(); }
   else if (e.key === ' ') { e.preventDefault(); if (!e.repeat) { G.flat = !G.flat; click(G.flat ? 380 : 300); } }
   else if (k === 'p') { setSpeed(G.speed ? 0 : (G.lastSpeed || 1)); }
@@ -4735,6 +4888,7 @@ addEventListener('keydown', e => {
   else if (k === 'x' && G.selUnits.length) stopUI();
   else if (k === 'c' && G.selUnits.length) centerOn(G.selUnits[0].x, G.selUnits[0].y);
   else if (k === 'k') openHall();
+  else if (k === 'g' && input.hover) { const w = toWorld(input.mx, input.my); issue({ k: 'ping', x: w.x, y: w.y }); }
   else if (k === 'j') { if ($('#team').classList.contains('hidden')) openTeam(); else closeTeam(); }
   else if (k === 'h') { const l = T().lord || T().keep; if (l) centerOn(l.x, l.y); }
   else if (e.key === 'Delete' || e.key === 'Backspace') demolishUI();
@@ -4802,7 +4956,7 @@ function buildSliders() {
 }
 function syncLobbyUI() {
   $$('#sliders input').forEach(i => { i.value = CFG[i.dataset.k]; i.nextElementSibling.textContent = CFG[i.dataset.k]; });
-  renderLords(); $('#cfgExtreme').checked = CFG.extreme; if ($('#cfgSize')) $('#cfgSize').value = CFG.size || 160;
+  renderLords(); $('#cfgExtreme').checked = CFG.extreme; if ($('#cfgMode')) { $('#cfgMode').value = CFG.mode || 'conquest'; $('#cfgMode').disabled = NET.mode === 'client'; } if ($('#cfgSize')) $('#cfgSize').value = CFG.size || 160;
   $$('#allySeg button').forEach(b => b.classList.toggle('on', b.dataset.a === CFG.ally));
   const lock = NET.mode === 'client';
   $('.lobby .lcol:last-child .startcfg').classList.toggle('dis', lock); $('#allySeg').classList.toggle('dis', lock);
@@ -4815,6 +4969,7 @@ if (!CFG.seed) CFG.seed = 1 + Math.floor(Math.random() * 99999);
 $('#reseed').onclick = () => { if (NET.mode === 'client') return; CFG.seed = 1 + Math.floor(Math.random() * 99999); click(600); lobbyChanged(); };
 $$('.presets button').forEach(b => b.onclick = () => { Object.assign(CFG, PRESETS[b.dataset.p]); syncLobbyUI(); lobbyChanged(); click(600); });
 $('#cfgExtreme').onchange = e => { CFG.extreme = e.target.checked; lobbyChanged(); };
+if ($('#cfgMode')) $('#cfgMode').onchange = e => { CFG.mode = e.target.value; lobbyChanged(); };
 if ($('#cfgSize')) { $('#cfgSize').innerHTML = Object.entries(MAP_SIZES).map(([v, n]) => `<option value="${v}">${n}</option>`).join(''); $('#cfgSize').value = CFG.size || 160; $('#cfgSize').onchange = e => { CFG.size = +e.target.value; lobbyChanged(); }; }
 $$('#allySeg button').forEach(b => b.onclick = () => { CFG.ally = b.dataset.a; syncLobbyUI(); lobbyChanged(); });
 $$('#modeSeg button').forEach(b => b.onclick = () => {
