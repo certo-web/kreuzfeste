@@ -99,7 +99,7 @@ const B = {
   oilpot:     { name: 'Ölkessel', s: 1, hp: 250, cost: { iron: 5, gold: 60 }, desc: 'Gießt brennendes Öl auf Feinde, die sich auf 3 Felder nähern. Neben Mauern setzen.', k: 0.66 },
   wall:       { name: 'Mauer', s: 1, hp: 800, cost: { stone: 1 }, desc: 'Ziehen für eine Linie, mit Shift als Rechteck. Soldaten können darauf stehen.', k: 1.25 },
   stairs:     { name: 'Treppe', s: 1, hp: 500, cost: { stone: 2 }, desc: 'An eine Mauer setzen – so gelangen Soldaten auf den Wehrgang.', k: 1.25 },
-  tower:      { name: 'Turm', s: 2, hp: 1600, cost: { stone: 12 }, desc: 'Begehbar. Bogenschützen oben: +3 Reichweite, halber Schaden.', k: 0.95 },
+  tower:      { name: 'Turm', s: 2, hp: 1600, cost: { stone: 12 }, desc: 'Über Mauer und Treppe begehbar. Bogenschützen oben: +3 Reichweite, halber Schaden.', k: 0.95 },
   gate:       { name: 'Torhaus', s: 2, hp: 1800, cost: { stone: 20 }, desc: 'Eigene Leute passieren, Feinde nicht. Mit Treppe zum Wehrgang.', k: 1.05 },
   wheatfarm:  { name: 'Weizenfarm', s: 3, hp: 150, cost: { wood: 15 }, workers: 1, desc: 'Baut Weizen an (auf grünem Boden). Weizen → Mühle → Bäckerei.', k: 1.0, wood: 1 },
   mill:       { name: 'Mühle', s: 2, hp: 200, cost: { wood: 20 }, workers: 1, desc: '2 Weizen → 4 Mehl.', k: 0.95, wood: 1 },
@@ -116,7 +116,7 @@ const B = {
   pit:        { name: 'Fallgrube', s: 1, hp: 100, cost: { wood: 6 }, flat: 'pit', walk: 1, hidden: 1, desc: 'Für Feinde unsichtbar. Der erste Feind, der hineintritt, wird schwer verletzt.', k: 1 },
   biggate:    { name: 'Großes Torhaus', s: 3, hp: 3000, cost: { stone: 40 }, desc: 'Breites, starkes Tor mit Wehrgang. Eigene Leute passieren, Feinde nicht. Anklicken: Tor öffnen oder verriegeln.', k: 1.0 },
   drawbridge: { name: 'Zugbrücke', s: 1, hp: 300, cost: { wood: 10 }, flat: 'bridge', desc: 'Auf den eigenen Burggraben vor ein Tor setzen (ziehen). Anklicken: hochziehen oder herablassen – heruntergelassen kann auch der Feind sie benutzen.', k: 1 },
-  lowwall:    { name: 'Zinnenmauer', s: 1, hp: 500, cost: { stone: 1 }, desc: 'Niedrige Brustwehr mit Zinnen (ziehen) – vor oder neben die hohe Mauer setzen. Begehbar; Schützen darauf erhalten Deckung.', k: 0.9 },
+  lowwall:    { name: 'Zinnenmauer', s: 1, hp: 500, cost: { stone: 1 }, desc: 'Niedrige Brustwehr mit Zinnen (ziehen) – vor oder neben die hohe Mauer setzen. Über Mauer oder Treppe begehbar; Schützen darauf erhalten Deckung.', k: 0.9 },
   lookout:    { name: 'Wachturm', s: 2, hp: 1200, cost: { stone: 20 }, desc: 'Sehr hoch: Bogenschützen oben schießen 5 Felder weiter. Über die Mauer erreichbar.', k: 0.93 },
   greattower: { name: 'Großer Turm', s: 3, hp: 2600, cost: { stone: 35 }, desc: 'Breite Turmplattform. Trägt eine Ballista oder ein Mangonel (Turm anklicken), bemannt von einem Ingenieur.', k: 1.06 },
   brazier:    { name: 'Feuerbecken', s: 1, hp: 120, cost: { gold: 40 }, desc: 'Auf Mauer, Turm oder Boden setzen. Bogenschützen im Umkreis von 5 Feldern schießen Brandpfeile – sie entzünden Pechgräben und Gebäude.', k: 0.45 },
@@ -129,7 +129,7 @@ const B = {
 const BTYPES = Object.keys(B);
 const STORE_VOICE = { stockpile: 'adv_full_stockpile', granary: 'adv_full_granary', armory: 'adv_full_armory' };
 const WALK_Z = { keep: 5.2, wall: 2.0, stairs: 1.1, tower: 5.3, gate: 2.85, biggate: 3.2, lowwall: 1.15, lookout: 7.4, greattower: 5.0 };
-const LINK = { keep: 1, stairs: 1, tower: 1, gate: 1, biggate: 1, lowwall: 1, lookout: 1, greattower: 1 };
+const LINK = { keep: 1, stairs: 1 };   // only stairs (and the own keep) lead from the ground onto the wall walk
 const GATES = ['gate', 'biggate'], TOWER_RANGE = { keep: 3, tower: 3, lookout: 5, greattower: 3, biggate: 2.5, gate: 2.5 };
 const BRAZIER_ON = ['wall', 'tower', 'lookout', 'greattower', 'gate', 'biggate', 'lowwall'];
 const CATS = [
@@ -178,7 +178,7 @@ const U = {
   archer:    { name: 'Bogenschütze', hp: 60, dmg: 9, range: 7, speed: 1.6, cd: 1.5, bld: 1, sight: 8, cost: { bows: 1, gold: 12 }, h: 43, ranged: 1 },
   spearman:  { name: 'Lanzenträger', hp: 95, dmg: 14, range: 1.25, speed: 1.9, cd: 1.0, bld: 7, sight: 6, cost: { spears: 1, gold: 8 }, h: 50 },
   swordsman: { name: 'Schwertkämpfer', hp: 230, dmg: 26, range: 1.25, speed: 1.05, cd: 1.25, bld: 16, sight: 6, cost: { swords: 1, armor: 1, gold: 40 }, h: 47, armor: 'heavy' },
-  lord:      { name: 'Burgherr', hp: 900, dmg: 32, range: 1.3, speed: 1.15, cd: 1.0, bld: 10, sight: 6, h: 50, armor: 'heavy' },
+  lord:      { name: 'Burgherr', hp: 1500, dmg: 32, range: 1.3, speed: 1.15, cd: 1.0, bld: 10, sight: 6, h: 50, armor: 'heavy' },
   crossbowman: { name: 'Armbrustschütze', hp: 75, dmg: 20, range: 6, speed: 1.3, cd: 2.6, bld: 1, sight: 7, cost: { crossbows: 1, leather: 1, gold: 20 }, h: 44, ranged: 1, armor: 'medium' },
   pikeman:   { name: 'Pikenier', hp: 270, dmg: 12, range: 1.3, speed: 1.0, cd: 1.2, bld: 6, sight: 6, cost: { pikes: 1, armor: 1, gold: 20 }, h: 54, armor: 'heavy' },
   maceman:   { name: 'Streitkolbenkämpfer', hp: 150, dmg: 22, range: 1.25, speed: 1.75, cd: 1.0, bld: 12, sight: 6, cost: { maces: 1, leather: 1, gold: 20 }, h: 46, armor: 'medium' },
@@ -208,7 +208,7 @@ const U = {
 const TOWER_ENG = ['mangonel', 'ballista'];
 const UTYPES = Object.keys(U);
 const AMMO = { stone: 'Stein', fire: 'Brandbombe', oil: 'Ölbombe', cow: 'Kuhkadaver' };
-const ATK_DUR = 0.55, COMBAT_PACE = 0.6;
+const ATK_DUR = 0.55, COMBAT_PACE = 0.5;
 const RATIONS = [['Keine', -8, 0], ['Halbe', -4, 0.25], ['Normal', 0, 0.5], ['Extra', 4, 0.75], ['Doppelt', 8, 1]];
 const TAXES = [['Große Almosen', 7, -1.0], ['Almosen', 5, -0.8], ['Kleine Almosen', 3, -0.6], ['Keine', 1, 0], ['Niedrig', -2, 0.6], ['Mittel', -4, 0.8], ['Hoch', -6, 1.0], ['Gemein', -8, 1.2], ['Wucher', -12, 1.4], ['Grausam', -16, 1.6], ['Grausamer als grausam', -24, 1.8]];
 const TAX_NONE = 3;
@@ -645,6 +645,7 @@ function setupEmir(tm) {
   const x0 = 48, y0 = 6, x1 = 63, y1 = 21;
   for (const [x, y] of [[x0, y0], [x1 - 1, y0], [x0, y1 - 1], [x1 - 1, y1 - 1], [55, y0]]) P('tower', x, y);
   P('gate', 54, y1 - 1); P('gate', x0, 13);
+  for (const [x, y] of [[51, y0 + 1], [60, y0 + 1], [51, y1 - 1], [60, y1 - 1]]) P('stairs', x, y);
   for (let x = x0; x <= x1; x++) for (const y of [y0, y1]) P('wall', x, y);
   for (let y = y0; y <= y1; y++) for (const x of [x0, x1]) P('wall', x, y);
   P('barracks', 50, 8); P('granary', 59, 8); P('armory', 59, 16); P('stockpile', 50, 16); P('hovel', 54, 8); P('church', 50, 12); P('siege', 59, 12);
@@ -818,6 +819,7 @@ function walkCost(x, y, L, team, breach, climb) {
   if (L === 1) {
     if (!o || o.kind !== 'b' || WALK_Z[o.type] == null || o.built < 1) return -1;
     if (o.team === team) return 1;
+    if (o.type === 'keep') return -1;   // nobody walks onto someone else's keep
     return hostile(o.team, team) && ladderAccess(team, x, y) ? 1 : -1;
   }
   if (t === WATER || t === STONE || t === IRON || t === ROCK) return -1;
@@ -1086,7 +1088,7 @@ function damage(tgt, amt, src) {
   if (tgt.dead || tgt.under) return;
   if ((U[tgt.type].ram || U[tgt.type].tower) && (!src || !U[src.type] || U[src.type].ranged)) amt *= .2;     // rams and towers are covered with hides
   if (src && src.kind === 'u' && U[src.type]) amt *= COMBAT_PACE;   // battles take time: soldiers are not cut down in a blink
-  tgt.hp -= amt; tgt.flash = .15;
+  tgt.hp -= amt; tgt.flash = .15; tgt.hitT = G.t;
   if (src && src.kind === 'u' && U[src.type] && !tgt.target && !tgt.retreat && tgt.st !== 'move' && tgt.type !== 'peasant' && !U[tgt.type].siege && canHit(tgt, src)) tgt.target = src;
   if (tgt.type === 'lord' && tgt.hp < tgt.maxhp * .5) {
     const tm = G.teams[tgt.team];
@@ -1100,6 +1102,7 @@ function damage(tgt, amt, src) {
 function updateUnit(u, dt) {
   u.cd -= dt; u.moving = false; if (u.atkT > 0) u.atkT -= dt; if (u.flash > 0) u.flash -= dt;
   if (u.sick > 0) { u.sick -= dt; u.hp -= 3 * dt; if (u.hp <= 0) { killUnit(u); return; } }
+  if (u.type === 'lord' && u.hp < u.maxhp && G.t - (u.hitT ?? -99) > 8) u.hp = Math.min(u.maxhp, u.hp + u.maxhp * .012 * dt);   // the lord catches his breath between fights
   let zt = zAt(u.x, u.y, u.L);
   if (u.L === 0 && U[u.type].climb) { const o = G.occ[Math.floor(u.y) * N + Math.floor(u.x)]; if (o && o.kind === 'b' && WALK_Z[o.type] != null) zt = WALK_Z[o.type]; }
   const climbUp = U[u.type].climb && u.L === 0 && zt > u.z + .15;
@@ -2005,7 +2008,7 @@ function economyTick(tm, dt) {
   }
   tm.immT -= dt;
   if (tm.immT <= 0) {
-    tm.immT = 3.5;
+    tm.immT = n < 12 ? 1.5 : tm.pop >= 75 ? 2.5 : 3.5;   // an emptied town fills up quickly again
     if (tm.pop >= 50 && n < housing(team)) { newcomer(tm); notify(team, null, 0, 'adv_arrive', 150); }
     else if (tm.pop >= 50 && n >= housing(team)) notify(team, 'Kein Wohnraum mehr – baue Lehmhütten.', 0, 'adv_housing', 150);
   }
@@ -2056,6 +2059,8 @@ const V_ = {
   utype: v => typeof v === 'string' && own(U, v),
   good: v => typeof v === 'string' && own(PRICES, v),
   qty: v => Number.isInteger(v) && v >= 1 && v <= 50,
+  res: v => typeof v === 'string' && own(RES_NAMES, v) && v !== 'cows',
+  amt: v => Number.isInteger(v) && v >= 1 && v <= 5000,
   dir: v => v === 1 || v === -1,
 };
 const CMD_SCHEMA = {
@@ -2065,6 +2070,7 @@ const CMD_SCHEMA = {
   reload: { ids: 'ids' }, surrender: {}, tactic: { id: 'str', x: 'num', y: 'num' }, stop: { ids: 'ids' }, ammo: { ids: 'ids', ammo: 'str' },
   order: { ids: 'ids', x: 'num', y: 'num', tu: 'int?', tb: 'int?', amove: 'bool?' },
   repair: { id: 'int' }, disband: { ids: 'ids' }, towall: { ids: 'ids' },
+  gift: { to: 'int', r: 'res', n: 'amt' }, ask: { to: 'int', r: 'res', n: 'amt' }, askans: { id: 'int', v: 'bool' },
   gate: { id: 'int', v: 'bool' }, bridge: { id: 'int', v: 'bool' }, towereng: { id: 'int', eng: 'utype' },
   tent: { eng: 'utype', x: 'tile', y: 'tile', ids: 'ids?' }, totent: { ids: 'ids', id: 'int' }, man: { ids: 'ids', id: 'int' }, unman: { ids: 'ids' },
 };
@@ -2127,6 +2133,26 @@ function execRaw(team, c) {
       if (c.dir > 0) { if (res.gold < PRICES[r][0] * n) return reject(team, 'Nicht genug Gold.', 1, 'adv_gold', 10); if (storeFree(team, r) >= 1 && storeFree(team, r) < n) n = Math.floor(storeFree(team, r)); if (storeFree(team, r) < n || n < 1) return reject(team, (B[STORE_OF[r]] ? B[STORE_OF[r]].name : 'Lager') + ' ist voll – oder fehlt.', 1, 'adv_full', 10); res.gold -= PRICES[r][0] * n; res[r] += n; }
       else { if (res[r] < n) return; res[r] -= n; res.gold += PRICES[r][1] * n; } break; }
     case 'rally': tm.rally = { x: +c.x, y: +c.y }; break;
+    case 'gift': case 'ask': {
+      const to = G.teams[c.to]; if (!to || !to.alive || c.to === team || hostile(team, c.to)) return reject(team, 'Das geht nur mit einem lebenden Verbündeten.', 1);
+      if (c.k === 'gift') { allyXfer(team, c.to, c.r, c.n); break; }
+      G.reqs = G.reqs || [];
+      if (G.reqs.filter(q => q.from === team).length >= 8) return reject(team, 'Zu viele offene Anfragen – wartet auf Antwort.', 1);
+      const q = { id: (G.reqId = (G.reqId || 0) + 1), from: team, to: c.to, r: c.r, n: c.n, t: G.t };
+      if (to.ai) q.aiT = G.t + 2 + Math.random() * 3;
+      G.reqs.push(q);
+      notify(c.to, '✉ ' + tm.name + ' bittet um ' + c.n + ' ' + RES_NAMES[c.r] + ' – antworten im Team-Fenster (J).', 0, null, 0);
+      notify(team, 'Anfrage an ' + to.name + ': ' + c.n + ' ' + RES_NAMES[c.r] + '.', 0, null, 0);
+      break;
+    }
+    case 'askans': {
+      const i = (G.reqs || []).findIndex(q => q.id === c.id && (q.to === team || (q.from === team && !c.v))); if (i < 0) return;
+      const q = G.reqs.splice(i, 1)[0];
+      if (q.from === team) break;   // own request withdrawn
+      if (c.v) allyXfer(team, q.from, q.r, q.n);
+      else notify(q.from, tm.name + ' lehnt ab: ' + q.n + ' ' + RES_NAMES[q.r] + '.', 1, null, 0);
+      break;
+    }
     case 'repair': {
       const b = bById(c.id); if (!canRepair(b)) return reject(team, 'Hier gibt es nichts zu reparieren.', 1);
       if (G.units.some(u => hostile(u.team, team) && distToB(u.x, u.y, b) < 7)) return reject(team, 'Nicht während Feinde in der Nähe sind.', 1);
@@ -2191,11 +2217,16 @@ function execRaw(team, c) {
       const type = c.type; if (!U[type] || !U[type].cost || U[type].crew) return;
       const where = recruitAt(type), bar = bById(c.bid), merc = !!U[type].merc;
       if (!bar || bar.team !== team || bar.built < 1 || bar.type !== where) return reject(team, 'Dafür brauchst du ein fertiges Gebäude: ' + B[where].name + '.', 1);
-      const cost = U[type].cost, times = clamp(c.n || 1, 1, 50); let made = 0;
+      const cost = U[type].cost, times = clamp(c.n || 1, 1, 50); let made = 0, pulled = 0;
       for (let i = 0; i < times; i++) {
         if (!affordable(cost, res)) { if (!made) { if (cost.horses && res.horses < cost.horses) notify(team, 'Keine Pferde – baue einen Stall.', 1, 'adv_horse', 15); else notify(team, 'Nicht genug: ' + costStr(cost), 1, 'adv_nores', 8); } break; }
         let ps = [];
-        { ps = peasants(team).filter(q => !q.job).slice(0, U[type].crew || 1); if (ps.length < (U[type].crew || 1)) { if (!made) notify(team, (U[type].crew ? U[type].crew + ' freie Bauern als Besatzung nötig.' : 'Keine freien Bauern zum Rekrutieren.'), 1, 'adv_nopeasant', 15); break; } }
+        { const need = U[type].crew || 1, all = peasants(team).filter(q => !q.dead);
+          ps = all.filter(q => !q.job).slice(0, need);   // idle peasants first, then workers from the workshops, food production last
+          const pull = [...all.filter(q => q.job && !FOOD_B.includes(q.job.type) && !q.carry && !q.haul), ...all.filter(q => q.job && FOOD_B.includes(q.job.type) && !q.carry && !q.haul)];
+          while (ps.length < need && pull.length) { const q = pull.shift(); ps.push(q); pulled++; }
+          if (ps.length < need) { if (!made) notify(team, (U[type].crew ? need + ' Bauern als Besatzung nötig.' : 'Keine Bauern mehr zum Rekrutieren.'), 1, 'adv_nopeasant', 15); break; } }
+        for (const p of ps) if (p.job) { const w = p.job.workers, k = w.indexOf(p); if (k >= 0) w.splice(k, 1); p.job = null; }
         pay(cost, res);
         for (const p of ps) { p.dead = true; G.units.splice(G.units.indexOf(p), 1); }
         const pos = spawnPoint(bar, team);
@@ -2503,7 +2534,12 @@ function aiTeamTick(tm, dt) {
     for (const b of G.buildings) if (b.team === tm.id && b.type === 'tower') {
       const on = G.units.filter(u => u.team === tm.id && u.L === 1 && u.x >= b.x && u.x < b.x + 2 && u.y >= b.y && u.y < b.y + 2).length;
       const tt = wpick(P.def.towerUnits);
-      if (on < P.def.towers && tm.res.gold >= unitGold(tt) + 100 && peasants(tm.id).length > 4) { if (!aiRecruit(tm, tt)) spawnOnTop(b, tt); break; }
+      if (on < P.def.towers && tm.res.gold >= unitGold(tt) + 100 && peasants(tm.id).length > 4) {
+        const tx = b.x + (Math.random() * 2 | 0), ty = b.y + (Math.random() * 2 | 0), sp = tm.spawn || bCenter(tm.keep);
+        const probe = findPath(sp.x, sp.y, 0, goalTile(tx, ty, 1), tx + .5, ty + .5, tm.id, { max: 6000 });
+        if (probe && !probe.partial && !aiRecruit(tm, tt)) { const u = spawnUnit(tt, tm.id, sp.x + rnd(-.5, .5), sp.y + rnd(-.5, .5)); u.home = { x: tx + .5, y: ty + .5, L: 1 }; u.st = 'move'; pathTo(u, goalTile(tx, ty, 1), tx + .5, ty + .5); }
+        break;
+      }
     }
   }
   A.guardT -= dt;
@@ -2603,6 +2639,31 @@ function notify(team, text, warn, voice, cd, pos) {
   if (team === ME) { if (text) msg(text, warn, pos); if (voice) say(voice); }
   else netEvent(team, { k: 'note', text, warn, voice, pos });
 }
+function allyXfer(from, to, r, n) {   // goods change hands between allies; capped by what the giver has and what the taker can store
+  const A = G.teams[from], Bt = G.teams[to];
+  const have = Math.floor(A.res[r] || 0), room = Math.floor(storeFree(to, r));
+  n = Math.min(n | 0, have, room);
+  if (n < 1) { notify(from, have < 1 ? 'Ihr habt keine ' + RES_NAMES[r] + ' zum Schicken.' : (B[STORE_OF[r]] ? B[STORE_OF[r]].name : 'Lager') + ' von ' + Bt.name + ' ist voll – oder fehlt.', 1, null, 0); return 0; }
+  const lc = LCAUSE; LCAUSE = 'Verbündete';
+  A.res[r] -= n; Bt.res[r] = (Bt.res[r] || 0) + n; LCAUSE = lc;
+  A.stats.sent = (A.stats.sent || 0) + n;
+  notify(to, '🤝 ' + A.name + ' schickt Euch ' + n + ' ' + RES_NAMES[r] + '.', 0, null, 0);
+  notify(from, n + ' ' + RES_NAMES[r] + ' an ' + Bt.name + ' geschickt.', 0, null, 0);
+  return n;
+}
+function reqTick() {   // requests expire after a while; computer allies answer on their own
+  if (!G.reqs || !G.reqs.length) return;
+  for (const q of G.reqs.slice()) {
+    const to = G.teams[q.to], fr = G.teams[q.from];
+    if (!to || !fr || !to.alive || !fr.alive || G.t - q.t > 90) { G.reqs.splice(G.reqs.indexOf(q), 1); if (fr && fr.alive && to) notify(q.from, 'Keine Antwort von ' + to.name + ' – Anfrage verfallen.', 0, null, 0); continue; }
+    if (!to.ai || q.aiT == null || G.t < q.aiT) continue;
+    G.reqs.splice(G.reqs.indexOf(q), 1);
+    const keep = q.r === 'gold' ? 200 : FOODS.includes(q.r) ? peasants(to.id).length * 2 + 10 : 6;
+    const give = Math.min(q.n, Math.floor((to.res[q.r] || 0) - keep));
+    if (give >= Math.max(1, Math.ceil(q.n / 2))) allyXfer(q.to, q.from, q.r, give);
+    else notify(q.from, to.name + ': „' + RES_NAMES[q.r] + ' kann ich gerade nicht entbehren.“', 1, null, 0);
+  }
+}
 function notifyHumans(text, warn, voice, except, cd) { for (const t of G.teams) if (t && t.human && t.id !== except) notify(t.id, text, warn, voice, cd); }
 function fxAdd(f) {
   f.t = 0; f.life = f.life || 0;
@@ -2628,7 +2689,7 @@ function update(dt) {
   for (const tm of G.teams) if (tm) wrapRes(tm);
   LCAUSE = 'Wirtschaft';
   for (const tm of G.teams) if (tm && tm.alive) { if (tm.human) economyTick(tm, dt); else if (tm.ai && tm.keep) aiEconTick(tm, dt); }
-  LCAUSE = 'KI-Heer'; aiTick(dt);
+  LCAUSE = 'KI-Heer'; aiTick(dt); reqTick();
   LCAUSE = 'Belagerung'; siegeTick(dt);
   LCAUSE = 'Einheiten';
   buildUGrid();
@@ -2834,7 +2895,7 @@ function onClientData(d) {
   }
 }
 const PK = ['arrow', 'stone', 'fire', 'oil', 'cow'];
-const PROTO = 4;
+const PROTO = 5;
 function takeSnapshot(d) {
   if (d.seq != null && d.seq <= (NET.lastSeq ?? -1)) return;               // stale or duplicate
   if (!G.gotFull && !(d.b && d.tr)) return;                                // wait for the first complete snapshot
@@ -2855,6 +2916,7 @@ function encodeSnap(full, trees = full) {
   s.p = G.proj.filter(p => p.t >= 0).map(p => [PK.indexOf(p.kind), +p.sx.toFixed(2), +p.sy.toFixed(2), +p.sz.toFixed(2), +p.tx.toFixed(2), +p.ty.toFixed(2), +p.tz.toFixed(2), +p.t.toFixed(3), +p.dur.toFixed(3)]);
   s.f = G.fires.map(f => [+f.x.toFixed(2), +f.y.toFixed(2), f.r, +(f.life - f.t).toFixed(2)]);
   s.c = G.clouds.map(c => [+c.x.toFixed(2), +c.y.toFixed(2), c.r, +(c.life - c.t).toFixed(2)]);
+  s.rq = (G.reqs || []).map(q => [q.id, q.from, q.to, q.r, q.n]);
   s.tm = G.teams.map(t => t && { stats: t.stats, charge: t.charge, res: t.res, pop: t.pop, ration: t.ration, tax: t.tax, month: t.month, monthT: t.monthT, alive: t.alive, rally: t.rally, peas: peasants(t.id).length, idle: peasants(t.id).filter(p => !p.job).length, housing: housing(t.id), lordId: t.lord && t.lord.id, keepId: t.keep && t.keep.id, campfire: t.campfire, fx: t.human ? popEffects(t.id) : null, name: t.name, alliance: t.alliance, human: t.human, slot: t.slot, ai: t.ai, color: t.color, lk: t.lk, ff: t.human ? ffOf(t.id) : 0, aiWaveT: t.aiS ? t.aiS.waveT : null, aiWave: t.aiS ? t.aiS.wave : null });
   return s;
 }
@@ -2937,6 +2999,7 @@ function applySnapshot(s) {
     });
   }
   if (s.tr) G.trees = s.tr.map(a => ({ kind: 'tree', x: a[0], y: a[1], id: a[2] }));
+  if (s.rq) G.reqs = s.rq.map(a => ({ id: a[0], from: a[1], to: a[2], r: a[3], n: a[4] }));
   if (s.b || s.tr) {
     G.occ.fill(null);
     for (const t of G.trees) G.occ[t.y * N + t.x] = t;
@@ -4252,6 +4315,33 @@ function popTable(fx) {
     <tr><td><b>Gesamt pro Monat</b></td><td class="${sum > 0 ? 'pos' : sum < 0 ? 'neg' : ''}"><b>${sum > 0 ? '+' : ''}${sum}</b></td></tr></table>`;
 }
 let hallKey = '';
+const TEAM_RES = ['gold', 'wood', 'stone', 'iron', 'pitch', 'apples', 'meat', 'cheese', 'bread', 'wheat', 'flour', 'hops', 'ale', 'bows', 'spears', 'maces', 'crossbows', 'pikes', 'swords', 'leather', 'armor', 'horses'];
+const alliesOf = id => G.teams.filter(t => t && t.id !== id && t.alive && !hostile(t.id, id));
+let teamKey = '';
+function openTeam() { if (!T()) return; if (!alliesOf(ME).length) { msg('Ihr habt keine Verbündeten in diesem Spiel.', 1); return; } $('#team').classList.remove('hidden'); teamKey = ''; updateTeam(); uiSnd('ui_page') || click(330); }
+function closeTeam() { $('#team').classList.add('hidden'); }
+function updateTeam() {
+  const btn = $('#teamBtn');
+  if (btn && T()) { const al = alliesOf(ME).length, inc = (G.reqs || []).filter(q => q.to === ME).length; btn.style.display = al ? '' : 'none'; btn.textContent = 'Team' + (inc ? ' ✉' + inc : ''); btn.classList.toggle('soon', !!inc); }
+  if (!$('#team') || $('#team').classList.contains('hidden') || !T()) return;
+  const al = alliesOf(ME), me = T(), qty = G.giftQty || 10, reqs = G.reqs || [];
+  const key = [qty, JSON.stringify(reqs), al.map(t => TEAM_RES.map(r => Math.floor(t.res[r] || 0)).join()).join('|'), TEAM_RES.map(r => Math.floor(me.res[r] || 0)).join()].join('#');
+  if (key === teamKey) return; teamKey = key;
+  const nm = id => { const t = G.teams[id]; return `<b style="color:${(t && t.color) || '#4a1a0c'}">${t ? t.name : '?'}</b>`; };
+  const inc = reqs.filter(q => q.to === ME), out = reqs.filter(q => q.from === ME);
+  $('#teamBody').innerHTML = `
+    ${inc.length ? `<h4>Anfragen an Euch</h4>${inc.map(q => `<div class="row treq">${nm(q.from)} bittet um <b>${q.n} ${RES_NAMES[q.r]}</b> <small>(Ihr habt ${Math.floor(me.res[q.r] || 0)})</small><span class="sp"></span><button class="btn" onclick="askAnsUI(${q.id},true)">Schicken ✓</button><button class="btn red" onclick="askAnsUI(${q.id},false)">Ablehnen ✕</button></div>`).join('')}` : ''}
+    ${out.length ? `<h4>Eure offenen Anfragen</h4>${out.map(q => `<div class="row treq">An ${nm(q.to)}: <b>${q.n} ${RES_NAMES[q.r]}</b> – wartet auf Antwort<span class="sp"></span><button class="btn" onclick="askAnsUI(${q.id},false)">Zurückziehen</button></div>`).join('')}` : ''}
+    <h4>Waren teilen</h4>
+    <div class="row">Menge: <div class="seg" style="flex:1">${[5, 10, 25, 50, 100, 250].map(n => `<button class="${n === qty ? 'on' : ''}" onclick="G.giftQty=${n};teamKey='';updateTeam()">${n}</button>`).join('')}</div></div>
+    <div class="m" style="margin:4px 0 8px">➜ schickt die Menge an den Verbündeten · ✉ bittet ihn darum – er kann annehmen oder ablehnen. Computer-Verbündete antworten selbst.</div>
+    <table class="tteam"><tr><th></th><th>Ihr</th>${al.map(t => `<th>${nm(t.id)}${t.human ? '' : ' <small>(KI)</small>'}</th>`).join('')}</tr>
+    ${TEAM_RES.map(r => `<tr><td><img src="${icon(r)}" alt=""> ${RES_NAMES[r]}</td><td><b>${Math.floor(me.res[r] || 0)}</b></td>${al.map(t => `<td><b>${Math.floor(t.res[r] || 0)}</b> <button class="btn sm" title="${qty} ${RES_NAMES[r]} an ${t.name} schicken" ${me.res[r] >= 1 ? '' : 'disabled'} onclick="giftUI(${t.id},'${r}')">➜</button><button class="btn sm" title="${t.name} um ${qty} ${RES_NAMES[r]} bitten" onclick="askUI(${t.id},'${r}')">✉</button></td>`).join('')}</tr>`).join('')}</table>`;
+}
+window.giftUI = (to, r) => { issue({ k: 'gift', to, r, n: G.giftQty || 10 }); click(700); teamKey = ''; setTimeout(updateTeam, 200); };
+window.askUI = (to, r) => { issue({ k: 'ask', to, r, n: G.giftQty || 10 }); click(330); teamKey = ''; setTimeout(updateTeam, 200); };
+window.askAnsUI = (id, v) => { issue({ k: 'askans', id, v }); click(v ? 700 : 200); teamKey = ''; setTimeout(updateTeam, 200); };
+window.openTeam = openTeam; window.closeTeam = closeTeam;
 function openHall() { if (!T()) return; const was = !$('#hall').classList.contains('hidden'); $('#hall').classList.remove('hidden'); hallKey = ''; updateHall(); if (!was && performance.now() - uiLast > 120) uiSnd('ui_page') || click(330); }
 function closeHall() { $('#hall').classList.add('hidden'); }
 function updateHall() {
@@ -4327,7 +4417,7 @@ function updateHUD() {
     a.textContent = '⚔ ' + nx.name + ' greift an in ' + Math.floor(tt / 60) + ':' + String(Math.floor(tt % 60)).padStart(2, '0');
     a.classList.toggle('soon', tt < 30);
   } else a.textContent = G.teams.some(t => t && t.ai) ? 'Alle Computergegner besiegt' : (G.teams.filter(t => t && t.human).length > 1 ? G.teams.filter(t => t && t.human).map(t => t.name + (t.alive ? '' : ' †')).join(' · ') : 'Sandkasten');
-  updateAffordable(); updateInfo(); updateHall(); renderTactics();
+  updateAffordable(); updateInfo(); updateHall(); updateTeam(); renderTactics();
   const danger = me.keep && G.units.some(u => hostile(u.team, ME) && u.type !== 'peasant' && u.L === 0 && dist(u.x, u.y, me.keep.x, me.keep.y) < 22);
   setMusic(danger ? 'war' : 'peace');
 }
@@ -4542,7 +4632,7 @@ addEventListener('keydown', e => {
   if (k === 'u' && G.selUnits.some(u => u.team === ME) && !e.metaKey && !e.ctrlKey) { window.towallUI(); return; }
   if (k === 'r' && G.build && GATES.includes(G.build) && !e.metaKey && !e.ctrlKey) { const bo = buildOrigin(G.build); G.buildRot = 1 - (G.buildRot ?? gateRot(bo.x, bo.y, B[G.build].s, ME)); click(400); msg('Tor gedreht (R).'); refreshInfo(); return; }
   input.keys[k] = true;
-  if (e.key === 'Escape') { if (!$('#pause').classList.contains('hidden')) return closePause(); if (!$('#hall').classList.contains('hidden')) return closeHall(); if (!G.build && !input.mode && !input.wallStart && !G.selUnits.length && !G.selB) return openPause(); G.build = null; input.mode = null; input.wallStart = null; G.selB = null; G.selUnits = []; buildCats(); refreshInfo(); }
+  if (e.key === 'Escape') { if (!$('#pause').classList.contains('hidden')) return closePause(); if (!$('#hall').classList.contains('hidden')) return closeHall(); if (!$('#team').classList.contains('hidden')) return closeTeam(); if (!G.build && !input.mode && !input.wallStart && !G.selUnits.length && !G.selB) return openPause(); G.build = null; input.mode = null; input.wallStart = null; G.selB = null; G.selUnits = []; buildCats(); refreshInfo(); }
   else if (e.key === ' ') { e.preventDefault(); if (!e.repeat) { G.flat = !G.flat; click(G.flat ? 380 : 300); } }
   else if (k === 'p') { setSpeed(G.speed ? 0 : (G.lastSpeed || 1)); }
   else if (e.key === 'Tab') { e.preventDefault(); togglePanel(); }
@@ -4564,6 +4654,7 @@ addEventListener('keydown', e => {
   else if (k === 'x' && G.selUnits.length) stopUI();
   else if (k === 'c' && G.selUnits.length) centerOn(G.selUnits[0].x, G.selUnits[0].y);
   else if (k === 'k') openHall();
+  else if (k === 'j') { if ($('#team').classList.contains('hidden')) openTeam(); else closeTeam(); }
   else if (k === 'h') { const l = T().lord || T().keep; if (l) centerOn(l.x, l.y); }
   else if (e.key === 'Delete' || e.key === 'Backspace') demolishUI();
 });
@@ -4593,6 +4684,8 @@ function setSpeed(s) { if (NET.mode === 'client' || !G) return; if (G.speed) G.l
 $('#helpClose').onclick = () => $('#help').classList.add('hidden');
 $('#hallClose').onclick = closeHall;
 $('#hall').addEventListener('mousedown', e => { if (e.target.id === 'hall') closeHall(); });
+$('#team').addEventListener('mousedown', e => { if (e.target.id === 'team') closeTeam(); });
+$('#teamClose').onclick = closeTeam;
 $('#setClose').onclick = () => $('#settings').classList.add('hidden');
 for (const [id, key] of [['volMusic', 'music'], ['volAmb', 'amb'], ['volVoice', 'voice'], ['volSfx', 'sfx']]) $('#' + id).oninput = e => { AUD.vol[key] = e.target.value / 100; applyVolumes(); };
 $('#optEdge').onchange = e => { OPT.edge = e.target.checked; saveOpt(); };

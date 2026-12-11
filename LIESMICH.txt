@@ -84,6 +84,8 @@ Truppenleiste: Haltung (Stellung halten / Verteidigen / Angriffslustig), Anhalte
   aufgelöste Soldaten werden wieder Bauern, ihre Waffen und Rüstungen kommen zurück in die Waffenkammer.
 Auf die Mauer: Truppen wählen, über die eigene Mauer fahren (Mauer-Zeiger) und klicken – jeder bekommt seinen Platz,
   der Rest wartet an der Treppe.
+  Hinauf geht es NUR über Treppen: eine Treppe innen an die Mauer setzen. Türme, Tore und Zinnenmauern erreicht
+  man über den Wehrgang – sie sind kein Aufgang mehr, und niemand läuft über die Mauer nach draußen.
   Ringe zeigen, wohin die ausgewählten Truppen gehen – nur solange sie ausgewählt sind.
 Auf den Bergfried: Truppen (und den Burgherrn) wählen und auf den eigenen Bergfried klicken – sie steigen von
   jeder Seite hinauf und stehen oben wie auf einer Mauer; Schützen schießen dort weiter (wie auf einem Turm).
@@ -107,3 +109,12 @@ Backlog 06.12. (neu):
   Kleinerer Ochse, kleinerer Markt (2×2), Bergfried und Großer Turm in besseren Proportionen.
 
 Tests (für Entwickler): node tests/backlog.test.cjs · node tests/castle.test.cjs · node tests/persona.test.cjs · node tests/wildlife.test.cjs · node tests/ai.test.cjs · node tests/g0.test.cjs · node tests/siege.test.cjs · node tests/v15.test.cjs
+
+Verbündete (Team-Fenster, Taste J oder Knopf „Team“ oben):
+  Zeigt die Vorräte Eurer Verbündeten. Menge wählen (5–250), dann ➜ = schicken, ✉ = darum bitten.
+  Der andere bekommt die Anfrage und kann „Schicken“ oder „Ablehnen“ – Computer-Verbündete antworten selbst.
+  Offene Anfragen verfallen nach 90 Sekunden. Das Lager des Empfängers muss Platz haben.
+
+Bauern & Rekrutieren: Gibt es keine freien Bauern, holt die Kaserne Arbeiter aus den Betrieben
+  (Nahrungsbetriebe zuletzt). Sind nur noch wenige Bauern da, ziehen neue schneller zu (bei Beliebtheit ab 50).
+Der Burgherr hält mehr aus (1500) und erholt sich, wenn er 8 Sekunden lang nicht getroffen wird.
