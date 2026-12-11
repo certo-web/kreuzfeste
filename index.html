@@ -271,6 +271,12 @@ button:disabled,.btn.off{cursor:url(assets/ui/cur_no.png) 16 16,not-allowed}
 .ibtn:disabled{filter:grayscale(1) brightness(.6);cursor:url(assets/ui/cur_no.png) 16 16,not-allowed}
 .ibtn.wide{width:auto;padding-right:10px;gap:6px;color:#f3e2b8;font:700 13px "Alegreya Sans",sans-serif}
 .ibtn.wide img{width:40px;height:40px}
+#team h4{font:800 15px Cinzel,serif;margin:10px 0 6px;color:#4a1a0c;border-bottom:1px solid rgba(90,60,30,.35);padding-bottom:3px}
+#team .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#team .sp{flex:1}
+#team .treq{background:rgba(255,240,200,.45);padding:4px 8px;border-radius:6px;margin-bottom:4px}
+.tteam{width:100%;border-collapse:collapse;font-size:13px}.tteam th,.tteam td{padding:2px 6px;border-bottom:1px solid rgba(90,60,30,.2);text-align:left;white-space:nowrap}
+.tteam img{width:16px;vertical-align:middle}.tteam .btn.sm{padding:0 6px;min-width:0;font-size:12px;margin-left:2px}
+#teamBtn.soon{filter:drop-shadow(0 0 5px #ffd36a);animation:tpulse 1s infinite alternate}@keyframes tpulse{to{filter:drop-shadow(0 0 9px #ffb020)}}
 html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidental back-swipe on trackpads */
 </style>
 </head>
@@ -288,6 +294,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
   <span class="r" data-tip="Kühe"><img src="assets/ui/icon_cows.png" alt=""><span id="r-cows">0</span></span>
   <span class="r" data-tip="Bauern / Wohnraum"><img src="assets/ui/icon_people.png" alt=""><span id="r-pop">0</span></span>
   <span class="r" data-tip="Beliebtheit"><img src="assets/ui/icon_pop.png" alt=""><span id="pop">50</span></span>
+  <button class="btn" id="teamBtn" style="display:none;margin-left:6px" onclick="openTeam()" title="Verbündete: Waren teilen und anfragen (J)">Team</button>
   <span class="sp"></span>
   <span class="clock" id="month"></span>
   <span class="clock" id="atk"></span>
@@ -329,6 +336,14 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
     <div class="hero" style="background-image:url(assets/ui/throne.jpg)"><h2>Der Bergfried</h2></div>
     <button class="btn x" id="hallClose">Schließen ✕</button>
     <div class="body" id="hallBody"></div>
+  </div>
+</div>
+
+<div class="modal hidden" id="team">
+  <div class="card tex-parch frame" style="width:min(860px,96vw);max-height:90vh;overflow:auto;position:relative">
+    <h2>Verbündete</h2>
+    <button class="btn x" id="teamClose" style="position:absolute;right:12px;top:12px">Schließen ✕</button>
+    <div id="teamBody"></div>
   </div>
 </div>
 
@@ -419,6 +434,6 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=70"></script>
+<script src="game.js?v=71"></script>
 </body>
 </html>
