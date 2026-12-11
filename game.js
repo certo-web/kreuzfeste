@@ -124,7 +124,7 @@ const B = {
   church2:    { name: 'Kirche', s: 4, hp: 800, cost: { stone: 40, gold: 500 }, req: 'church', desc: 'Zweite Stufe (braucht eine Kapelle). Segnet bis zu 50 Bauern, +1 Beliebtheit zusätzlich.', k: 0.95 },
   cathedral:  { name: 'Kathedrale', s: 5, hp: 1500, cost: { stone: 120, gold: 1000 }, req: 'church2', desc: 'Höchste Stufe (braucht eine Kirche). Segnet bis zu 120 Bauern, +2 Beliebtheit zusätzlich – Euer Volk ist tief religiös.', k: 1.0 },
   pitchrig:   { name: 'Pechsieder', s: 2, hp: 200, cost: { wood: 20 }, workers: 1, desc: 'Auf oder neben einem schwarzen Pechfeld bauen. Schöpft Pech und bringt es ins Lager – daraus werden Pechgräben.', k: 0.95, wood: 1 },
-  oxtether:   { name: 'Ochsengespann', s: 2, hp: 150, cost: { wood: 5 }, desc: 'Ein Ochse holt den Stein vom Steinbruch und das Erz von der Mine – 8 Stein oder 4 Eisen je Fahrt. Die Steinmetze arbeiten dann ohne Laufwege.', k: 0.9, wood: 1 },
+  oxtether:   { name: 'Ochsengespann', s: 1, hp: 120, cost: { wood: 5 }, desc: 'Ein kleiner Unterstand zum Anbinden mit Heu und Tränke. Der Ochse holt Stein vom Steinbruch und Erz von der Mine – 12 Stein oder 6 Eisen je Fahrt. Ist sein Haufen voll, tragen die Arbeiter selbst.', k: 1.15, wood: 1 },
 };
 const BTYPES = Object.keys(B);
 const STORE_VOICE = { stockpile: 'adv_full_stockpile', granary: 'adv_full_granary', armory: 'adv_full_armory' };
@@ -203,7 +203,7 @@ const U = {
   tunneler:  { name: 'Tunnelgräber', hp: 70, dmg: 7, range: 1.25, speed: 1.75, cd: 1.2, bld: 1, sight: 5, cost: { gold: 30 }, h: 44, tunnel: 1 },
   mangonel:  { crew: 1, name: 'Mangonel', hp: 300, dmg: 16, range: 10, minRange: 2, speed: 0, cd: 5, bld: 20, sight: 11, cost: { gold: 150 }, h: 60, siege: 1, fixed: 1, tw: 1, w: 84 },
   ballista:  { crew: 1, name: 'Ballista', hp: 300, dmg: 70, range: 16, minRange: 2, speed: 0, cd: 4, bld: 10, sight: 17, cost: { gold: 150 }, h: 60, siege: 1, fixed: 1, tw: 1, antiSiege: 1, w: 84 },
-  ox:        { name: 'Ochse', hp: 80, dmg: 0, range: 0, speed: 1.15, cd: 9, bld: 0, sight: 0, h: 40, mounted: 1 },
+  ox:        { name: 'Ochse', hp: 80, dmg: 0, range: 0, speed: 1.35, cd: 9, bld: 0, sight: 0, h: 40, mounted: 1 },
 };
 const TOWER_ENG = ['mangonel', 'ballista'];
 const UTYPES = Object.keys(U);
@@ -1599,7 +1599,7 @@ function healTick(u, apo, dt) {
   }
 }
 // ---------- oxen: carry stone/iron from the piles at quarries and mines to the stockpile
-const OX_LOAD = { stone: 8, iron: 4 }, PILE_MAX = 24, OX_CART = { x: -.23, y: -.72 };   // cart bed position in the ox sprite (fraction of its width, from the feet)
+const OX_LOAD = { stone: 12, iron: 6 }, PILE_MAX = 36, OX_CART = { x: -.23, y: -.72 };   // cart bed position in the ox sprite (fraction of its width, from the feet)
 const hasOx = team => (G.oxen || []).some(o => o.team === team);
 function oxTick(dt) {
   G.oxen = G.oxen || [];
@@ -1618,7 +1618,7 @@ function oxTick(dt) {
           o.timer = 1.5; let best = null, bv = -1e9;
           for (const q of G.buildings) if (q.team === o.team && (q.pile || 0) >= 4 && !G.oxen.some(x => x !== o && x.src === q.id && x.st === 'toQ')) { const v = q.pile - distToB(o.x, o.y, q) * .2; if (v > bv) { bv = v; best = q; } }
           if (best && pathTo(o, goalB(best), best.x + best.s / 2, best.y + best.s / 2)) { o.src = best.id; o.st = 'toQ'; break; }
-          if (distToB(o.x, o.y, home) > 2.2 && !o.path) pathTo(o, goalB(home), home.x + 1, home.y + 1);
+          if (Math.hypot(o.x - home.x - home.s - .6, o.y - home.y - .4) > .9 && !o.path) pathTo(o, goalNear(home.x + home.s + .6, home.y + .4, .6), home.x + home.s + .6, home.y + .4);
         }
         moveAlong(o, dt); break;
       }
@@ -1752,7 +1752,6 @@ function updatePeasant(u, dt) {
     case 'start': {
       if (u.timer > 0 || b.built < 1) return;
       if (J.cap && res[J.out] >= J.cap * count(b.type, u.team)) { b.warn = 'Stall ist voll'; u.timer = 4; return; }
-      if ((b.pile || 0) >= PILE_MAX) { b.warn = (b.pileR === 'iron' ? 'Erzhaufen' : 'Steinhaufen') + ' voll – mehr Ochsen!'; u.timer = 3; return; }
       if (J.mode === 'tree') {
         if (u.tree && !G.trees.includes(u.tree)) u.tree = null;
         if (!u.tree) { u.tree = nearestTree(b.x + 1, b.y + 1); if (u.tree) u.tree.claimed = true; }
@@ -1790,7 +1789,7 @@ function updatePeasant(u, dt) {
         tm.aleServed = (tm.aleServed || 0) + J.inN; if (!tm.innMsg) { tm.innMsg = 1; notify(u.team, 'Die Schenke schenkt Bier aus.', 0, 'adv_inn'); } u.st = 'start'; u.timer = .5; break; }
       if (J.extra) { b.herd = (b.herd || 0) + 1; if (b.herd % 2 === 0) { res.cows++; fxAdd({ type: 'text', x: b.x + 1.5, y: b.y + 1.5, z: 1.5, life: 1.3, txt: '+1 Kuh', team: u.team }); } }
       if (!u.order) u.order = { out: J.out, n: J.n, b: b.id };
-      if ((b.type === 'quarry' || b.type === 'ironmine') && hasOx(u.team)) {   // the ox fetches it: drop it on the pile right here
+      if ((b.type === 'quarry' || b.type === 'ironmine') && hasOx(u.team) && (b.pile || 0) + u.order.n <= PILE_MAX) {   // the ox fetches it: drop it on the pile; when the pile is full the worker carries it himself
         b.pile = (b.pile || 0) + u.order.n; b.pileR = u.order.out; fxAdd({ type: 'text', x: b.x + b.s - .5, y: b.y + b.s - .5, z: 1, life: 1, txt: '+' + u.order.n, team: u.team });
         u.order = null; u.carry = null; u.st = 'start'; u.timer = .4; break;
       }
@@ -3332,6 +3331,36 @@ function drawGroundPlan(b, k) {   // flat view: every building becomes a low blo
   if (b.s >= 2 && IMG[b.type]) { const m = P(b.x + b.s / 2, b.y + b.s / 2), iw = b.s * TW * z * .42; ctx.globalAlpha = k * .9; drawImg(b.type, m.x, m.y - hh + iw * .28, iw, k * .9); }
   if (b.burn > 0) { const m = P(b.x + b.s / 2, b.y + b.s / 2); drawFlames(m.x, m.y - hh, z * .8, b.id); }
   ctx.globalAlpha = 1;
+}
+function drawTether(b, ghost, alpha = 1) {   // a tethering post with rope and iron ring, a heap of hay and a small water trough
+  const z = cam.z, c = toScreen(b.x + b.s / 2, b.y + b.s / 2), a0 = (alpha ?? 1) * (ghost ? .7 : .35 + .65 * Math.min(1, b.built ?? 1));
+  ctx.globalAlpha = a0;
+  ctx.fillStyle = 'rgba(140,100,60,.35)'; ctx.beginPath(); ctx.ellipse(c.x, c.y + 2 * z, 26 * z, 12 * z, 0, 0, 7); ctx.fill();   // trodden ground
+  // hay heap (back left)
+  const hx = c.x - 13 * z, hy = c.y - 2 * z;
+  ctx.fillStyle = 'rgba(60,40,10,.25)'; ctx.beginPath(); ctx.ellipse(hx + 2 * z, hy + 2 * z, 10 * z, 4 * z, 0, 0, 7); ctx.fill();
+  for (const [dx, dy, rx, ry, col] of [[0, -3, 9, 6, '#c99a36'], [-3, -5, 6, 4.5, '#d9b34a'], [3, -6, 5.5, 4, '#e2c25c'], [0, -8, 4, 3, '#ecd27a']]) { ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(hx + dx * z, hy + dy * z, rx * z, ry * z, 0, 0, 7); ctx.fill(); }
+  ctx.strokeStyle = 'rgba(150,110,30,.8)'; ctx.lineWidth = .8 * z; for (let i = 0; i < 7; i++) { const a = -2.6 + i * .35; ctx.beginPath(); ctx.moveTo(hx + Math.cos(a) * 3 * z, hy - 5 * z + Math.sin(a) * 2 * z); ctx.lineTo(hx + Math.cos(a) * 9 * z, hy - 4 * z + Math.sin(a) * 5 * z); ctx.stroke(); }
+  // water trough (front right)
+  const tx = c.x + 9 * z, ty = c.y + 5 * z, tw = 10 * z, td = 4 * z, th = 4 * z;
+  ctx.fillStyle = '#4b3018'; ctx.beginPath(); ctx.moveTo(tx - tw, ty); ctx.lineTo(tx, ty + td); ctx.lineTo(tx, ty + td - th); ctx.lineTo(tx - tw, ty - th); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#6b4526'; ctx.beginPath(); ctx.moveTo(tx, ty + td); ctx.lineTo(tx + tw, ty); ctx.lineTo(tx + tw, ty - th); ctx.lineTo(tx, ty + td - th); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#8a6036'; ctx.beginPath(); ctx.moveTo(tx - tw, ty - th); ctx.lineTo(tx, ty + td - th); ctx.lineTo(tx + tw, ty - th); ctx.lineTo(tx, ty - td - th); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#4fa3c7'; ctx.beginPath(); ctx.moveTo(tx - tw * .75, ty - th); ctx.lineTo(tx, ty + td * .75 - th); ctx.lineTo(tx + tw * .75, ty - th); ctx.lineTo(tx, ty - td * .75 - th); ctx.closePath(); ctx.fill();
+  // the post with an iron ring and a rope
+  const px = c.x + 1 * z, py = c.y - 1 * z, ph = 24 * z;
+  ctx.fillStyle = 'rgba(40,20,5,.3)'; ctx.beginPath(); ctx.ellipse(px + 4 * z, py + 1 * z, 5 * z, 2 * z, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#5a3a1e'; ctx.fillRect(px - 2.2 * z, py - ph, 2.2 * z, ph); ctx.fillStyle = '#3e2712'; ctx.fillRect(px, py - ph, 2 * z, ph);
+  ctx.fillStyle = '#7a5530'; ctx.beginPath(); ctx.ellipse(px, py - ph, 2.3 * z, 1.1 * z, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#2d2d2d'; ctx.lineWidth = 1.2 * z; ctx.beginPath(); ctx.arc(px + 2.6 * z, py - ph * .62, 1.8 * z, 0, 7); ctx.stroke();
+  const ox = (G.oxen || []).find(o => o.tether === b.id), home = ox && !ox.moving && Math.hypot(ox.x - b.x - .5, ox.y - b.y - .5) < 2.6;
+  ctx.strokeStyle = '#a07a46'; ctx.lineWidth = 1.1 * z; ctx.beginPath(); ctx.moveTo(px + 2.6 * z, py - ph * .62);
+  if (home) { const q = toScreen(ox.x, ox.y); ctx.quadraticCurveTo((px + q.x) / 2, Math.max(py, q.y) - 2 * z, q.x + 10 * z * ((ox.oface ?? 1) > 0 ? 1 : -1), q.y - 12 * z); }
+  else ctx.quadraticCurveTo(px + 7 * z, py - ph * .2, px + 5 * z, py + 1 * z);
+  ctx.stroke();
+  if (!ghost && b.built >= 1) { const wv = Math.sin(G.t * 4 + b.id) * 1.5 * z; ctx.fillStyle = myTeamCol(b.team); ctx.beginPath(); ctx.moveTo(px - .2 * z, py - ph - 1 * z); ctx.lineTo(px + 8 * z, py - ph + 1.5 * z + wv); ctx.lineTo(px - .2 * z, py - ph + 4 * z); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  if (!ghost && (b.hp < b.maxhp || G.selB === b || G.hoverObj === b)) hpBar(c.x, c.y - 34 * z, 30, b.hp / b.maxhp, b.team);
 }
 function drawBuilding(b, ghost, alpha) {
   const d = B[b.type];
