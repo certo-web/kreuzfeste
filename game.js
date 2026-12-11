@@ -2821,6 +2821,7 @@ function joinGame() {
   });
 }
 function onClientData(d) {
+  if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { return; } }
   if (!d || typeof d !== 'object') return;
   if (d.t === 'reject') { netStatus(d.why); return; }
   if (d.t === 'lobby') { NET.players = d.players; NET.me = d.you; Object.assign(CFG, d.cfg); syncLobbyUI(); renderPlist(); return; }
@@ -2832,20 +2833,20 @@ function onClientData(d) {
   }
 }
 const PK = ['arrow', 'stone', 'fire', 'oil', 'cow'];
-const PROTO = 3;
+const PROTO = 4;
 function takeSnapshot(d) {
   if (d.seq != null && d.seq <= (NET.lastSeq ?? -1)) return;               // stale or duplicate
-  if (!G.gotFull && !d.b) return;                                          // wait for the first complete snapshot
-  NET.lastSeq = d.seq ?? NET.lastSeq; if (d.b) G.gotFull = true;
+  if (!G.gotFull && !(d.b && d.tr)) return;                                // wait for the first complete snapshot
+  NET.lastSeq = d.seq ?? NET.lastSeq; if (d.b && d.tr) G.gotFull = true;
   applySnapshot(d);
 }
-function encodeSnap(full) {
-  const s = { t: 's', time: G.t, sp: G.speed, seq: (NET.seq = (NET.seq || 0) + 1), mid: NET.matchId, wait: G.netWait ? 1 : 0 };
+function encodeSnap(full, trees = full) {
+  const s = { t: 's', time: G.t, rt: Math.round(performance.now()), sp: G.speed, seq: (NET.seq = (NET.seq || 0) + 1), mid: NET.matchId, wait: G.netWait ? 1 : 0 };
   s.u = G.units.map(u => [u.id, UTYPES.indexOf(u.type), u.team, Math.round(u.x * 100), Math.round(u.y * 100), Math.round(u.z * 100), Math.ceil(u.hp), (u.up ? 1 : 0) | (u.moving ? 2 : 0) | (u.working ? 4 : 0) | (u.sick > 0 ? 8 : 0) | (u.face < 0 ? 16 : 0), u.L, u.carry ? RES.indexOf(u.carry) : -1, Math.round(Math.max(0, u.atkT) * 100), u.maxhp, u.ammo === 'stone' ? 0 : Object.keys(AMMO).indexOf(u.ammo), ['aggr', 'def', 'hold'].indexOf(u.stance || 'def'), u.shots ?? 20, u.crew ?? -1, u.under ? 1 : 0]);
   if (full) {
     s.b = G.buildings.map(b => [b.id, BTYPES.indexOf(b.type), b.team, b.x, b.y, Math.ceil(b.hp), Math.round(b.built * 100) / 100, b.burn > 0 ? 1 : 0, b.nWorkers ?? b.workers.length, b.warn || '', b.product || '', b.prog || 0, b.eng || '', b.need || 0, Math.round((b.grow || 0) * 100) / 100, (b.lock ? 1 : 0) | (b.up ? 2 : 0) | (b.open ? 4 : 0) | (b.rot ? 8 : 0), b.pile || 0, b.pileR === 'iron' ? 1 : 0, b.on || 0]);
-    s.tr = G.trees.map(t => [t.x, t.y, t.id]);
   }
+  if (trees) s.tr = G.trees.map(t => [t.x, t.y, t.id]);
   s.l = G.ladders.map(l => [l.x, l.y, l.wx, l.wy, l.team]);
   s.ox = (G.oxen || []).map(o => [o.id, o.team, o.tether, Math.round(o.x * 100), Math.round(o.y * 100), o.load, o.r === 'iron' ? 1 : 0, o.face, o.moving ? 1 : 0]);
   s.an = (G.animals || []).map(a => [a.id, Math.round(a.x * 100), Math.round(a.y * 100), ['graze', 'walk', 'flee', 'dead'].indexOf(a.st), a.face, Math.round(a.rot ?? 150)]);
@@ -2858,17 +2859,19 @@ function encodeSnap(full) {
 }
 function hostNetTick(dt) {
   if (NET.mode !== 'host' || !NET.conns.length) { NET.events.length = 0; return; }
-  NET.snapT -= dt; NET.bSnapT -= dt;
+  NET.snapT -= dt; NET.bSnapT -= dt; NET.trT = (NET.trT || 0) - dt;
   if (NET.snapT > 0) return;
   NET.snapT = .1;
-  const full = NET.bSnapT <= 0 || G.bver !== NET.lastB || G.tver !== NET.lastT;
-  if (full) { NET.bSnapT = 1; NET.lastB = G.bver; NET.lastT = G.tver; }
-  const base = encodeSnap(full);
+  const all = NET.lastB === -1, full = NET.bSnapT <= 0 || G.bver !== NET.lastB, trees = all || G.tver !== NET.lastT || NET.trT <= 0;
+  if (full) { NET.bSnapT = 1; NET.lastB = G.bver; }
+  if (trees) { NET.trT = 6; NET.lastT = G.tver; }
+  // one JSON text for everybody (fast to pack and to read), only the event list differs per player
+  const body = JSON.stringify(encodeSnap(all || full, all || trees)).slice(1);
   const evs = NET.events.splice(0);
   for (const c of NET.conns) {
     if (!c.open) continue;
     const team = NET.players.findIndex(p => p.id === c.peer);
-    try { c.send({ ...base, ev: evs.filter(e => e.to == null || e.to === team) }); } catch (e) { }
+    try { c.send('{"ev":' + JSON.stringify(evs.filter(e => e.to == null || e.to === team)) + ',' + body); } catch (e) { }
   }
 }
 function startAsHost() {
@@ -2889,11 +2892,41 @@ async function startClient(d) {
   if (NET.host && NET.host.open) NET.host.send({ t: 'ready', matchId: NET.matchId, proto: PROTO });
   netStatus('Bereit – warte auf den Host …');
   const pend = NET.pend || []; NET.pend = [];
-  let i = -1; for (let k = pend.length - 1; k >= 0; k--) if (pend[k].b) { i = k; break; }
+  let i = -1; for (let k = pend.length - 1; k >= 0; k--) if (pend[k].b && pend[k].tr) { i = k; break; }
   for (const p of i >= 0 ? pend.slice(i) : []) takeSnapshot(p);
 }
+const NETI = { off: null, jit: 20, delay: 120 };   // host clock offset, arrival jitter, playback delay (ms)
+function hostNow() { return performance.now() + (NETI.off || 0); }
+function histPush(o, rt, x, y, z, face) {
+  const h = o.h || (o.h = []);
+  if (h.length && rt <= h[h.length - 5]) return;
+  h.push(rt, x, y, z, face); if (h.length > 40) h.splice(0, h.length - 40);
+}
+function histPlay(o, rt) {   // position at host time rt, between the two snapshots around it
+  const h = o.h; if (!h || !h.length) return;
+  const n = h.length;
+  if (rt >= h[n - 5]) {   // newest snapshot is late: keep going a little in the same direction, then wait
+    if (n >= 10) { const dtS = h[n - 5] - h[n - 10], k = Math.min(rt - h[n - 5], 100) / (dtS || 100); o.x = h[n - 4] + (h[n - 4] - h[n - 9]) * k; o.y = h[n - 3] + (h[n - 3] - h[n - 8]) * k; }
+    else { o.x = h[n - 4]; o.y = h[n - 3]; }
+    o.z = h[n - 2]; o.face = h[n - 1]; return;
+  }
+  let i = n - 10; while (i > 0 && h[i] > rt) i -= 5;
+  if (i < 0) { o.x = h[1]; o.y = h[2]; o.z = h[3]; o.face = h[4]; return; }
+  const a = h[i], b = h[i + 5], k = b > a ? clamp((rt - a) / (b - a), 0, 1) : 1;
+  o.x = h[i + 1] + (h[i + 6] - h[i + 1]) * k; o.y = h[i + 2] + (h[i + 7] - h[i + 2]) * k; o.z = h[i + 3] + (h[i + 8] - h[i + 3]) * k; o.face = k < .5 ? h[i + 4] : h[i + 9];
+  if (Math.abs(h[i + 6] - h[i + 1]) + Math.abs(h[i + 7] - h[i + 2]) > 3) { o.x = h[i + 6]; o.y = h[i + 7]; }   // a jump (respawn, ladder): no sliding across the map
+}
 function applySnapshot(s) {
-  G.t = s.time; G.speed = s.sp;
+  const now = performance.now();
+  if (s.rt != null) {
+    const smp = s.rt - now;
+    if (NETI.off == null) NETI.off = smp;
+    else { NETI.jit += (Math.abs(NETI.off - smp) - NETI.jit) * .05; NETI.off = smp > NETI.off ? smp : NETI.off + (smp - NETI.off) * .01; }
+    NETI.delay = clamp(100 + NETI.jit * 2, 100, 400);
+  }
+  const rt = s.rt ?? now;
+  if (G.t == null || Math.abs(s.time - G.t) > 1.5 || !G.speed) G.t = s.time; else G.tCorr = s.time - G.t;   // game clock runs on locally, nudged towards the host
+  G.speed = s.sp;
   if (s.b) {
     const old = new Map(G.buildings.map(b => [b.id, b]));
     G.buildings = s.b.map(a => {
@@ -2901,7 +2934,9 @@ function applySnapshot(s) {
       Object.assign(b, { type, team: a[2], x: a[3], y: a[4], s: B[type].s, hp: a[5], maxhp: B[type].hp, built: a[6], burn: a[7], nWorkers: a[8], warn: a[9] || null, product: a[10] || null, prog: a[11] || 0, eng: a[12] || null, need: a[13] || 0, grow: a[14] || 0, lock: !!(a[15] & 1), up: !!(a[15] & 2), open: !!(a[15] & 4), rot: a[15] & 8 ? 1 : 0, pile: a[16] || 0, pileR: a[17] ? 'iron' : 'stone', on: a[18] || undefined });
       if (b.lastHp != null && b.hp < b.lastHp) b.flash = .15; b.lastHp = b.hp; return b;
     });
-    G.trees = s.tr.map(a => ({ kind: 'tree', x: a[0], y: a[1], id: a[2] }));
+  }
+  if (s.tr) G.trees = s.tr.map(a => ({ kind: 'tree', x: a[0], y: a[1], id: a[2] }));
+  if (s.b || s.tr) {
     G.occ.fill(null);
     for (const t of G.trees) G.occ[t.y * N + t.x] = t;
     for (const b of G.buildings) if (!b.on) for (let j = 0; j < b.s; j++) for (let i = 0; i < b.s; i++) G.occ[(b.y + j) * N + b.x + i] = b;
@@ -2909,22 +2944,24 @@ function applySnapshot(s) {
     if (!terrainCanvas) resetTerrain();
   }
   G.ladders = (s.l || []).map(a => ({ x: a[0], y: a[1], wx: a[2], wy: a[3], team: a[4] }));
-  if (s.ox) G.oxen = s.ox.map(a => ({ kind: 'ox', id: a[0], type: 'ox', team: a[1], tether: a[2], x: a[3] / 100, y: a[4] / 100, z: 0, L: 0, load: a[5], r: a[5] ? (a[6] ? 'iron' : 'stone') : null, face: a[7], moving: !!a[8], st: 'idle', timer: 1, path: null, pi: 0 }));
-  if (s.an) G.animals = s.an.map(a => ({ id: a[0], x: a[1] / 100, y: a[2] / 100, st: ['graze', 'walk', 'flee', 'dead'][a[3]], face: a[4], rot: a[5] }));
+  if (s.ox) { const old = new Map((G.oxen || []).map(o => [o.id, o])); G.oxen = s.ox.map(a => { const o = old.get(a[0]) || { kind: 'ox', id: a[0], type: 'ox', x: a[3] / 100, y: a[4] / 100, z: 0, L: 0, st: 'idle', timer: 1, path: null, pi: 0, face: a[7] }; Object.assign(o, { team: a[1], tether: a[2], load: a[5], r: a[5] ? (a[6] ? 'iron' : 'stone') : null, moving: !!a[8] }); histPush(o, rt, a[3] / 100, a[4] / 100, 0, a[7]); return o; }); }
+  if (s.an) { const old = new Map((G.animals || []).map(o => [o.id, o])); G.animals = s.an.map(a => { const o = old.get(a[0]) || { id: a[0], x: a[1] / 100, y: a[2] / 100, face: a[4] }; Object.assign(o, { st: ['graze', 'walk', 'flee', 'dead'][a[3]], rot: a[5] }); histPush(o, rt, a[1] / 100, a[2] / 100, 0, a[4]); return o; }); }
   G.tunnels = (s.tn || []).map(a => ({ x: a[0], y: a[1], tx: a[2], ty: a[3], prog: a[4], team: a[5] }));
   const seen = new Set();
   for (const a of s.u) {
     let u = G.umap.get(a[0]);
-    if (!u) { u = { kind: 'u', id: a[0], anim: Math.random() * 8, x: a[3] / 100, y: a[4] / 100, z: a[5] / 100 }; G.umap.set(a[0], u); }
+    if (!u) { u = { kind: 'u', id: a[0], anim: Math.random() * 8, x: a[3] / 100, y: a[4] / 100, z: a[5] / 100, face: a[7] & 16 ? -1 : 1 }; G.umap.set(a[0], u); }
     const prevHp = u.hp;
-    Object.assign(u, { type: UTYPES[a[1]], team: a[2], tx: a[3] / 100, ty: a[4] / 100, tz: a[5] / 100, hp: a[6], up: !!(a[7] & 1), moving: !!(a[7] & 2), working: !!(a[7] & 4), sick: a[7] & 8 ? 1 : 0, face: a[7] & 16 ? -1 : 1, L: a[8], carry: a[9] >= 0 ? RES[a[9]] : null, atkT: a[10] / 100, maxhp: a[11], ammo: Object.keys(AMMO)[a[12]] || 'stone', stance: ['aggr', 'def', 'hold'][a[13]] || 'def', shots: a[14], crew: a[15] >= 0 ? a[15] : undefined, under: !!a[16] });
+    histPush(u, rt, a[3] / 100, a[4] / 100, a[5] / 100, a[7] & 16 ? -1 : 1);
+    Object.assign(u, { type: UTYPES[a[1]], team: a[2], hp: a[6], up: !!(a[7] & 1), moving: !!(a[7] & 2), working: !!(a[7] & 4), sick: a[7] & 8 ? 1 : 0, L: a[8], carry: a[9] >= 0 ? RES[a[9]] : null, atkT: a[10] / 100, maxhp: a[11], ammo: Object.keys(AMMO)[a[12]] || 'stone', stance: ['aggr', 'def', 'hold'][a[13]] || 'def', shots: a[14], crew: a[15] >= 0 ? a[15] : undefined, under: !!a[16] });
     if (prevHp != null && u.hp < prevHp) u.flash = .15;
     seen.add(a[0]);
   }
   for (const id of [...G.umap.keys()]) if (!seen.has(id)) G.umap.delete(id);
   G.units = [...G.umap.values()];
   G.selUnits = G.selUnits.map(u => G.umap.get(u.id)).filter(Boolean);
-  G.proj = s.p.map(a => { const p = { kind: PK[a[0]], sx: a[1], sy: a[2], sz: a[3], tx: a[4], ty: a[5], tz: a[6], t: a[7], dur: a[8], rot: 0 }; projPos(p); return p; });
+  const lag = s.rt != null ? (hostNow() - s.rt - NETI.delay) / 1000 * (s.sp || 1) : 0;
+  G.proj = s.p.map(a => { const p = { kind: PK[a[0]], sx: a[1], sy: a[2], sz: a[3], tx: a[4], ty: a[5], tz: a[6], t: clamp(a[7] + lag, 0, a[8]), dur: a[8], rot: 0 }; projPos(p); return p; });
   G.fires = s.f.map(a => ({ x: a[0], y: a[1], r: a[2], t: 0, life: a[3] }));
   G.clouds = s.c.map(a => ({ x: a[0], y: a[1], r: a[2], t: 0, life: a[3] }));
   G.teams = s.tm.map((t, i) => t && Object.assign(G.teams[i] || { id: i, cd: {} }, t, { id: i, lord: G.umap.get(t.lordId), keep: G.buildings.find(b => b.id === t.keepId) }));
@@ -2937,13 +2974,16 @@ function applySnapshot(s) {
 }
 function clientTick(dt) {
   if ((G.slotT = (G.slotT || 0) - dt) <= 0) { G.slotT = .25; for (const tm of G.teams) if (tm && tm.res) syncSlots(tm.id); }
+  const c = (G.tCorr || 0) * Math.min(1, dt * 3); G.t += dt * (G.speed || 0) + c; G.tCorr = (G.tCorr || 0) - c;
+  const rt = hostNow() - NETI.delay;
   for (const u of G.units) {
-    const k = Math.min(1, dt * 12);
-    if (u.tx != null) { u.x += (u.tx - u.x) * k; u.y += (u.ty - u.y) * k; u.z += (u.tz - u.z) * k; }
+    histPlay(u, rt);
     if (u.moving) u.anim += dt * 11 * U[u.type].speed / 1.6;
     if (u.flash > 0) u.flash -= dt;
     if (u.atkT > 0) u.atkT -= dt;
   }
+  for (const o of G.oxen || []) histPlay(o, rt);
+  for (const a of G.animals || []) histPlay(a, rt);
   for (const b of G.buildings) if (b.flash > 0) b.flash -= dt;
   for (const p of G.proj) { p.t = Math.min(p.dur, p.t + dt * (G.speed || 1)); p.rot += dt * 8; projPos(p); }
   for (let i = G.fx.length - 1; i >= 0; i--) { const f = G.fx[i]; f.t += dt; if (f.t >= f.life) G.fx.splice(i, 1); }
@@ -4652,10 +4692,12 @@ $('#go').onclick = async () => {
 
 // ================================================================ loop
 let last = 0, acc = 0, hudT = 0, miniT = 0;
-let lastDraw = 0;
 function frame(ts) {
-  if (ts - lastDraw < (OPT.eco ? 31 : 15.5)) { requestAnimationFrame(frame); return; }   // 120-Hz screens: no need to draw twice as often
-  lastDraw = ts;
+  const raw = ts - (frame.prev || ts); frame.prev = ts; frame.at = performance.now();
+  if (raw > 0 && raw < 50) frame.iv = frame.iv ? frame.iv * .95 + raw * .05 : raw;   // the screen's refresh interval
+  const every = (frame.iv && frame.iv < 11 ? 2 : 1) * (OPT.eco ? 2 : 1);
+  frame.n = ((frame.n || 0) + 1) % every;
+  if (frame.n !== 0) { requestAnimationFrame(frame); return; }
   const real = Math.min(.1, (ts - last) / 1000 || 0); last = ts;
   scrollCam(real);
   if (NET.mode === 'client') clientTick(real);
@@ -4677,7 +4719,7 @@ try {
   const ticker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),40)'], { type: 'text/javascript' })));
   ticker.onmessage = () => {
     const now = performance.now();
-    if (!document.hidden || !G || NET.mode === 'client' || !T()) { bgLast = now; return; }
+    if (now - (frame.at || 0) < 150 || !G || NET.mode === 'client' || !T()) { bgLast = now; return; }
     const real = Math.min(.25, (now - (bgLast || now)) / 1000); bgLast = now;
     if (G.speed > 0) { acc += real * G.speed; let n = 0; while (acc >= 1 / 30 && n++ < 20) { update(1 / 30); acc -= 1 / 30; } }
     if (NET.mode === 'host') hostNetTick(real);
