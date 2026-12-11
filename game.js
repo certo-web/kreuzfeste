@@ -124,6 +124,7 @@ const B = {
   church2:    { name: 'Kirche', s: 4, hp: 800, cost: { stone: 40, gold: 500 }, req: 'church', desc: 'Zweite Stufe (braucht eine Kapelle). Segnet bis zu 50 Bauern, +1 Beliebtheit zusätzlich.', k: 0.95 },
   cathedral:  { name: 'Kathedrale', s: 5, hp: 1500, cost: { stone: 120, gold: 1000 }, req: 'church2', desc: 'Höchste Stufe (braucht eine Kirche). Segnet bis zu 120 Bauern, +2 Beliebtheit zusätzlich – Euer Volk ist tief religiös.', k: 1.0 },
   pitchrig:   { name: 'Pechsieder', s: 2, hp: 200, cost: { wood: 20 }, workers: 1, desc: 'Auf oder neben einem schwarzen Pechfeld bauen. Schöpft Pech und bringt es ins Lager – daraus werden Pechgräben.', k: 0.95, wood: 1 },
+  outpost:    { name: 'Außenposten', s: 3, hp: 1500, cost: {}, spr: 'mercpost', nomenu: 1, wood: 1, desc: 'Feindliches Heerlager (Extreme): schickt in Abständen Truppen los, mit der Zeit immer mehr. Zerstören stoppt den Nachschub.', k: 0.88 },
   oxtether:   { name: 'Ochsengespann', s: 1, hp: 120, cost: { wood: 5 }, desc: 'Ein kleiner Unterstand zum Anbinden mit Heu und Tränke. Der Ochse holt Stein vom Steinbruch und Erz von der Mine – 12 Stein oder 6 Eisen je Fahrt. Ist sein Haufen voll, tragen die Arbeiter selbst.', k: 1.15, wood: 1 },
 };
 const BTYPES = Object.keys(B);
@@ -616,6 +617,7 @@ function genMap() {
   G.T = r.T; G.H = r.H; G.miniBg = null; G.waterList = null;
   for (const [x, y] of r.trees) addTree(x, y);
   for (const tm of G.teams) if (tm) { if (tm.human) setupHumanBase(tm); else setupEmir(tm); }
+  if (CFG.extreme) for (const tm of G.teams) if (tm && tm.ai && tm.keep) setupOutpost(tm);
 }
 function setupHumanBase(tm) {
   const [kx, ky] = SLOT_KEEP[tm.slot], [sx, sy] = SLOT_SIGN[tm.slot];
@@ -636,6 +638,29 @@ function setupHumanBase(tm) {
     for (let i = 0; i < n; i++) { const f = freeNear(px(2.5 + (i % 6) * .9), py(8.5 + Math.floor(i / 6) * .9), tm.id); guard(spawnUnit(START_MIX[i % START_MIX.length], tm.id, f.x + rnd(-.2, .2), f.y + rnd(-.2, .2))); } }
   for (let i = 0; i < CFG.peasants; i++) spawnUnit('peasant', tm.id, tm.campfire.x + rnd(-1.5, 1.5), tm.campfire.y + rnd(-1.5, 1.5));
   stashStartGoods(tm);
+}
+function setupOutpost(tm) {   // a war camp out in the open, between the lord's castle and the middle of the map
+  const k = bCenter(tm.keep), L = dist(k.x, k.y, N / 2, N / 2) || 1, dx = (N / 2 - k.x) / L, dy = (N / 2 - k.y) / L;
+  for (let d = 24; d < 44; d++) for (const o of [0, -3, 3, -6, 6]) {
+    const x = Math.round(k.x + dx * d - dy * o - 1.5), y = Math.round(k.y + dy * d + dx * o - 1.5);
+    if (canPlace('outpost', x, y, tm.id)) continue;
+    const b = place('outpost', x, y, tm.id, true); b.spawnT = 120; b.batch = 2; b.growT = 180; return b;
+  }
+  return null;
+}
+function outpostTick(dt) {
+  if (!CFG.extreme) return;
+  for (const b of G.buildings) {
+    if (b.type !== 'outpost' || b.built < 1) continue;
+    const tm = G.teams[b.team]; if (!tm || !tm.alive || !tm.keep) continue;
+    b.growT = (b.growT ?? 180) - dt; if (b.growT <= 0) { b.growT = 180; b.batch = Math.min(8, (b.batch || 2) + 1); }
+    b.spawnT = (b.spawnT ?? 60) - dt; if (b.spawnT > 0) continue; b.spawnT = 60;
+    const mine = G.units.filter(u => u.fromPost === b.id).length, target = pickWaveTarget(tm.id);
+    if (mine >= 30 || target == null) continue;
+    const st = PS(tm).att.stages, pool = st[Math.min(st.length - 1, Math.floor(G.t / 600))].filter(t => U[t] && !U[t].crew && !U[t].siege && !U[t].ladder);
+    for (let i = 0; i < Math.min(b.batch || 2, 30 - mine); i++) { const p = spawnPoint(b, tm.id), u = spawnUnit(pool[i % pool.length], tm.id, p.x + rnd(-.4, .4), p.y + rnd(-.4, .4)); u.st = 'wave'; u.goalTeam = target; u.stance = 'aggr'; u.fromPost = b.id; }
+    if (!b.warned) { b.warned = 1; for (const h of G.teams) if (h && h.human && hostile(h.id, tm.id)) notify(h.id, '⚑ Der Außenposten von ' + tm.name + ' schickt Truppen los – zerstört ihn, sonst werden es immer mehr!', 1, null, 0, { x: b.x + 1.5, y: b.y + 1.5 }); }
+  }
 }
 function setupEmir(tm) {
   const [kx, ky] = SLOT_KEEP[tm.slot], ox = kx - 54, oy = ky - 12, L = LORDS[tm.lk] || LORDS.kadar;   // layout designed around a keep at (54,12)
@@ -960,7 +985,11 @@ function moveAlong(u, dt) {
   u.anim += dt * 11 * U[u.type].speed / 1.6; u.moving = true;
   return 'moving';
 }
-function armorMul(at, v) { const a = v && v.kind === 'u' && U[v.type] && U[v.type].armor; if (!a) return 1; const d = U[at]; if (d.sling) return a === 'heavy' ? .25 : .55; if (at === 'crossbowman') return a === 'heavy' ? .9 : 1; return a === 'heavy' ? .5 : .75; }
+// columns: no armour, leather, metal, armoured horse
+const DMG_VS = { arrow: [1, .65, .3, .35], bolt: [1, .9, .75, .8], sling: [1, .5, .2, .2], spear: [1, .8, .5, .8], pike: [1, .9, .7, 1.45], mace: [1, 1, .8, .8], sword: [1, 1, .85, .85], fire: [1, 1, .8, .8], blunt: [1, .7, .4, .4] };
+const ATK_CLASS = { archer: 'arrow', arabarcher: 'arrow', horsearcher: 'arrow', crossbowman: 'bolt', slinger: 'sling', spearman: 'spear', pikeman: 'pike', maceman: 'mace', monk: 'mace', swordsman: 'sword', knight: 'sword', templar: 'sword', saracen: 'sword', lord: 'sword', desertwarrior: 'sword', assassin: 'sword', firethrower: 'fire' };
+function armorClass(v) { const d = v && v.kind === 'u' && U[v.type]; if (!d || !d.armor) return 0; return d.mounted ? 3 : d.armor === 'heavy' ? 2 : 1; }
+function armorMul(at, v) { const c = armorClass(v); return c ? (DMG_VS[ATK_CLASS[at]] || DMG_VS.blunt)[c] : 1; }
 function canHit(u, v) { const d = U[u.type]; if (d.ram || d.ladder || d.tower || d.shield || v.under) return false; if (d.ranged || d.siege) return true; return u.L === v.L; }
 const UG = new Map();
 function buildUGrid() { UG.clear(); for (const u of G.units) { if (u.dead) continue; const k = ((u.x / 4) | 0) * 4096 + ((u.y / 4) | 0); let a = UG.get(k); if (!a) UG.set(k, a = []); a.push(u); } }
@@ -1069,7 +1098,7 @@ function attack(u, tgt) {
     igniteB(tgt); damage(tgt, 8, u);
   } else {
     const castle = tgt.kind === 'b' && WALK_Z[tgt.type] != null && !d.ram;   // stone walls: swords and spears barely scratch them, maces and the lord a bit more
-    damage(tgt, tgt.kind === 'b' ? d.bld * (castle ? (u.type === 'maceman' || u.type === 'lord' ? .35 : .15) : 1) : d.dmg * mul * (d.ranged ? 0.35 : 1), u);
+    damage(tgt, tgt.kind === 'b' ? d.bld * (castle ? (u.type === 'maceman' || u.type === 'lord' ? .35 : .15) : 1) : d.dmg * mul * (d.ranged ? 0.35 : 1) * armorMul(u.type, tgt), u);
     if (d.ram && tgt.kind === 'b' && G.teams[tgt.team] && G.teams[tgt.team].human) notify(tgt.team, 'Ein Rammbock hämmert gegen die Burg!', 1, 'adv_ram', 40);
     if (Math.random() < .3) fxAdd({ type: 'snd', name: d.ram ? 'collapse' : 'sword', x: u.x, y: u.y, v: d.ram ? .5 : .6 });
   }
@@ -1143,7 +1172,7 @@ function updateUnit(u, dt) {
     u.target = null;
   }
   const stance = u.stance || 'def';
-  const leash = u.type === 'lord' ? (tm && tm.ai ? 2.5 : 7) : stance === 'aggr' ? 18 : stance === 'hold' ? 1 : 10;
+  const leash = u.type === 'lord' ? (tm && tm.ai ? 2.5 : 7) : stance === 'aggr' ? 14 : stance === 'hold' ? 1 : 8;
   if (u.st === 'idle' && !u.ordered && u.home && !u.retreat && dist(u.x, u.y, u.home.x, u.home.y) > leash) {
     u.retreat = true; u.target = null; pathTo(u, goalNear(u.home.x, u.home.y, 1, u.home.L || 0), u.home.x, u.home.y);
   }
@@ -2254,6 +2283,7 @@ function execRaw(team, c) {
       const x = c.x | 0, y = c.y | 0, cost = U[eng].cost;
       if (!affordable(cost, res)) return reject(team, 'Nicht genug Gold: ' + costStr(cost), 1, 'adv_gold', 8);
       const why = canPlace('siegetent', x, y, team); if (why) return reject(team, why, 1, 'adv_noplace', 10);
+      if (G.units.some(v => hostile(v.team, team) && !v.dead && v.type !== 'peasant' && dist(v.x, v.y, x + 1, y + 1) < 6)) return reject(team, 'Feinde zu nah – im Umkreis von 6 Feldern lässt sich kein Belagerungszelt aufschlagen.', 1);
       pay(cost, res); const b = placeTent(team, eng, x, y); tm.stats.built++;
       const ws = byIds(team, c.ids).filter(u => u.type === 'engineer').slice(0, b.need);
       for (const u of ws) { u.task = { k: 'tent', id: b.id }; u.target = null; u.ordered = false; u.path = null; u.home = null; u.st = 'idle'; }
@@ -2645,8 +2675,9 @@ function notify(team, text, warn, voice, cd, pos) {
 function allyXfer(from, to, r, n) {   // goods change hands between allies; capped by what the giver has and what the taker can store
   const A = G.teams[from], Bt = G.teams[to];
   const have = Math.floor(A.res[r] || 0), room = Math.floor(storeFree(to, r));
-  n = Math.min(n | 0, have, room);
-  if (n < 1) { notify(from, have < 1 ? 'Ihr habt keine ' + RES_NAMES[r] + ' zum Schicken.' : (B[STORE_OF[r]] ? B[STORE_OF[r]].name : 'Lager') + ' von ' + Bt.name + ' ist voll – oder fehlt.', 1, null, 0); return 0; }
+  n = n | 0;
+  if (have < n) { notify(from, have < 1 ? 'Ihr habt keine ' + RES_NAMES[r] + ' zum Schicken.' : 'Ihr habt nur ' + have + ' ' + RES_NAMES[r] + '.', 1, null, 0); return 0; }
+  if (room < n) { notify(from, (B[STORE_OF[r]] ? B[STORE_OF[r]].name : 'Lager') + ' von ' + Bt.name + (room < 1 ? ' ist voll – oder fehlt.' : ' hat nur Platz für ' + room + '.'), 1, null, 0); return 0; }
   const lc = LCAUSE; LCAUSE = 'Verbündete';
   A.res[r] -= n; Bt.res[r] = (Bt.res[r] || 0) + n; LCAUSE = lc;
   A.stats.sent = (A.stats.sent || 0) + n;
@@ -2662,7 +2693,7 @@ function reqTick() {   // requests expire after a while; computer allies answer 
     if (!to.ai || q.aiT == null || G.t < q.aiT) continue;
     G.reqs.splice(G.reqs.indexOf(q), 1);
     const keep = q.r === 'gold' ? 200 : FOODS.includes(q.r) ? peasants(to.id).length * 2 + 10 : 6;
-    const give = Math.min(q.n, Math.floor((to.res[q.r] || 0) - keep));
+    const give = Math.min(q.n, Math.floor((to.res[q.r] || 0) - keep), Math.floor(storeFree(q.from, q.r)));
     if (give >= Math.max(1, Math.ceil(q.n / 2))) allyXfer(q.to, q.from, q.r, give);
     else notify(q.from, to.name + ': „' + RES_NAMES[q.r] + ' kann ich gerade nicht entbehren.“', 1, null, 0);
   }
@@ -2692,7 +2723,7 @@ function update(dt) {
   for (const tm of G.teams) if (tm) wrapRes(tm);
   LCAUSE = 'Wirtschaft';
   for (const tm of G.teams) if (tm && tm.alive) { if (tm.human) economyTick(tm, dt); else if (tm.ai && tm.keep) aiEconTick(tm, dt); }
-  LCAUSE = 'KI-Heer'; aiTick(dt); reqTick();
+  LCAUSE = 'KI-Heer'; aiTick(dt); reqTick(); outpostTick(dt);
   LCAUSE = 'Belagerung'; siegeTick(dt);
   LCAUSE = 'Einheiten';
   buildUGrid();
@@ -2898,7 +2929,7 @@ function onClientData(d) {
   }
 }
 const PK = ['arrow', 'stone', 'fire', 'oil', 'cow'];
-const PROTO = 5;
+const PROTO = 6;
 function takeSnapshot(d) {
   if (d.seq != null && d.seq <= (NET.lastSeq ?? -1)) return;               // stale or duplicate
   if (!G.gotFull && !(d.b && d.tr)) return;                                // wait for the first complete snapshot
@@ -3421,6 +3452,7 @@ function drawLadder(l) {
   ctx.fillStyle = myTeamCol(l.team); ctx.fillRect(b.x - 3 * z, b.y - 6 * z, 6 * z, 4 * z);
 }
 function spriteOf(b, ghost) {   // crop fields show their growth stage: bare → sprouts → green → ripe
+  if (B[b.type] && B[b.type].spr) return B[b.type].spr;
   if (ghost || !FARMS[b.type] || b.built < 1) return b.type;
   const g = b.grow || 0, st = g < .28 ? 0 : g < .58 ? 1 : g < .88 ? 2 : 3, n = b.type + '_' + st;
   return st < 3 && IMG[n] ? n : b.type;
