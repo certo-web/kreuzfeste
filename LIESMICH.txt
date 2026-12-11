@@ -85,6 +85,9 @@ Truppenleiste: Haltung (Stellung halten / Verteidigen / Angriffslustig), Anhalte
 Auf die Mauer: Truppen wählen, über die eigene Mauer fahren (Mauer-Zeiger) und klicken – jeder bekommt seinen Platz,
   der Rest wartet an der Treppe.
   Ringe zeigen, wohin die ausgewählten Truppen gehen – nur solange sie ausgewählt sind.
+Auf den Bergfried: Truppen (und den Burgherrn) wählen und auf den eigenen Bergfried klicken – sie steigen von
+  jeder Seite hinauf und stehen oben wie auf einer Mauer; Schützen schießen dort weiter (wie auf einem Turm).
+  Feinde kommen nicht hinauf, Leitern lassen sich nicht an den Bergfried stellen.
 Neue Bauern treten aus dem Bergfried, verneigen sich und gehen zum Lagerfeuer.
 Kornspeicher: offener, eckiger Hof mit sichtbaren Vorräten; weitere direkt daneben bauen.
 Trampelpfade: wo viel gelaufen wird, wird der Sand mit der Zeit ausgetreten.

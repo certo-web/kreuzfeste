@@ -128,9 +128,9 @@ const B = {
 };
 const BTYPES = Object.keys(B);
 const STORE_VOICE = { stockpile: 'adv_full_stockpile', granary: 'adv_full_granary', armory: 'adv_full_armory' };
-const WALK_Z = { wall: 2.0, stairs: 1.1, tower: 5.3, gate: 2.85, biggate: 3.2, lowwall: 1.15, lookout: 7.4, greattower: 5.0 };
-const LINK = { stairs: 1, tower: 1, gate: 1, biggate: 1, lowwall: 1, lookout: 1, greattower: 1 };
-const GATES = ['gate', 'biggate'], TOWER_RANGE = { tower: 3, lookout: 5, greattower: 3, biggate: 2.5, gate: 2.5 };
+const WALK_Z = { keep: 5.2, wall: 2.0, stairs: 1.1, tower: 5.3, gate: 2.85, biggate: 3.2, lowwall: 1.15, lookout: 7.4, greattower: 5.0 };
+const LINK = { keep: 1, stairs: 1, tower: 1, gate: 1, biggate: 1, lowwall: 1, lookout: 1, greattower: 1 };
+const GATES = ['gate', 'biggate'], TOWER_RANGE = { keep: 3, tower: 3, lookout: 5, greattower: 3, biggate: 2.5, gate: 2.5 };
 const BRAZIER_ON = ['wall', 'tower', 'lookout', 'greattower', 'gate', 'biggate', 'lowwall'];
 const CATS = [
   ['Burg', 'tower', ['wall', 'lowwall', 'stairs', 'tower', 'lookout', 'greattower', 'gate', 'biggate', 'moat', 'drawbridge', 'pitch', 'pit', 'oilpot', 'brazier']],
@@ -639,7 +639,7 @@ function setupEmir(tm) {
   tm.layout = [];
   const reserved = new Set();
   const P = (t, x, y) => { const X = x + ox, Y = y + oy, s = B[t].s;
-    if (WALK_Z[t] != null || t === 'moat') { if (reserved.has(Y * N + X)) return null; for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) reserved.add((Y + j) * N + X + i); tm.layout.push([t, X, Y]); return null; }
+    if ((WALK_Z[t] != null && t !== 'keep') || t === 'moat') { if (reserved.has(Y * N + X)) return null; for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) reserved.add((Y + j) * N + X + i); tm.layout.push([t, X, Y]); return null; }
     return place(t, X, Y, tm.id, true); };
   tm.keep = P('keep', 54, 12);
   const x0 = 48, y0 = 6, x1 = 63, y1 = 21;
@@ -990,10 +990,11 @@ function structNear(u, r) {
 }
 function wallNear(u, r) {
   let best = null, bd = r;
-  for (const b of G.buildings) { if (!hostile(b.team, u.team) || WALK_Z[b.type] == null || b.type === 'stairs' || b.built < 1) continue; const d = distToB(u.x, u.y, b) + (b.type === 'wall' ? 0 : 3); if (d < bd) { bd = d; best = b; } }
+  for (const b of G.buildings) { if (!hostile(b.team, u.team) || WALK_Z[b.type] == null || b.type === 'stairs' || b.type === 'keep' || b.built < 1) continue; const d = distToB(u.x, u.y, b) + (b.type === 'wall' ? 0 : 3); if (d < bd) { bd = d; best = b; } }
   return best;
 }
 function placeLadder(u, b) {
+  if (b.type === 'keep') return false;
   const fx = Math.floor(u.x), fy = Math.floor(u.y);
   if (walkCost(fx, fy, 0, u.team, false) < 0) return false;
   let best = null, bd = 9;
