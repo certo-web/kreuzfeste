@@ -121,3 +121,9 @@ Der Burgherr hält mehr aus (1500) und erholt sich, wenn er 8 Sekunden lang nich
 Starttruppen: Jeder Spieler beginnt mit einer kleinen Wache vor dem Bergfried – gemischt aus europäischen und
   arabischen Kämpfern. Klassisch 6, Reicher Start 12, Kriegsherr 20, Extreme 30; im Startmenü mit dem Regler
   „Starttruppen“ frei einstellbar (0 = keine). Weitere Soldaten aus Kaserne (Waffen + Gold) oder Söldnerposten (nur Gold).
+Rüstung zählt jetzt auch im Nahkampf: Metallrüstung hält Pfeile und Schwerthiebe deutlich ab, Armbrustbolzen gehen
+  besser durch, Pikeniere sind stark gegen Ritter, Streitkolben gut gegen Rüstung.
+Belagerungszelte lassen sich nicht aufschlagen, wenn Feinde näher als 6 Felder sind.
+Warenversand an Verbündete: ganz oder gar nicht – reicht der Bestand oder der Lagerplatz nicht, wird nichts geschickt.
+Extreme: Jeder Computer-Lord hat einen Außenposten (dunkles Heerlager) im Feld. Er schickt jede Minute Truppen los,
+  alle 3 Minuten mehr. Zerstört ihn, dann ist Schluss mit dem Nachschub.
