@@ -452,7 +452,7 @@ const US = 0.66;   // people are small next to walls, towers and houses, as in t
 let FLK = 0, flkLast = 0;   // 0 = normal, 1 = flat ground plans (render only, never touches the simulation)
 function flatStep() { const now = performance.now(), dt = Math.min(.1, (now - flkLast) / 1000 || 0); flkLast = now; const tgt = G && (G.flat || input.keys.v) ? 1 : 0; FLK += (tgt - FLK) * Math.min(1, dt * 11); if (Math.abs(tgt - FLK) < .004) FLK = tgt; }
 const FL = () => 1 - .88 * FLK;   // height factor for units standing on walls
-const OPT = { edge: false, wheelPan: false, scroll: 1, zoom: 1 };
+const OPT = { edge: false, wheelPan: false, scroll: 1, zoom: 1, eco: false };
 try { Object.assign(OPT, JSON.parse(localStorage.getItem('kf_opt') || '{}')); } catch (e) { }
 const saveOpt = () => { try { localStorage.setItem('kf_opt', JSON.stringify(OPT)); } catch (e) { } };
 
@@ -840,10 +840,11 @@ function isLink(x, y, team) {
   if (!(o && o.kind === 'b' && LINK[o.type] && o.built >= 1)) return false;
   return o.team === team || (hostile(o.team, team) && ladderAccess(team, x, y));
 }
+let PF_BIG = false;   // player orders may search the whole map, automatic re-plans get a smaller budget
 const PF = { g: new Float32Array(NN * 2), from: new Int32Array(NN * 2), stamp: new Uint32Array(NN * 2), closed: new Uint32Array(NN * 2), cur: 0 };
 function findPath(sx, sy, sL, goal, hx, hy, team, opt = {}) {
   sx = clamp(Math.floor(sx), 0, N - 1); sy = clamp(Math.floor(sy), 0, N - 1);
-  const breach = !!opt.breach, ground = !!opt.ground, climb = !!opt.climb, maxNodes = opt.max || Math.round(NN * 1.1);
+  const breach = !!opt.breach, ground = !!opt.ground, climb = !!opt.climb, maxNodes = opt.max || (PF_BIG ? Math.round(NN * 1.1) : 9000);
   const st = ++PF.cur; const { g, from, stamp, closed } = PF;
   const hk = [], hf = [];
   const push = (k, f) => { hk.push(k); hf.push(f); let i = hk.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (hf[p] <= hf[i]) break;[hf[p], hf[i]] = [hf[i], hf[p]];[hk[p], hk[i]] = [hk[i], hk[p]]; i = p; } };
@@ -890,7 +891,7 @@ function pathTo(u, goal, hx, hy, opt = {}) {
   if (u.type === 'peasant' || U[u.type].crew || U[u.type].mounted) opt.ground = true;
   if (U[u.type].climb) opt.climb = true;
   const p = findPath(u.x, u.y, u.L, goal, hx, hy, u.team, opt);
-  u.path = p; u.pi = 0; u.repath = 1.5;
+  u.path = p; u.pi = 0; u.repath = 1.6 + Math.random() * .9;
   return !!p;
 }
 
@@ -956,14 +957,21 @@ function moveAlong(u, dt) {
 }
 function armorMul(at, v) { const a = v && v.kind === 'u' && U[v.type] && U[v.type].armor; if (!a) return 1; const d = U[at]; if (d.sling) return a === 'heavy' ? .25 : .55; if (at === 'crossbowman') return a === 'heavy' ? .9 : 1; return a === 'heavy' ? .5 : .75; }
 function canHit(u, v) { const d = U[u.type]; if (d.ram || d.ladder || d.tower || d.shield || v.under) return false; if (d.ranged || d.siege) return true; return u.L === v.L; }
+const UG = new Map();
+function buildUGrid() { UG.clear(); for (const u of G.units) { if (u.dead) continue; const k = ((u.x / 4) | 0) * 4096 + ((u.y / 4) | 0); let a = UG.get(k); if (!a) UG.set(k, a = []); a.push(u); } }
+function unitsNear(x, y, r, cb) {   // calls cb for every unit in the grid cells around (x,y) – callers still check the exact distance
+  const x0 = Math.max(0, ((x - r) / 4) | 0), x1 = ((x + r) / 4) | 0, y0 = Math.max(0, ((y - r) / 4) | 0), y1 = ((y + r) / 4) | 0;
+  for (let cx = x0; cx <= x1; cx++) for (let cy = y0; cy <= y1; cy++) { const a = UG.get(cx * 4096 + cy); if (a) for (let i = 0; i < a.length; i++) if (cb(a[i]) === true) return true; }
+  return false;
+}
 function enemiesNear(u, r) {
   let best = null, bd = r; const mr = U[u.type].minRange || 0;
   if (U[u.type].ram || U[u.type].ladder || U[u.type].tower || U[u.type].shield) return null;
-  for (const v of G.units) {
-    if (!hostile(v.team, u.team) || v.dead || v.under || !canHit(u, v)) continue;
+  unitsNear(u.x, u.y, r, v => {
+    if (!hostile(v.team, u.team) || v.dead || v.under || !canHit(u, v) || (v === u.noReach && G.t < u.noReachT)) return;
     const d = dist(u.x, u.y, v.x, v.y);
     if (d < bd && d >= mr) { bd = d; best = v; }
-  }
+  });
   return best;
 }
 function buildingNear(u, r, economyOnly) {
@@ -1162,7 +1170,7 @@ function updateUnit(u, dt) {
     if (!u.path || u.repath <= 0 || u.pi >= u.path.length) {
       const reach = d.siege ? d.range - 1 : Math.max(1, Math.min(rangeOf(u), 5));
       const goal = t.kind === 'b' && !d.siege ? goalB(t) : goalNear(tc.x, tc.y, reach, 0);
-      if (!pathTo(u, goal, tc.x, tc.y, { breach: !G.teams[u.team].human || u.ordered })) { u.target = null; return; }
+      if (!pathTo(u, goal, tc.x, tc.y, { breach: !G.teams[u.team].human || u.ordered })) { if (t.kind === 'u') { u.noReach = t; u.noReachT = G.t + 6; } u.target = null; return; }
     }
     const r = moveAlong(u, dt);
     if (typeof r === 'object') attack(u, r);
@@ -1394,7 +1402,7 @@ function animalTick(dt) {
     if (a.st === 'dead') { a.rot = (a.rot ?? 150) - dt; if (a.rot <= 0 || a.meat <= 0) G.animals.splice(i, 1); continue; }
     // flee from anyone who comes close (hunters included)
     let thr = null, td = 3.6;
-    for (const u of G.units) { if (u.under) continue; const d = Math.abs(u.x - a.x) + Math.abs(u.y - a.y); if (d < td) { td = d; thr = u; } }
+    if ((a.scanT = (a.scanT ?? Math.random() * .4) - dt) <= 0) { a.scanT = .35; unitsNear(a.x, a.y, 3.6, u => { if (u.under) return; const d = Math.abs(u.x - a.x) + Math.abs(u.y - a.y); if (d < td) { td = d; thr = u; } }); }
     if (thr && a.st !== 'flee') {
       const dx = a.x - thr.x, dy = a.y - thr.y, l = Math.hypot(dx, dy) || 1;
       a.st = 'flee'; a.t = 2.5; a.tx = a.x + dx / l * 7 + rnd(-1.5, 1.5); a.ty = a.y + dy / l * 7 + rnd(-1.5, 1.5);
@@ -1436,14 +1444,14 @@ function nearestPrey(u, b) {
   return best;
 }
 function separate(dt) {
-  const us = G.units;
-  for (let i = 0; i < us.length; i++) {
-    const a = us[i];
-    for (let j = i + 1; j < us.length; j++) {
-      const b = us[j]; if (a.L !== b.L) continue;
-      if ((a.moving || b.moving) && a.team === b.team) continue;   // marching units pass through friends
+  buildUGrid();
+  for (const a of G.units) {
+    if (a.dead) continue;
+    unitsNear(a.x, a.y, .8, b => {
+      if (b.id <= a.id || b.dead || a.L !== b.L) return;
+      if ((a.moving || b.moving) && a.team === b.team) return;   // marching units pass through friends
       const dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy;
-      if (a.under || b.under) continue;
+      if (a.under || b.under) return;
       const rr = (U[a.type].crew || U[b.type].crew) ? .7 : .3;
       if (d2 < rr * rr && d2 > 1e-6) {
         const d = Math.sqrt(d2), p = (rr - d) * 0.5 * Math.min(1, dt * 8);
@@ -1451,7 +1459,7 @@ function separate(dt) {
         if (canStand(a.x + nx, a.y + ny, a)) { a.x += nx; a.y += ny; }
         if (canStand(b.x - nx, b.y - ny, b)) { b.x -= nx; b.y -= ny; }
       }
-    }
+    });
   }
 }
 function canStand(x, y, u) { return walkCost(Math.floor(x), Math.floor(y), u.L, u.team, false) > 0; }
@@ -1502,7 +1510,7 @@ function gateTick(dt) {
   if ((G.gateT = (G.gateT || 0) - dt) > 0) return; G.gateT = .25;
   for (const b of G.buildings) if (GATES.includes(b.type) && b.built >= 1) {
     const c = bCenter(b); let mine = false, foe = false;
-    for (const u of G.units) { if (u.L !== 0 || u.dead) continue; const d = dist(u.x, u.y, c.x, c.y); if (d < b.s * .5 + 1.4 && u.team === b.team) mine = true; else if (d < 5 && hostile(u.team, b.team)) foe = true; }
+    unitsNear(c.x, c.y, 5, u => { if (u.L !== 0 || u.dead) return; const d = dist(u.x, u.y, c.x, c.y); if (d < b.s * .5 + 1.4 && u.team === b.team) mine = true; else if (d < 5 && hostile(u.team, b.team)) foe = true; });
     const open = !b.lock && mine && !foe;
     if (open !== !!b.open) { b.open = open; if (open || b.wasOpen) fxAdd({ type: 'snd', name: 'gate', x: c.x, y: c.y, v: .35, team: b.team }); b.wasOpen = open; }
   }
@@ -1648,7 +1656,7 @@ function hazardTick(dt) {
       const v = G.units.find(u => hostile(u.team, b.team) && u.L === 0 && Math.floor(u.x) === b.x && Math.floor(u.y) === b.y);
       if (v) { damage(v, 150); destroyBuilding(b, true); notify(b.team, 'Ein Feind ist in eine Fallgrube gestürzt!', 0, 'adv_pit', 20); fxAdd({ type: 'dust', x: b.x + .5, y: b.y + .5, z: 0, life: 1, r: 12 }); }
     } else if (b.type === 'pitch' && G.buildings.includes(b)) {
-      if (G.t - (b.lit || -9) > 2 && G.units.some(u => hostile(u.team, b.team) && u.L === 0 && Math.floor(u.x) === b.x && Math.floor(u.y) === b.y)) {
+      if (G.t - (b.lit || -9) > 2 && unitsNear(b.x + .5, b.y + .5, 1, u => hostile(u.team, b.team) && u.L === 0 && Math.floor(u.x) === b.x && Math.floor(u.y) === b.y)) {
         // only an archer standing by a brazier can light the pitch – he shoots a burning arrow into it
         const a = G.units.find(u => u.team === b.team && FIRE_ARCHERS.includes(u.type) && !u.dead && dist(u.x, u.y, b.x + .5, b.y + .5) <= rangeOf(u) + 1 && nearBrazier(u));
         if (a) { b.lit = G.t; a.face = (b.x - b.y) - (a.x - a.y) > 0 ? 1 : -1; a.atkT = ATK_DUR; const z0 = a.z + 1.1, dd = dist(a.x, a.y, b.x + .5, b.y + .5);
@@ -1670,7 +1678,7 @@ function hazardTick(dt) {
     if (b.type === 'oilpot' && b.built >= 1) {
       b.cd -= dt;
       if (b.cd <= 0) {
-        let tgt = null; for (const u of G.units) if (hostile(u.team, b.team) && u.L === 0 && dist(u.x, u.y, b.x + .5, b.y + .5) < 3.2) { tgt = u; break; }
+        let tgt = null; unitsNear(b.x + .5, b.y + .5, 3.2, u => { if (hostile(u.team, b.team) && u.L === 0 && dist(u.x, u.y, b.x + .5, b.y + .5) < 3.2) { tgt = u; return true; } });
         if (tgt) { b.cd = 14; G.fires.push({ x: tgt.x, y: tgt.y, r: 1.8, t: 0, life: 7, team: b.team, dps: 26 }); fxAdd({ type: 'snd', name: 'explode', x: tgt.x, y: tgt.y }); }
       }
     }
@@ -2242,7 +2250,8 @@ function tilesAround(tx, ty, L, n, team) {
   }
   return out;
 }
-function orderUnits(team, c) {
+function orderUnits(team, c) { PF_BIG = true; try { orderUnits0(team, c); } finally { PF_BIG = false; } }
+function orderUnits0(team, c) {
   let sel = byIds(team, c.ids).filter(u => !u.dead && !u.under);
   for (const u of sel) { if (u.task) u.task = null; if (u.docked) undock(u); u.noTunnel = false; }
   const idle = sel.filter(u => U[u.type].crew && (u.crew ?? U[u.type].crew) < U[u.type].crew);
@@ -2622,6 +2631,7 @@ function update(dt) {
   LCAUSE = 'KI-Heer'; aiTick(dt);
   LCAUSE = 'Belagerung'; siegeTick(dt);
   LCAUSE = 'Einheiten';
+  buildUGrid();
   for (const u of G.units.slice()) if (!u.dead) updateUnit(u, dt);
   animalTick(dt);
   separate(dt);
@@ -2777,7 +2787,13 @@ function broadcastLobby() { for (const c of NET.conns) if (c.open) c.send({ t: '
 function onHostData(conn, d) {
   if (!d || typeof d !== 'object') return;
   if (d.t === 'hello') {
-    if (G) return conn.send({ t: 'reject', why: 'Das Spiel läuft bereits.' });
+    if (G) {   // the match is running: someone who lost the connection may come back to his castle
+      const nm = String(d.name || '').slice(0, 16), idx = NET.players.findIndex((p, i) => i > 0 && p.name === nm && !NET.conns.some(c => c.open && c.peer === p.id));
+      if (idx < 0 || d.proto !== PROTO) return conn.send({ t: 'reject', why: idx < 0 ? 'Das Spiel läuft bereits. Wer die Verbindung verloren hat, kommt mit demselben Namen wieder hinein.' : 'Andere Spielversion.' });
+      NET.players[idx].id = conn.peer; NET.conns = NET.conns.filter(c => c.open); NET.conns.push(conn);
+      conn.send({ t: 'start', proto: PROTO, matchId: NET.matchId, cfg: CFG, Ts: Array.from(G.T).join(''), Hs: Array.from(G.H, v => Math.round(v * 100)).join(','), players: NET.players.map(p => ({ name: p.name })), you: idx });
+      NET.bSnapT = 0; NET.lastB = -1; msg(nm + ' ist wieder im Spiel.'); return;
+    }
     if (d.proto !== PROTO) return conn.send({ t: 'reject', why: 'Andere Spielversion – Host und Mitspieler brauchen dieselbe Version.' });
     if (NET.players.length >= maxHumans()) return conn.send({ t: 'reject', why: 'Das Spiel ist voll.' });
     NET.conns.push(conn); NET.players.push({ name: String(d.name || 'Spieler').slice(0, 16), id: conn.peer });
@@ -4248,7 +4264,7 @@ function updateHUD() {
 
 // ================================================================ input
 function resize() {
-  DPR = Math.min(2, devicePixelRatio || 1);
+  DPR = Math.min(OPT.eco ? 1 : 1.5, devicePixelRatio || 1);
   W = innerWidth; H = innerHeight;
   cv.width = W * DPR; cv.height = H * DPR; cv.style.width = W + 'px'; cv.style.height = H + 'px';
 }
@@ -4510,6 +4526,7 @@ $('#hall').addEventListener('mousedown', e => { if (e.target.id === 'hall') clos
 $('#setClose').onclick = () => $('#settings').classList.add('hidden');
 for (const [id, key] of [['volMusic', 'music'], ['volAmb', 'amb'], ['volVoice', 'voice'], ['volSfx', 'sfx']]) $('#' + id).oninput = e => { AUD.vol[key] = e.target.value / 100; applyVolumes(); };
 $('#optEdge').onchange = e => { OPT.edge = e.target.checked; saveOpt(); };
+if ($('#optEco')) { $('#optEco').checked = OPT.eco; $('#optEco').onchange = e => { OPT.eco = e.target.checked; saveOpt(); resize(); }; }
 $('#optWheelPan').onchange = e => { OPT.wheelPan = e.target.checked; saveOpt(); };
 if ($('#optScroll')) { $('#optEdge').checked = OPT.edge; $('#optWheelPan').checked = OPT.wheelPan; $('#optScroll').value = Math.round(OPT.scroll * 100); $('#optZoom').value = Math.round(OPT.zoom * 100);
   $('#optScroll').oninput = e => { OPT.scroll = e.target.value / 100; saveOpt(); }; $('#optZoom').oninput = e => { OPT.zoom = e.target.value / 100; saveOpt(); }; }
@@ -4570,7 +4587,14 @@ $$('#modeSeg button').forEach(b => b.onclick = () => {
 $('#joinBtn').onclick = joinGame;
 $('#pname').oninput = () => { if (NET.mode === 'host' && NET.players[0]) { NET.players[0].name = $('#pname').value; lobbyChanged(); } renderPlist(); };
 
+function guardLeave() {   // a stray back-swipe must not end the game
+  if (window.__guard) return; window.__guard = 1;
+  try { history.pushState({ kf: 1 }, ''); } catch (e) { }
+  addEventListener('popstate', () => { if (G && G.teams && !G.over) { try { history.pushState({ kf: 1 }, ''); } catch (e) { } openPause(); msg('Zurück-Taste abgefangen – zum Verlassen im Menü „Hauptmenü“ wählen.', 1); } });
+  addEventListener('beforeunload', e => { if (G && G.teams && !G.over) { autosave(true); e.preventDefault(); e.returnValue = ''; return ''; } });
+}
 function bootUI() {
+  guardLeave();
   $('#start').classList.add('hidden');
   buildCats(); refreshInfo(); updateHUD(); bindTips($('#top'));
   const me = T();
@@ -4599,7 +4623,10 @@ $('#go').onclick = async () => {
 
 // ================================================================ loop
 let last = 0, acc = 0, hudT = 0, miniT = 0;
+let lastDraw = 0;
 function frame(ts) {
+  if (ts - lastDraw < (OPT.eco ? 31 : 15.5)) { requestAnimationFrame(frame); return; }   // 120-Hz screens: no need to draw twice as often
+  lastDraw = ts;
   const real = Math.min(.1, (ts - last) / 1000 || 0); last = ts;
   scrollCam(real);
   if (NET.mode === 'client') clientTick(real);
@@ -4686,7 +4713,7 @@ function migrateGame(g) {
 // ---- autosave: every two game minutes and when the page is left; one slot that is always overwritten
 let autoT = 0;
 function autosave(force) {
-  if (!G || !G.teams || G.over || NET.mode !== 'single' || !T()) return;
+  if (!G || !G.teams || G.over || NET.mode === 'client' || !T()) return;
   if (!force && (autoT += 1) < 1) return;
   try {
     localStorage.setItem('wf_save_auto', JSON.stringify(encodeGame()));
@@ -4731,7 +4758,7 @@ function renderSaves() {
 }
 window.saveGame = saveGame; window.loadGame = loadGame;
 window.loadSlot = i => { if (G && G.teams && !G.over) { if (confirm('Spielstand laden? Ungespeicherter Fortschritt geht verloren.')) { loadGame(i); ingameLoaded(); } } else lobbyLoad(i); };
-addEventListener('beforeunload', () => autosave(true));
+
 setInterval(() => { if (G && G.teams && !G.over && G.speed > 0) { const m = Math.floor(G.t / 120); if (m !== G.autoM) { if (G.autoM != null) autosave(true); G.autoM = m; } } }, 5000);
 window.ingameLoaded = () => { buildCats(); refreshInfo(); updateHUD(); const me = T(); if (me && me.keep) centerOn(me.keep.x + 4, me.keep.y + 3); closePause(); msg('Spielstand geladen.'); };
 window.lobbyLoad = async i => { await loadImages(); NET.mode = 'single'; if (loadGame(i)) { bootUI(); msg('Spielstand geladen.'); } };

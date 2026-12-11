@@ -271,6 +271,7 @@ button:disabled,.btn.off{cursor:url(assets/ui/cur_no.png) 16 16,not-allowed}
 .ibtn:disabled{filter:grayscale(1) brightness(.6);cursor:url(assets/ui/cur_no.png) 16 16,not-allowed}
 .ibtn.wide{width:auto;padding-right:10px;gap:6px;color:#f3e2b8;font:700 13px "Alegreya Sans",sans-serif}
 .ibtn.wide img{width:40px;height:40px}
+html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidental back-swipe on trackpads */
 </style>
 </head>
 <body>
@@ -403,6 +404,7 @@ button:disabled,.btn.off{cursor:url(assets/ui/cur_no.png) 16 16,not-allowed}
     <div class="srow">Effekte <input type="range" id="volSfx" min="0" max="100" value="60"></div>
     <label class="chk"><input type="checkbox" id="optEdge"> Kamera am Bildschirmrand verschieben</label>
     <label class="chk"><input type="checkbox" id="optWheelPan"> Mausrad verschiebt (statt zu zoomen)</label>
+    <label class="chk"><input type="checkbox" id="optEco"> Stromsparmodus – weniger Hitze und Lüfter (30 Bilder/s, geringere Auflösung)</label>
     <div class="srow">Scrolltempo <input type="range" id="optScroll" min="40" max="300" value="100"></div>
     <div class="srow">Zoomtempo <input type="range" id="optZoom" min="40" max="250" value="100"></div>
     <button class="big" id="setClose">Fertig</button>
@@ -417,6 +419,6 @@ button:disabled,.btn.off{cursor:url(assets/ui/cur_no.png) 16 16,not-allowed}
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=66"></script>
+<script src="game.js?v=67"></script>
 </body>
 </html>
