@@ -103,10 +103,11 @@ canvas#view{position:fixed;inset:0;display:block}
 #logList small{opacity:.6;margin-right:4px}
 #logList i{opacity:.7}
 @keyframes msgIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
-#tactics{position:fixed;right:10px;top:60px;z-index:6;width:118px;padding:8px;border-radius:8px;display:flex;flex-direction:column;gap:5px;align-items:stretch;color:#fbe9c0;text-align:center}
-#tactics .tbar{height:90px;width:18px;margin:0 auto;background:#1a0f06;border-radius:9px;overflow:hidden;display:flex;align-items:flex-end;box-shadow:inset 0 0 0 1px #9a6f2a}
-#tactics .tbar i{display:block;width:100%;background:linear-gradient(#ffd36a,#c8562a)}
-#tactics .tac{display:flex;justify-content:space-between;font-size:12px;padding:4px 6px}
+#tactics{position:fixed;right:10px;top:60px;z-index:6;width:150px;padding:8px;border-radius:8px;display:flex;flex-direction:column;gap:5px;align-items:stretch;color:#fbe9c0;text-align:center}
+#tactics .thead{display:flex;justify-content:space-between;align-items:baseline;font:700 13px Cinzel,serif}#tactics .thead span{font-size:12px;opacity:.85}
+#tactics .tbar{height:10px;width:100%;margin:0 0 3px;background:#1a0f06;border-radius:5px;overflow:hidden;box-shadow:inset 0 0 0 1px #9a6f2a}
+#tactics .tbar i{display:block;height:100%;background:linear-gradient(90deg,#c8562a,#ffd36a)}
+#tactics .tac{display:flex;justify-content:space-between;align-items:center;gap:6px;font:700 13px "Alegreya Sans",sans-serif;letter-spacing:0;text-transform:none;padding:5px 7px;white-space:nowrap;position:relative;overflow:hidden}#tactics .tac span{overflow:hidden;text-overflow:ellipsis}#tactics .tac::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:var(--p);background:#ffd36a;opacity:.85}#tactics .tac.ready{box-shadow:0 0 6px #ffd36a}#tactics .tac:disabled{opacity:.75}
 #tactics .tac small{opacity:.8}
 .endstats{max-width:760px;text-align:center}
 .endstats table{width:100%;border-collapse:collapse;margin-top:6px}
@@ -468,7 +469,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=83"></script>
-<script src="editor.js?v=83"></script>
+<script src="game.js?v=86"></script>
+<script src="editor.js?v=85"></script>
 </body>
 </html>
