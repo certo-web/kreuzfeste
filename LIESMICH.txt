@@ -146,3 +146,9 @@ Diplomatie (Knopf oben, Taste J): Tribut an Gegner – ein Computer-Lord zieht s
 Spielmodus „Wirtschaftssieg“: wer zuerst das Wirtschaftsziel (Gold + Wert aller Waren) erreicht, gewinnt.
   Mit Friedenszeit kombiniert: erst Aufbau, dann Schlacht.
 Hundezwinger (Burg): 4 Kriegshunde stürmen von selbst los, wenn ein Feind näher als 12 Felder kommt.
+Editor (Spielansicht), Reiter „Kopieren“: Bereich kopieren = Rahmen ziehen; danach Einfügen = so oft klicken wie
+  gewünscht (R dreht um 90°). Kopiert werden Gelände, Höhen und Palmen. Gespeichert ist die Karte erst mit „Speichern“.
+Mauern werden jetzt als durchgehende Steinmauer mit Wehrgang und Zinnen gezeichnet – Ecken und Anschlüsse an Türme und
+  Tore passen automatisch. Beschädigte Mauern bekommen Risse und verlieren Zinnen; stark beschädigte Türme und Tore
+  sehen zerschossen aus, eingestürzte Teile hinterlassen Trümmer.
+Hundezwinger: die Hunde sind im Zwinger zu sehen und laufen heraus, wenn ein Feind kommt (der Zwinger ist dann leer).
