@@ -161,3 +161,13 @@ Extreme – Taktik-Leiste rechts: lädt sich auf; Pfeilhagel und Steinhagel tref
   Truppen im Kern und schlägt Breschen), jede Fähigkeit hat einen eigenen Klang.
 Unterhaltungsplätze anklicken: zeigt, wann die nächste Vorstellung kommt; „Vorstellung ansagen“ startet sie gleich.
 Steinbruch liefert jetzt etwa die Hälfte (1 Steinbruch mit Ochse ca. 23 Stein/Min.), Eisenmine ca. 12 Eisen/Min.
+Mauern überarbeitet: jede Seite ist geschlossen, außer wo eine gleich hohe, fertige Mauer weitergeht; an Türmen und
+  Toren schließt die Mauer ohne Spalt an. Schräg gezogene Mauern werden als lückenlose Treppe gebaut. Zinnen stehen nur
+  auf der Außenseite (vom Bergfried weg) und an den Enden, innen ist eine niedrige Brüstung.
+Maibaum: Dorfkinder gehen zum Mast, tanzen mit den Bändern und gehen wieder – niemand fliegt mehr davon.
+Gaukler, Tanzbär, Hofnarr und Kriegshunde haben jetzt die richtige Größe neben Bauern und Soldaten.
+Kampf: Angriffsbilder werden genauso groß wie die Laufbilder gezeigt – kein „Zoomen“ mehr beim Zuschlagen.
+  Der arabische Schwertkämpfer hat eine neue Angriffsanimation (ganze Figur statt abgeschnitten).
+Lager voll: es zählt immer der Platz aller Lager zusammen. Eine Warnung, die beim Abspielen nicht mehr stimmt
+  (z. B. weil inzwischen ein Lager fertig wurde), fällt weg. Startwaren, die nicht passen, warten still im Bergfried.
+Wirtschaftssieg: Ziel jetzt bis 500.000 Gold-Wert einstellbar.
