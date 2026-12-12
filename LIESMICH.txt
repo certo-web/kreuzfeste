@@ -251,3 +251,8 @@ Reichweite der Katapulte (und aller Schützen beim Zielen):
   - Katapulte, Triboke und Mangonels zeigen ihren Ring immer, solange sie gewählt sind; über einem Feind steht die Entfernung.
   - Katapulte fahren nur bis an den Rand ihrer Reichweite heran – nicht näher. Steht das Ziel zu nah (unter 3 Feldern),
     rollen sie zurück und schießen dann.
+Bergfried – neuer Reiter „Truppen“ (Taste K, dann oben rechts „Truppen“):
+  Übersicht über Eure ganze Armee: Soldaten, Belagerungsgeräte, Leute auf Mauern und Türmen, gerade im Kampf,
+  schwer verwundet und Gesundheit der Truppe. Darunter jede Truppenart nach Gruppen (Nahkämpfer, Fernkämpfer, Reiter,
+  Spezialtruppen, Belagerungsgeräte) mit Anzahl, Zustand und Knopf „Auswählen“ – wählt alle dieser Art und springt hin.
+  Unten die Waffen in der Waffenkammer und das Gold für Söldner.
