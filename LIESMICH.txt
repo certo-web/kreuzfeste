@@ -328,3 +328,5 @@ Grafik:
 
 v110 – Die zwölf neuen Herren sprechen jetzt auch im Video (Lippen bewegen sich), wie Kadar, Malik, Tarik und Zahra.
   Mehrspieler: beide Seiten brauchen v110 (neue Gegnerliste).
+
+v111 – Ragna, Bero, Alwin und Hilde tragen jetzt Rüstung und schauen deutlich härter.
