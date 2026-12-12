@@ -1195,11 +1195,12 @@ function rangeOf(u) {
   if (u.L === 1) { const o = G.occ[Math.floor(u.y) * N + Math.floor(u.x)]; return d.range + (o && TOWER_RANGE[o.type] || 2); }
   return d.range;
 }
+function canShootGround(u) { const d = U[u.type]; return !!(d && (d.ranged || d.firepot || (d.siege && !d.ram && !d.tower && !d.shield && !d.ladder) || (d.tw && !d.antiSiege)) && !(d.crew && (u.crew ?? d.crew) < d.crew)); }
 function attack(u, tgt) {
   const d = U[u.type];
   if (u.cd > 0) return;
   u.cd = d.cd * rnd(.9, 1.1);
-  const tc = tgt.kind === 'b' ? bCenter(tgt) : tgt;
+  const tc = tgt.kind === 'b' ? bCenter(tgt) : tgt.kind === 'g' ? { x: tgt.x + rnd(-.7, .7), y: tgt.y + rnd(-.7, .7) } : tgt;   // shooting at a spot scatters a little
   u.face = (tc.x - tc.y) - (u.x - u.y) > 0 ? 1 : -1; u.up = false;
   u.atkT = ATK_DUR;
   const dd = tgt.kind === 'b' ? distToB(u.x, u.y, tgt) : dist(u.x, u.y, tgt.x, tgt.y), mul = dmgMul(u.team);
@@ -1223,9 +1224,9 @@ function attack(u, tgt) {
     G.proj.push({ kind: 'fire', small: 1, x: u.x, y: u.y, z: u.z + 1.2, sx: u.x, sy: u.y, sz: u.z + 1.2, tgt: null, tx: tc.x + rnd(-.3, .3), ty: tc.y + rnd(-.3, .3), tz: 0, t: 0, dur: Math.max(.6, dd / 6), team: u.team, bld: d.bld, dmg: d.dmg, rot: 0 });
   } else if (d.ranged && dd > 1.6) {
     const z0 = u.z + 1.1;
-    G.proj.push({ kind: 'arrow', x: u.x, y: u.y, z: z0, sx: u.x, sy: u.y, sz: z0, tgt, tx: tc.x, ty: tc.y, tz: tgt.kind === 'u' ? tgt.z + .7 : .8, t: -0.25, dur: Math.max(.35, dd / (u.type === 'crossbowman' ? 20 : 14)), dmg: d.dmg * mul * (u.L === 1 ? 1.2 : 1) * armorMul(u.type, tgt) * (FIRE_ARCHERS.includes(u.type) && nearBrazier(u) ? 1.25 : 1), team: u.team, rot: 0, stone: d.sling ? 1 : 0, fire: FIRE_ARCHERS.includes(u.type) && nearBrazier(u) ? 1 : 0 });
+    G.proj.push({ kind: 'arrow', x: u.x, y: u.y, z: z0, sx: u.x, sy: u.y, sz: z0, tgt, tx: tc.x, ty: tc.y, tz: tgt.kind === 'u' ? tgt.z + .7 : tgt.kind === 'g' ? .05 : .8, at: u.type, t: -0.25, dur: Math.max(.35, dd / (u.type === 'crossbowman' ? 20 : 14)), dmg: d.dmg * mul * (u.L === 1 ? 1.2 : 1) * armorMul(u.type, tgt) * (FIRE_ARCHERS.includes(u.type) && nearBrazier(u) ? 1.25 : 1), team: u.team, rot: 0, stone: d.sling ? 1 : 0, fire: FIRE_ARCHERS.includes(u.type) && nearBrazier(u) ? 1 : 0 });
     if (d.sling) fxAdd({ type: 'snd', name: 'arrow', x: u.x, y: u.y, v: .35 });
-    if (Math.random() < .25) fxAdd({ type: 'snd', name: 'arrow', x: u.x, y: u.y, v: .5 });
+    if (!d.sling && Math.random() < .35) fxAdd({ type: 'snd', name: u.type === 'crossbowman' ? 'bolt_1' : 'arrow_' + (1 + Math.floor(Math.random() * 3)), x: u.x, y: u.y, v: .55 });
   } else if (d.arson && tgt.kind === 'b') {
     igniteB(tgt); damage(tgt, 8, u);
   } else {
@@ -2278,7 +2279,7 @@ const CMD_SCHEMA = {
   product: { id: 'int', v: 'str' }, stance: { ids: 'ids', v: 'str' }, recruit: { type: 'utype', bid: 'int', n: 'qty?' },
   reload: { ids: 'ids' }, surrender: {}, tactic: { id: 'str', x: 'num', y: 'num', nonce: 'int?', flag: 'bool?' }, stop: { ids: 'ids' }, ammo: { ids: 'ids', ammo: 'str' },
   order: { ids: 'ids', x: 'num', y: 'num', tu: 'int?', tb: 'int?', amove: 'bool?', form: 'str?' },
-  demolishMany: { ids: 'ids' }, show: { id: 'int' }, ping: { x: 'num', y: 'num' }, tribute: { to: 'int', r: 'res', n: 'amt' }, pact: { to: 'int', min: 'int' },
+  demolishMany: { ids: 'ids' }, ground: { ids: 'ids', x: 'num', y: 'num' }, show: { id: 'int' }, ping: { x: 'num', y: 'num' }, tribute: { to: 'int', r: 'res', n: 'amt' }, pact: { to: 'int', min: 'int' },
   repair: { id: 'int' }, disband: { ids: 'ids' }, towall: { ids: 'ids' },
   gift: { to: 'int', r: 'res', n: 'amt' }, ask: { to: 'int', r: 'res', n: 'amt' }, askans: { id: 'int', v: 'bool' },
   gate: { id: 'int', v: 'bool' }, bridge: { id: 'int', v: 'bool' }, towereng: { id: 'int', eng: 'utype' },
@@ -2508,6 +2509,13 @@ function execRaw(team, c) {
     case 'reload': { for (const u of byIds(team, c.ids)) if (U[u.type].siege && (u.shots ?? 20) < 20) { if (res.stone < 10) { notify(team, 'Nicht genug Stein zum Nachladen (10 nötig).', 1, 'adv_nores', 8); break; } res.stone -= 10; u.shots = 20; } break; }
     case 'surrender': if (tm.lord && !tm.lord.dead) { tm.lord.hp = 0; killUnit(tm.lord); } break;
     case 'tactic': useTactic(team, c); break;
+    case 'ground': {
+      if (inPeace()) return reject(team, 'Friedenszeit – angreifen geht erst danach.', 1);
+      const x = clamp(+c.x, 0, N - .01), y = clamp(+c.y, 0, N - .01); let n = 0;
+      for (const u of byIds(team, c.ids)) { if (u.dead || !canShootGround(u)) continue; if (u.docked) undock(u); u.task = null; u.path = null; u.st = 'idle'; u.retreat = false; u.ordered = true; u.target = { kind: 'g', x, y }; n++; }
+      if (!n) notify(team, 'Nur Schützen und Belagerungsgeräte können eine Stelle beschießen.', 1, null, 3);
+      break;
+    }
     case 'stop': for (const u of byIds(team, c.ids)) { u.path = null; u.target = null; u.st = 'idle'; u.ordered = false; guard(u); } break;
     case 'ammo': for (const u of byIds(team, c.ids)) if (U[u.type].siege) u.ammo = AMMO[c.ammo] ? c.ammo : 'stone'; break;
     case 'order': {
@@ -3129,6 +3137,11 @@ function update(dt) {
       if (p.kind !== 'arrow') impact(p);
       else if (p.tgt.kind === 'u' && !p.tgt.dead && dist(p.tgt.x, p.tgt.y, p.tx, p.ty) < .8) { const sh = shieldFor(p.tgt); if (sh) { damage(sh, p.dmg * .4); fxAdd({ type: 'arrow', x: sh.x + rnd(-.3, .3), y: sh.y + rnd(-.3, .3), life: 3 }); } else damage(p.tgt, p.dmg * (p.tgt.L === 1 ? .5 : 1), { team: p.team, kind: 'p' }); }
       else if (p.tgt.kind === 'b' && G.buildings.includes(p.tgt)) damage(p.tgt, 1);
+      else if (p.tgt.kind === 'g') {   // an arrow on a spot hits whoever hostile stands there
+        let v = null, bd = .75; unitsNear(p.tx, p.ty, .8, w => { if (w.dead || w.under || !hostile(w.team, p.team)) return; const dd = dist(w.x, w.y, p.tx, p.ty); if (dd < bd) { bd = dd; v = w; } });
+        if (v) damage(v, p.dmg * (v.L === 1 ? .5 : 1) * armorMul(p.at || 'archer', v), { team: p.team, kind: 'p' });
+        else { const o = G.occ[Math.floor(p.ty) * N + Math.floor(p.tx)]; if (o && o.kind === 'b' && hostile(o.team, p.team)) damage(o, 1); else fxAdd({ type: 'arrow', x: p.tx, y: p.ty, life: 4 }); }
+      }
       else fxAdd({ type: 'arrow', x: p.x, y: p.y, life: 4 });
     }
   }
@@ -4647,6 +4660,7 @@ function render() {
   if (input.mode === 'demolish' && input.demStart) { for (const b of demBox(input.demStart, input.hover)) tileDiamond(b.x, b.y, b.s, 'rgba(220,40,20,.35)', '#f55'); const a = input.demStart, h = input.hover, x0 = Math.min(a.x, h.x), y0 = Math.min(a.y, h.y); ctx.save(); ctx.setLineDash([6, 4]); tileRect(x0, y0, Math.abs(h.x - a.x) + 1, Math.abs(h.y - a.y) + 1, '#ff8a6a'); ctx.restore(); }
   else if (input.mode === 'demolish' && G.hoverObj && G.hoverObj.kind === 'b' && G.hoverObj.team === ME && G.hoverObj.type !== 'keep') tileDiamond(G.hoverObj.x, G.hoverObj.y, G.hoverObj.s, 'rgba(220,40,20,.35)', '#f55');
   drawRally();
+  { const seen = new Set(); for (const u of G.selUnits) if (u.team === ME && u.target && u.target.kind === 'g') { const k = u.target.x.toFixed(1) + ',' + u.target.y.toFixed(1); if (seen.has(k)) continue; seen.add(k); const p = toScreen(u.target.x, u.target.y); groundMark(p.x, p.y, .75); } }
   if (G.edit) KFEditor.isoDraw();
   if (IMG.rubble) for (const f of G.fx) if (f.type === 'rubble' && vis(f.x, f.y)) { const p = toScreen(f.x, f.y + .35), w = TW * cam.z * 1.05; ctx.globalAlpha = Math.min(1, (f.life - f.t) / 8); drawImg('rubble', p.x, p.y + 6 * cam.z, w, ctx.globalAlpha, 1, f.seed & 1); ctx.globalAlpha = 1; }
   for (const b of G.buildings) if (B[b.type].flat && vis(b.x, b.y)) drawFlat(b); else if (b.type === 'stockpile' && (vis(b.x, b.y) || vis(b.x + 3, b.y + 3))) drawStockpilePad(b);
@@ -4724,6 +4738,7 @@ function render() {
   }
   if (cursorInfo && input.onCv !== false) label(input.mx, input.my - 20, cursorInfo[0], cursorInfo[1]);
   else if (input.mode === 'amove') label(input.mx, input.my - 18, 'Angriffsbewegung – Ziel anklicken', '#ffb38a');
+  else if (input.mode === 'ground' && input.onCv !== false) { const w = toWorld(input.mx, input.my), p = toScreen(w.x, w.y); groundMark(p.x, p.y, 1); label(input.mx, input.my - 22, 'Stelle beschießen – Punkt anklicken', '#ffb38a'); }
   else if (input.mode && input.mode.startsWith('tac:')) { if (input.onCv !== false) drawTacPreview(); }
   else if (input.mode === 'demolish') label(input.mx, input.my - 18, input.demStart ? 'Loslassen: ' + demBox(input.demStart, input.hover).length + ' Gebäude abreißen' : 'Abreißen – anklicken oder Rahmen ziehen für mehrere', '#ffb38a');
   else if (!G.build && G.hoverObj && !input.drag) {
@@ -4999,9 +5014,9 @@ function updateInfo() {
     html = `<h3>${sel.length} Einheit${sel.length > 1 ? 'en' : ''}</h3>${c.engineer ? engRow : ''}<div class="unitrow">` + Object.entries(c).map(([t, n]) => `<div class="uchip sel" onclick="selTypeUI('${t}',event)" title="${Object.keys(c).length > 1 ? 'Klick: nur ' + U[t].name + ' auswählen · Shift+Klick: abwählen' : U[t].name}"><img src="${unitImg(t)}" alt="" onerror="this.style.display='none'"><span><b>${n}×</b> ${U[t].name}</span></div>`).join('') +
       `</div>${crewRow}${cats.length ? `<div class="row"><b>Geschosse:</b> ${cats.reduce((a, u) => a + (u.shots ?? 20), 0)} / ${cats.length * 20}<button class="btn" ${res.stone >= 10 && cats.some(u => (u.shots ?? 20) < 20) ? '' : 'disabled'} onclick="issue({k:'reload',ids:G.selUnits.map(u=>u.id)});setTimeout(refreshInfo,150)">Nachladen (10 Stein je Gerät)</button></div>` : ''}${cats.length ? `<div class="row"><b>Munition:</b>${Object.entries(AMMO).map(([k, n]) => `<button class="btn ${cats[0].ammo === k ? 'on' : ''}" onclick="ammoUI('${k}')">${n}${k === 'cow' ? ' (' + res.cows + ')' : ''}</button>`).join('')}</div>` : ''}
       <div class="cmdbar">${[['hold', 'st_hold', 'Stellung halten – bleiben stehen, schießen nur in Reichweite'], ['def', 'st_def', 'Verteidigen – greifen Feinde in der Nähe an und kehren zurück'], ['aggr', 'st_aggr', 'Angriffslustig – verfolgen jeden Feind in Sichtweite']].map(([k, ic, tt]) => `<button class="ibtn ${stance === k ? 'on' : ''}" onclick="stanceUI('${k}')" title="${tt}"><img src="assets/ui/${ic}.png" alt=""></button>`).join('')}<i class="sep"></i>${sel.length > 1 ? `<span class="forms">${Object.entries(FORMS).map(([k, n]) => `<button class="btn sm fbtn ${(G.form || 'clump') === k ? 'on' : ''}" onclick="formUI('${k}')" title="${{ clump: 'Haufen – alle eng um den Zielpunkt', line: 'Reihe – eine breite Linie quer zur Marschrichtung', wall: 'Schildwall – dichter Block, Nahkämpfer vorn, Schützen dahinter; im Stand −30 % Pfeilschaden', loose: 'Locker – weit auseinander, im Stand −15 % Pfeilschaden' }[k]}"><img src="assets/ui/form_${k}.png" alt="" onerror="this.remove()">${n}</button>`).join('')}</span><i class="sep"></i>` : ''}
-        <button class="ibtn" onclick="stopUI()" title="Anhalten (X)"><img src="assets/ui/cmd_stop.png" alt=""></button><button class="ibtn ${input.mode === 'amove' ? 'on' : ''}" onclick="input.mode='amove';refreshInfo()" title="Angriffsbewegung (T) – greifen unterwegs alles an"><img src="assets/ui/cmd_amove.png" alt=""></button><button class="ibtn" ${sel.some(u => u.type !== 'lord' && !U[u.type].crew) ? '' : 'disabled'} onclick="disbandUI()" title="Auflösen – werden wieder Bauern, Waffen zurück in die Waffenkammer"><img src="assets/ui/cmd_disband.png" alt=""></button>${sel.some(u => u.type === 'lord') ? '<button class="btn" onclick="openHall()">Bergfried (K)</button>' : ''}</div>
+        <button class="ibtn" onclick="stopUI()" title="Anhalten (X)"><img src="assets/ui/cmd_stop.png" alt=""></button><button class="ibtn ${input.mode === 'amove' ? 'on' : ''}" onclick="input.mode='amove';refreshInfo()" title="Angriffsbewegung (T) – greifen unterwegs alles an"><img src="assets/ui/cmd_amove.png" alt=""></button>${sel.some(canShootGround) ? `<button class="ibtn ${input.mode === 'ground' ? 'on' : ''}" onclick="input.mode='ground';refreshInfo()" title="Stelle beschießen (A) – Schützen und Geräte schießen auf einen frei gewählten Punkt, bis Ihr einen neuen Befehl gebt"><img src="assets/ui/cmd_ground.png" alt="" onerror="this.replaceWith('◎')"></button>` : ''}<button class="ibtn" ${sel.some(u => u.type !== 'lord' && !U[u.type].crew) ? '' : 'disabled'} onclick="disbandUI()" title="Auflösen – werden wieder Bauern, Waffen zurück in die Waffenkammer"><img src="assets/ui/cmd_disband.png" alt=""></button>${sel.some(u => u.type === 'lord') ? '<button class="btn" onclick="openHall()">Bergfried (K)</button>' : ''}</div>
       <div class="m">Haltung: <b>${{ hold: 'Stellung halten', def: 'Verteidigen', aggr: 'Angriffslustig' }[stance]}</b></div>
-      <div class="m"><b>Linksklick</b> auf Boden: marschieren · auf Feind: angreifen · auf eigene Mauer: hinaufsteigen${c.ladderman ? ' · <b>Leiterträger: auf feindliche Mauer klicken</b>' : ''}${c.tunneler ? ' · <b>Tunnelgräber: auf feindliche Mauer, Turm oder Tor klicken</b> (nicht unter Wasser/Graben)' : ''}${c.siegetower ? ' · <b>Belagerungsturm: auf feindliche Mauer klicken</b>' : ''}${c.engineer ? ' · <b>Ingenieure: auf eigenes Gerät klicken = einsteigen, auf Zelt = mitbauen</b>' : ''}${c.trebuchet ? ' · Triboke sind ortsfest' : ''}${c.assassin ? ' · Assassinen klettern über Mauern' : ''} · <b>Rechtsklick</b>: Auswahl aufheben${onWall ? ' · <b>' + onWall + ' auf dem Wehrgang</b>' : ''}</div>`;
+      <div class="m">${sel.some(canShootGround) ? '<b>A</b>: Stelle beschießen · ' : ''}<b>Linksklick</b> auf Boden: marschieren · auf Feind: angreifen · auf eigene Mauer: hinaufsteigen${c.ladderman ? ' · <b>Leiterträger: auf feindliche Mauer klicken</b>' : ''}${c.tunneler ? ' · <b>Tunnelgräber: auf feindliche Mauer, Turm oder Tor klicken</b> (nicht unter Wasser/Graben)' : ''}${c.siegetower ? ' · <b>Belagerungsturm: auf feindliche Mauer klicken</b>' : ''}${c.engineer ? ' · <b>Ingenieure: auf eigenes Gerät klicken = einsteigen, auf Zelt = mitbauen</b>' : ''}${c.trebuchet ? ' · Triboke sind ortsfest' : ''}${c.assassin ? ' · Assassinen klettern über Mauern' : ''} · <b>Rechtsklick</b>: Auswahl aufheben${onWall ? ' · <b>' + onWall + ' auf dem Wehrgang</b>' : ''}</div>`;
   } else {
     key = 'def' + Math.round(me.pop) + st.peas + st.housing + Object.values(st.fx).join();
     html = `<h3>Dein Volk</h3>${popSummary()}<div class="row"><button class="btn" onclick="openHall()">Bergfried betreten (K)</button></div>`;
@@ -5262,6 +5277,10 @@ function drawRally() {
     drawFlagAt(x, y, z, false, !tg); drawGhosts(x, y, z, types);
   }
 }
+function groundMark(x, y, a) {   // a red target cross on the ground
+  const z = cam.z; ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = '#ff5a3c'; ctx.lineWidth = 2.2 * z; ctx.beginPath(); ctx.ellipse(x, y, 16 * z, 8 * z, 0, 0, 7); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x - 20 * z, y); ctx.lineTo(x + 20 * z, y); ctx.moveTo(x, y - 10 * z); ctx.lineTo(x, y + 10 * z); ctx.stroke(); ctx.restore();
+}
 function demBox(a, h) { const x0 = Math.min(a.x, h.x), x1 = Math.max(a.x, h.x), y0 = Math.min(a.y, h.y), y1 = Math.max(a.y, h.y); return G.buildings.filter(b => b.team === ME && b.type !== 'keep' && b.x <= x1 && b.x + b.s - 1 >= x0 && b.y <= y1 && b.y + b.s - 1 >= y0); }
 function tileRect(x, y, w, h, col) { const P = [toScreen(x, y), toScreen(x + w, y), toScreen(x + w, y + h), toScreen(x, y + h)]; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(P[0].x, P[0].y); for (const q of P.slice(1)) ctx.lineTo(q.x, q.y); ctx.closePath(); ctx.stroke(); }
 function hoverTile() {
@@ -5324,6 +5343,7 @@ cv.addEventListener('mousedown', e => {
     else issue({ k: 'flagMove', fid: G.selFlag.id, x: w.x, y: w.y });
     input.mode = null; G.flagPlace = null; click(420); setTimeout(refreshInfo, 150); return;
   }
+  if (input.mode === 'ground') { const w = toWorld(e.clientX, e.clientY), ids = G.selUnits.filter(u => u.team === ME && canShootGround(u)).map(u => u.id); if (ids.length) { issue({ k: 'ground', ids, x: w.x, y: w.y }); G.fx.push({ type: 'mark', x: w.x, y: w.y, t: 0, life: .7, col: '#ff6a4a' }); say('sol_yes1', 2); click(560); } input.mode = null; refreshInfo(); return; }
   if (input.mode === 'amove') { sendOrder(e.clientX, e.clientY, true); input.mode = null; return; }
   if (input.mode && input.mode.startsWith('tac:')) { tacClick(e.clientX, e.clientY); return; }
   if (input.mode === 'demolish') { input.demStart = { ...input.hover }; return; }   // click: one building; drag: everything in the box
@@ -5464,6 +5484,7 @@ addEventListener('keydown', e => {
     }
   }
   else if (k === 't' && G.selUnits.length) input.mode = 'amove';
+  else if (k === 'a' && G.selUnits.some(u => u.team === ME && canShootGround(u)) && !e.metaKey && !e.ctrlKey) { input.mode = 'ground'; refreshInfo(); }
   else if (k === 'x' && G.selUnits.length) stopUI();
   else if (k === 'c' && G.selUnits.length) centerOn(G.selUnits[0].x, G.selUnits[0].y);
   else if (k === 'k') openHall();

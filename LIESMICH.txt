@@ -209,3 +209,7 @@ Torhaus in der Mauer: anschließende Mauerstücke liegen hinter dem Torhaus – 
 Mauer besetzen: bis zu 3 Schützen pro Mauerfeld (4 pro Turmfeld), dicht in einer Reihe hinter den Zinnen.
 Taktik-Leiste: schmale Leiste am rechten Bildschirmrand mit eigenen Symbolen; Name, Wirkung und Kosten beim Darüberfahren,
   gesperrte Symbole abgedunkelt mit Restzeit.
+Stelle beschießen (Taste A oder Knopf mit Bogen und Zielkreuz): Schützen, Feuerwerfer, Katapulte, Triboke und
+  Turmgeschütze schießen auf einen frei gewählten Punkt – auch ohne sichtbaren Feind – bis Ihr einen neuen Befehl gebt.
+  Liegt der Punkt außer Reichweite, rücken sie heran. Ein rotes Zielkreuz zeigt den Punkt, solange die Truppe gewählt ist.
+Neue Pfeil-Klänge: drei verschiedene Bogenschüsse und ein eigener Armbrust-Schuss.
