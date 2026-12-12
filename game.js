@@ -341,7 +341,7 @@ function maxHumans() { return (MAPS[CFG.map] || MAPS.oase).slots.length; }
 // ================================================================ images
 const SPRITES = ['stable', 'wheatfarm', 'mill', 'bakery', 'hopfarm', 'brewery', 'inn', 'garden', 'stocks', 'mercpost', 'ram', 'keep', 'stockpile', 'granary', 'armory', 'hovel', 'woodcutter', 'quarry', 'ironmine', 'orchard', 'hunter', 'market', 'fletcher', 'poleturner', 'blacksmith', 'church', 'barracks', 'wall', 'stairs', 'tower', 'gate', 'palm', 'rock', 'ironrock', 'shrub', 'dairy', 'siege', 'well', 'oilpot', 'catapult', 'cow', 'tunguild', 'siegetent', 'trebuchet', 'siegetower', 'mantlet', 'tanner', 'armourer', 'wheatfarm_0', 'wheatfarm_1', 'wheatfarm_2', 'hopfarm_0', 'hopfarm_1', 'hopfarm_2', 'orchard_0', 'orchard_1', 'orchard_2', 'gazelle_dead', 'cliff1', 'cliff2', 'cliff3', 'cliff4', 'gate_open', 'biggate', 'biggate_open', 'drawbridge', 'lowwall', 'lookout', 'greattower', 'brazier', 'apothecary', 'church2', 'cathedral', 'oxtether', 'mangonel', 'ballista', 'pitchrig', 'kennel', 'outpost', 'wall_stone', 'wall_top', 'rubble', 'tower_dmg', 'gate_dmg', 'greattower_dmg', 'dog_walk', 'dog_attack', 'kennel_empty', 'biggate_dmg', 'ui/ping_flag', 'maypole', 'bearplace', 'stage', 'tilt', 'wood_planks', 'cage', 'cage_open', 'wardog_run', 'wardog_attack', 'bear_dance', 'juggler_juggle', 'child_run', 'jester_walk', 'jester_trick'];
 const ENGINES = ['catapult', 'trebuchet', 'ram', 'siegetower', 'mantlet'];
-const ANIMS = { engineer: ['walk_se', 'walk_ne', 'work_se'], tunneler: ['walk_se', 'walk_ne', 'work_se'], knight: ['walk_se', 'walk_ne', 'attack_se'], templar: ['walk_se', 'walk_ne', 'attack_se'], monk: ['walk_se', 'walk_ne', 'attack_se'], arabarcher: ['walk_se', 'walk_ne', 'attack_se'], slinger: ['walk_se', 'walk_ne', 'attack_se'], horsearcher: ['walk_se', 'walk_ne', 'attack_se'], saracen: ['walk_se', 'walk_ne', 'attack_se'], firethrower: ['walk_se', 'walk_ne', 'attack_se'], crossbowman: ['walk_se', 'walk_ne', 'attack_se'], pikeman: ['walk_se', 'walk_ne', 'attack_se'], maceman: ['walk_se', 'walk_ne', 'attack_se'], desertwarrior: ['walk_se', 'walk_ne', 'attack_se'], firestarter: ['walk_se', 'walk_ne', 'attack_se'], assassin: ['walk_se', 'walk_ne', 'attack_se'], ladderman: ['walk_se', 'walk_ne'], peasant: ['walk_se', 'walk_ne', 'work_se'], archer: ['walk_se', 'walk_ne', 'attack_se'], spearman: ['walk_se', 'walk_ne', 'attack_se'], swordsman: ['walk_se', 'walk_ne', 'attack_se'], lord: ['walk_se', 'walk_ne', 'attack_se'] };
+const ANIMS = { engineer: ['walk_se', 'walk_ne', 'work_se'], tunneler: ['walk_se', 'walk_ne', 'work_se'], knight: ['walk_se', 'walk_ne', 'attack_se'], templar: ['walk_se', 'walk_ne', 'attack_se'], monk: ['walk_se', 'walk_ne', 'attack_se'], arabarcher: ['walk_se', 'walk_ne', 'attack_se'], slinger: ['walk_se', 'walk_ne', 'attack_se'], horsearcher: ['walk_se', 'walk_ne', 'attack_se'], saracen: ['walk_se', 'walk_ne', 'attack_se'], firethrower: ['walk_se', 'walk_ne', 'attack_se'], crossbowman: ['walk_se', 'walk_ne', 'attack_se', 'reload_se'], pikeman: ['walk_se', 'walk_ne', 'attack_se'], maceman: ['walk_se', 'walk_ne', 'attack_se'], desertwarrior: ['walk_se', 'walk_ne', 'attack_se'], firestarter: ['walk_se', 'walk_ne', 'attack_se'], assassin: ['walk_se', 'walk_ne', 'attack_se'], ladderman: ['walk_se', 'walk_ne'], peasant: ['walk_se', 'walk_ne', 'work_se'], archer: ['walk_se', 'walk_ne', 'attack_se'], spearman: ['walk_se', 'walk_ne', 'attack_se'], swordsman: ['walk_se', 'walk_ne', 'attack_se'], lord: ['walk_se', 'walk_ne', 'attack_se'] };
 const IMG = {}, SHEET = {}, FLATSRC = {};
 function flatIcon(kind) {
   const c = document.createElement('canvas'); c.width = 96; c.height = 64; const g = c.getContext('2d');
@@ -3044,7 +3044,7 @@ function update(dt) {
 function projPos(p) {
   const k = clamp(p.t / p.dur, 0, 1);
   p.x = p.sx + (p.tx - p.sx) * k; p.y = p.sy + (p.ty - p.sy) * k;
-  p.z = p.sz * (1 - k) + p.tz * k + Math.sin(k * Math.PI) * (p.kind === 'arrow' ? 0.6 + p.dur * 2.2 : 4 + p.dur * 2);
+  p.z = p.sz * (1 - k) + p.tz * k + Math.sin(k * Math.PI) * (p.kind === 'arrow' ? 0.6 + p.dur * 2.2 : p.small ? 1.1 + p.dur * 1.4 : 4 + p.dur * 2);
 }
 
 // ================================================================ networking (PeerJS, host-authoritative)
@@ -4197,15 +4197,20 @@ function drawDeposit(x, y) {
   drawImg(terrainAt(x, y) === IRON ? 'ironrock' : 'rock', p.x, p.y + 6 * cam.z, TW * cam.z * (0.8 + s * .6));
 }
 const SHEET_FIX = { 'arabarcher_attack_se': [1.073,1.0,0.984],'archer_attack_se': [1.07,1.0,0.975],'assassin_attack_se': [0.925,0.988,0.981],'assassin_walk_ne': [0.94,0.972,0.981],'crossbowman_walk_ne': [1.03,0.972,0.994],'desertwarrior_attack_se': [1.079,1.0,0.966],'desertwarrior_walk_ne': [0.968,0.994,0.966],'firestarter_attack_se': [1.38,0.856,0.978],'firestarter_walk_ne': [1.017,0.956,0.978],'firethrower_attack_se': [1.142,0.903,0.966],'firethrower_walk_ne': [1.082,0.984,0.966],'horsearcher_attack_se': [1.024,1.0,0.959],'knight_attack_se': [1.138,0.919,0.984],'lord_attack_se': [1.091,1.0,0.963],'maceman_attack_se': [1.156,0.906,0.978],'monk_attack_se': [1.079,0.969,0.972],'peasant_work_se': [1.039,0.969,0.934],'peasant_walk_ne': [0.93,0.994,0.934],'pikeman_attack_se': [1.114,0.953,1.0],'pikeman_walk_ne': [1.041,0.969,1.0],'saracen_attack_se': [1.185,0.95,0.978],'slinger_attack_se': [1.07,0.988,0.984],'slinger_walk_ne': [1.037,0.947,0.984],'spearman_attack_se': [1.103,0.944,0.975],'swordsman_attack_se': [1.108,1.0,0.956],'templar_attack_se': [1.101,1.0,0.969],'templar_walk_ne': [0.977,0.994,0.969],'tunneler_work_se': [0.954,1.0,0.947],'tunneler_walk_ne': [0.951,0.981,0.947]};   // [body scale, foot line of this sheet, foot line of the walk sheet] – measured from the pictures
+const RELOAD_T = 1.7, RELOAD_N = 12;   // crossbow: kneel, crank, rise
 function unitSheet(u) {
   const S = SHEET[u.type]; if (!S) return null;
   const team = colIdx(u.team);
   let anim, frame;
+  if (u.atkT > 0) u._shot = G.t - (ATK_DUR - u.atkT);   // when the last shot started (render side, so clients see it too)
+  const rl = S.reload_se && S.reload_se[team] && u._shot != null && !u.moving ? (G.t - u._shot - ATK_DUR) / RELOAD_T : -1;
   if (u.atkT > 0 && S.attack_se && S.attack_se[team]) { anim = 'attack_se'; frame = Math.floor((1 - u.atkT / ATK_DUR) * 8); }
+  else if (rl >= 0 && rl < 1) { anim = 'reload_se'; frame = Math.floor(rl * RELOAD_N);
+    if (u._rlS !== u._shot) { u._rlS = u._shot; sfx('crank', u.x, u.y, .5); } }
   else if (u.working && S.work_se && S.work_se[team]) { anim = 'work_se'; frame = Math.floor(G.t * 9 + u.id) % 8; }
   else { anim = u.up ? 'walk_ne' : 'walk_se'; frame = u.moving ? Math.floor(u.anim) % 8 : 0; }
   const im = (S[anim] && S[anim][team]) || (S.walk_se && (S.walk_se[team] || S.walk_se[AI_TEAM])) || (S.attack_se && S.attack_se[team]);
-  return im ? { im, frame: clamp(frame, 0, 7), fix: S[anim] && S[anim][team] === im ? SHEET_FIX[u.type + '_' + anim] : null } : null;
+  return im ? { im, n: anim === 'reload_se' ? RELOAD_N : 8, frame: clamp(frame, 0, anim === 'reload_se' ? RELOAD_N - 1 : 7), fix: S[anim] && S[anim][team] === im ? SHEET_FIX[u.type + '_' + anim] : null } : null;
 }
 function inDragBox(u, p) {
   if (!input.drag || G.build || u.team !== ME || u.type === 'peasant') return false;
@@ -4275,7 +4280,7 @@ function drawUnit(u) {
     const sh = d.dog ? null : unitSheet(u);
     if (d.dog) drawDog(u, p, z);
     else if (sh) {
-      const fw = sh.im.width / 8, fh = sh.im.height, w = hgt * fw / fh;
+      const fw = sh.im.width / (sh.n || 8), fh = sh.im.height, w = hgt * fw / fh;
       ctx.save(); ctx.translate(p.x, p.y + 2 * z); if (u.face < 0) ctx.scale(-1, 1);
       if (u.drunk > 0) { const w = Math.sin(G.t * 2.1 + u.id) * .16 + Math.sin(G.t * 5.3 + u.id * 2) * .05; ctx.translate(Math.sin(G.t * 1.7 + u.id) * 2.5 * z, 0); ctx.rotate(w); }
       if (u.bow > 0) { const k = clamp((1.6 - u.bow - .45) / .9, 0, 1), b = Math.sin(k * Math.PI); ctx.rotate(b * .32); ctx.scale(1, 1 - b * .05); if (u.emerge > 0) ctx.globalAlpha = 1 - u.emerge / .5; }
@@ -4366,11 +4371,12 @@ function drawProj(p) {
   if (p.t < 0) return;
   const a = toScreen(p.x, p.y, p.z), s = cam.z;
   if (p.kind !== 'arrow') {
-    ctx.fillStyle = 'rgba(40,20,5,.2)'; const gsh = toScreen(p.x, p.y); ctx.beginPath(); ctx.ellipse(gsh.x, gsh.y, 6 * s, 3 * s, 0, 0, 7); ctx.fill();
+    const sm = p.small ? .42 : 1;
+    ctx.fillStyle = 'rgba(40,20,5,.2)'; const gsh = toScreen(p.x, p.y); ctx.beginPath(); ctx.ellipse(gsh.x, gsh.y, 6 * s * sm, 3 * s * sm, 0, 0, 7); ctx.fill();
     if (p.kind === 'cow' && IMG.cow) { ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(p.rot); ctx.drawImage(IMG.cow, -15 * s, -12 * s, 30 * s, 30 * s * IMG.cow.height / IMG.cow.width); ctx.restore(); return; }
     ctx.fillStyle = p.kind === 'stone' ? '#9b9184' : p.kind === 'fire' ? '#6b3a1a' : '#1e1a16';
-    ctx.beginPath(); ctx.arc(a.x, a.y, 6 * s, 0, 7); ctx.fill();
-    if (p.kind !== 'stone') { ctx.fillStyle = 'rgba(255,140,30,.8)'; ctx.beginPath(); ctx.arc(a.x, a.y - 4 * s, (p.small ? 3 : 4) * s + Math.sin(G.t * 30) * 1.5 * s, 0, 7); ctx.fill(); }
+    ctx.beginPath(); ctx.arc(a.x, a.y, 6 * s * sm, 0, 7); ctx.fill();
+    if (p.kind !== 'stone') { ctx.fillStyle = 'rgba(255,140,30,.8)'; ctx.beginPath(); ctx.arc(a.x, a.y - 4 * s * sm, ((p.small ? 3 : 4) * s + Math.sin(G.t * 30) * 1.5 * s) * sm, 0, 7); ctx.fill(); }
     return;
   }
   const q = { ...p, t: Math.min(p.dur, p.t + p.dur * .05) }; projPos(q);
