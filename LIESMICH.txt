@@ -205,3 +205,7 @@ Taktik-Leiste (Extreme, V13): eine gemeinsame Ladung bis 100 Punkte (1 Punkt je 
   Friedenszeit: Punkte sammeln sich, Aufgebot und Feldhilfe erst danach. In der Lobby lassen sich Taktik-Leiste und
   Außenposten bei Extreme getrennt ein- und ausschalten.
 Bau-Cursor: steht die Maus über der Leiste oder einem Fenster, erscheint kein Gebäudeumriss und kein „hier kann man nicht bauen“ mehr.
+Torhaus in der Mauer: anschließende Mauerstücke liegen hinter dem Torhaus – Fassade, beide Türme und der Bogen bleiben ganz sichtbar.
+Mauer besetzen: bis zu 3 Schützen pro Mauerfeld (4 pro Turmfeld), dicht in einer Reihe hinter den Zinnen.
+Taktik-Leiste: schmale Leiste am rechten Bildschirmrand mit eigenen Symbolen; Name, Wirkung und Kosten beim Darüberfahren,
+  gesperrte Symbole abgedunkelt mit Restzeit.
