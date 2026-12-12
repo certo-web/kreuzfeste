@@ -198,6 +198,12 @@ const PRODUCTS = {
 const CAP = { stockpile: 600, granary: 400, armory: 200, stable: 4 };
 function storeCap(team, type) { let n = 0; for (const b of G.buildings) if (b.team === team && b.type === type && b.built >= 1) n++; return n * CAP[type]; }
 function storeUsed(team, type) { const res = G.teams[team].res; let u = 0; for (const r in STORE_OF) if (STORE_OF[r] === type) u += res[r] || 0; return u; }
+function fullText(team, tp) { const n = G.buildings.filter(b => b.team === team && b.type === tp && b.built >= 1).length; return (n > 1 ? 'Alle ' + n + ' ' + STORE_PL[tp] + ' zusammen sind voll' : B[tp].name + ' ist voll') + ' (' + Math.floor(storeUsed(team, tp)) + ' / ' + storeCap(team, tp) + ') – baut ein weiteres direkt daneben.'; }
+const STORE_PL = { stockpile: 'Lager', granary: 'Kornspeicher', armory: 'Waffenkammern', stable: 'Ställe' };
+function voiceStillTrue(id) {   // a queued warning that is no longer true is dropped (e.g. a new store was finished meanwhile)
+  const m = /^adv_full_(\w+)$/.exec(id); if (!m || !CAP[m[1]] || typeof G === 'undefined' || !G.teams || !G.teams[ME]) return true;
+  return storeCap(ME, m[1]) - storeUsed(ME, m[1]) < 1;
+}
 function storeFree(team, r) { const t = STORE_OF[r]; if (!t || !CAP[t]) return 1e9; return Math.max(0, storeCap(team, t) - storeUsed(team, t)); }
 function jobOf(b) { const P = PRODUCTS[b.type]; return (P && b.product && P[b.product]) || JOBS[b.type]; }
 const U = {
@@ -246,7 +252,7 @@ const CFG_DEF = [
   ['gold', 'Gold', 0, 50000, 250], ['wood', 'Holz', 0, 2000, 10], ['stone', 'Stein', 0, 2000, 10],
   ['iron', 'Eisen', 0, 500, 5], ['food', 'Nahrung', 0, 2000, 10], ['weapons', 'Waffen je Sorte', 0, 200, 1],
   ['peasants', 'Bauern', 4, 60, 1], ['troops', 'Starttruppen', 0, 40, 1], ['popularity', 'Beliebtheit', 50, 100, 1],
-  ['peace', 'Friedenszeit (Min.)', 0, 60, 1], ['ecoGoal', 'Wirtschaftsziel (nur Wirtschaftssieg)', 5000, 100000, 1000], ['firstWave', 'Erster Angriff (Min.)', 1, 30, 0.5], ['waveEvery', 'Angriffsabstand (Min.)', 1, 10, 0.5],
+  ['peace', 'Friedenszeit (Min.)', 0, 60, 1], ['ecoGoal', 'Wirtschaftsziel (nur Wirtschaftssieg)', 5000, 500000, 5000], ['firstWave', 'Erster Angriff (Min.)', 1, 30, 0.5], ['waveEvery', 'Angriffsabstand (Min.)', 1, 10, 0.5],
   ['aiPower', 'Stärke des Emirs (×)', 0.25, 5, 0.25],
 ];
 const PRESETS = {
@@ -409,7 +415,7 @@ function say(id, cd = 0) {
   if (cd && AUD.cd[id] && now - AUD.cd[id] < cd) return;
   AUD.cd[id] = now;
   if (id.startsWith('sol_')) { if (!AUD.voicePlaying) playVoice(id); return; }
-  if (AUD.voiceQ.length < 3) AUD.voiceQ.push(id);
+  if (AUD.voiceQ.length < 3) AUD.voiceQ.push({ id, t: now });
   pumpVoice();
 }
 function playVoice(id) {
@@ -419,7 +425,14 @@ function playVoice(id) {
   const done = () => { if (AUD.voicePlaying !== a) return; AUD.voicePlaying = null; if (AUD.music) AUD.music.volume = AUD.vol.music; pumpVoice(); };
   a.onended = done; a.onerror = done; a.play().catch(done);
 }
-function pumpVoice() { if (AUD.voicePlaying || !AUD.voiceQ.length) return; playVoice(AUD.voiceQ.shift()); }
+function pumpVoice() {
+  while (!AUD.voicePlaying && AUD.voiceQ.length) {
+    const q = AUD.voiceQ.shift(), id = q.id || q;
+    if (q.t && performance.now() / 1000 - q.t > 9 && /^adv_full/.test(id)) continue;   // too late to matter
+    if (!voiceStillTrue(id)) continue;
+    playVoice(id);
+  }
+}
 let sfxCount = 0;
 function sfx(name, x, y, vol = 1) {
   if (!AUD.started || sfxCount > 6) return;
@@ -725,7 +738,7 @@ function jesterTick(dt) {
 function drawJester(j) {
   const z = cam.z * US, p = toScreen(j.x, j.y), trick = j.st === 'trick', im = trick ? IMG.jester_trick : IMG.jester_walk;
   ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 1 * z, 8 * z, 3 * z, 0, 0, 7); ctx.fill();
-  if (im) sheetFrame(im, trick ? 12 : 8, trick ? Math.floor(G.t * 8) : j.moving ? Math.floor(G.t * 12 + j.id) : 0, p.x, p.y + 2 * z, 44 * z, j.face < 0);
+  if (im) sheetFrame(im, trick ? 12 : 8, trick ? Math.floor(G.t * 8) : j.moving ? Math.floor(G.t * 12 + j.id) : 0, p.x, p.y + 2 * z, 40 * z, j.face < 0);
   else { ctx.fillStyle = '#c0392b'; ctx.fillRect(p.x - 4 * z, p.y - 30 * z, 8 * z, 26 * z); ctx.fillStyle = '#e8b923'; ctx.fillRect(p.x - 4 * z, p.y - 36 * z, 8 * z, 6 * z); }
 }
 function kennelTick(dt) {
@@ -931,7 +944,11 @@ function wallLine(x0, y0, x1, y1, rect) {
   }
   const pts = []; const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
   let err = dx - dy, x = x0, y = y0;
-  for (let n = 0; n < 200; n++) { pts.push([x, y]); if (x === x1 && y === y1) break; const e2 = 2 * err; if (e2 > -dy) { err -= dy; x += sx; } if (e2 < dx) { err += dx; y += sy; } }
+  for (let n = 0; n < 400; n++) {   // 4-connected: a diagonal step gets an extra tile, so wall pieces always share a side
+    pts.push([x, y]); if (x === x1 && y === y1) break; const e2 = 2 * err, mx = e2 > -dy, my = e2 < dx;
+    if (mx && my) { if (dx >= dy) pts.push([x + sx, y]); else pts.push([x, y + sy]); }
+    if (mx) { err -= dy; x += sx; } if (my) { err += dx; y += sy; }
+  }
   return pts;
 }
 function spawnPoint(b, team) {
@@ -1953,7 +1970,7 @@ function updatePeasant(u, dt) {
     case 'deliverStart': {
       const s = nearestStore(STORE_OF[O.out], u.x, u.y, u.team);
       if (!s) { b.warn = 'Kein ' + B[STORE_OF[O.out]].name + ' vorhanden'; u.timer = 3; u.st = 'deliverWait'; return; }
-      if (storeFree(u.team, O.out) < 1) { const tp = STORE_OF[O.out]; b.warn = B[tp].name + ' ist voll'; u.timer = 3; u.st = 'deliverWait'; notify(u.team, B[tp].name + ' ist voll (' + Math.floor(storeUsed(u.team, tp)) + ' / ' + storeCap(u.team, tp) + ') – baut ein weiteres direkt daneben.', 1, STORE_VOICE[tp] || 'adv_full', 45, { x: s.x + 1, y: s.y + 1 }); return; }
+      if (storeFree(u.team, O.out) < 1) { const tp = STORE_OF[O.out]; b.warn = B[tp].name + ' ist voll'; u.timer = 3; u.st = 'deliverWait'; notify(u.team, fullText(u.team, tp), 1, STORE_VOICE[tp] || 'adv_full', 45, { x: s.x + 1, y: s.y + 1 }); return; }
       b.warn = null;
       if (!walkToStore(u, s, O.out)) { u.timer = 3; u.st = 'deliverWait'; return; }
       u.store = s; u.st = 'deliver';
@@ -2015,7 +2032,7 @@ function haulTick(u, dt) {   // idle peasants carry the starting goods from the 
       u.carry = h.r; h.st = 'toStore';
       const s = nearestStore(STORE_OF[h.r], u.x, u.y, u.team);
       const free = s ? Math.floor(storeFree(u.team, h.r)) : 0;   // take only what still fits – the rest stays in the keep
-      if (s && free < 1) notify(u.team, B[s.type].name + ' ist voll (' + Math.floor(storeUsed(u.team, s.type)) + ' / ' + storeCap(u.team, s.type) + ') – baut ein weiteres direkt daneben.', 1, STORE_VOICE[s.type] || 'adv_full', 45, { x: s.x + 1, y: s.y + 1 });
+      if (s && free < 1) notify(u.team, fullText(u.team, s.type) + ' Der Rest bleibt solange im Bergfried.', 1, null, 120);   // start goods wait safely in the keep – no alarm
       if (s && free >= 1 && free < h.n) { tm.incoming[h.r] = (tm.incoming[h.r] || 0) + h.n - free; h.n = free; }
       if (!s || free < 1 || !walkToStore(u, s, h.r)) { tm.incoming[h.r] = (tm.incoming[h.r] || 0) + h.n; u.haul = null; u.carry = null; return; }
       h.store = s;
@@ -2838,7 +2855,7 @@ function ecoTick() {   // economic victory: the first to reach the goal wins for
   G.ecoT = (G.ecoT || 0) - 1 / 30; if (G.ecoT > 0) return; G.ecoT = 1;
   const best = G.teams.filter(t => t && t.alive).sort((a, b) => wealthOf(b) - wealthOf(a))[0];
   if (!best || wealthOf(best) < CFG.ecoGoal) return;
-  notifyHumans('💰 ' + best.name + ' hat das Wirtschaftsziel von ' + CFG.ecoGoal + ' Gold-Wert erreicht!', 0);
+  notifyHumans('💰 ' + best.name + ' hat das Wirtschaftsziel von ' + CFG.ecoGoal.toLocaleString('de') + ' Gold-Wert erreicht!', 0);
   for (const t of G.teams) if (t && t.human && !t.endSent) { t.endSent = 1; sendEnd(t.id, !hostile(t.id, best.id)); }
   G.over = true;
 }
@@ -3742,45 +3759,72 @@ function drawTether(b, ghost, alpha = 1) {   // a tethering post with rope and i
   ctx.globalAlpha = 1;
   if (!ghost && (b.hp < b.maxhp || G.selB === b || G.hoverObj === b)) hpBar(c.x, c.y - 34 * z, 30, b.hp / b.maxhp, b.team);
 }
-const WALL_NB = (X, Y) => { const o = inb(X, Y) && G.occ[Y * N + X]; return o && o.kind === 'b' && WALK_Z[o.type] != null && o.type !== 'stairs' && (o.built >= 1 || o.type === 'wall' || o.type === 'lowwall') ? o : null; };
+const WALL_NB = (X, Y) => { const o = inb(X, Y) && G.occ[Y * N + X]; return o && o.kind === 'b' && WALK_Z[o.type] != null && o.type !== 'stairs' ? o : null; };
+const IS_WALL = o => o && (o.type === 'wall' || o.type === 'lowwall');
 function texQuad(im, sx, sy, sw, sh, P0, P1, P3) {   // map an image rectangle onto the parallelogram P0 (top-left), P1 (top-right), P3 (bottom-left)
   ctx.save(); ctx.transform(P1.x - P0.x, P1.y - P0.y, P3.x - P0.x, P3.y - P0.y, P0.x, P0.y); ctx.drawImage(im, sx, sy, sw, sh, 0, 0, 1.004, 1.004); ctx.restore();
 }
 function polyFill(pts, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y); ctx.closePath(); ctx.fill(); }
-function drawWallBlock(b, alpha) {   // one tile of wall: faces only where no neighbour, battlements only on open edges – corners and joints come out by themselves
+function drawWallBlock(b, alpha) {   // one tile of wall as a solid block: a side is closed unless an equal wall continues there; towers and gates get a short joining piece
   const x = b.x, y = b.y, hz = WALK_Z[b.type] || 2, low = b.type === 'lowwall', S0 = IMG.wall_stone, S1 = IMG.wall_top;
-  const P = (a, c, z) => toScreen(a, c, z), dmg = b.maxhp ? 1 - b.hp / b.maxhp : 0, hsh = (k) => hs(x * 3.1 + k, y * 1.7 - k);
+  const P = (a, c, z) => toScreen(a, c, z), dmg = b.maxhp ? 1 - b.hp / b.maxhp : 0, hsh = (k) => hs(x * 3.1 + k, y * 1.7 - k), done = b.built >= 1;
   ctx.save(); ctx.globalAlpha *= alpha;
-  const nE = WALL_NB(x + 1, y), nS = WALL_NB(x, y + 1), nN = WALL_NB(x, y - 1), nW = WALL_NB(x - 1, y);
-  const b10 = P(x + 1, y, 0), b11 = P(x + 1, y + 1, 0), b01 = P(x, y + 1, 0), t00 = P(x, y, hz), t10 = P(x + 1, y, hz), t11 = P(x + 1, y + 1, hz), t01 = P(x, y + 1, hz);
+  const nb = [WALL_NB(x, y - 1), WALL_NB(x + 1, y), WALL_NB(x, y + 1), WALL_NB(x - 1, y)];   // N E S W
+  const flush = nb.map(o => IS_WALL(o) && (WALK_Z[o.type] || 2) >= hz - .01 && (o.built >= 1) === done);   // an equal wall continues: no face, no battlements
+  const join = nb.map(o => o && !IS_WALL(o) ? .26 : 0);   // tower, gate, keep: reach into it so no gap shows beside the round body
+  const x0 = x - join[3], x1 = x + 1 + join[1], y0 = y - join[0], y1 = y + 1 + join[2];
+  const b10 = P(x1, y0, 0), b01 = P(x0, y1, 0), t00 = P(x0, y0, hz), t10 = P(x1, y0, hz), t11 = P(x1, y1, hz), t01 = P(x0, y1, hz);
   const face = (T0, T1, B0, par, shade) => {
+    const B1 = { x: T1.x + B0.x - T0.x, y: T1.y + B0.y - T0.y };
     if (S0) { const sw = S0.width / 2, sh = Math.min(S0.height, sw * hz * .9); texQuad(S0, par * sw, (S0.height - sh) * (low ? .3 : 0), sw, sh, T0, T1, B0); }
-    else polyFill([T0, T1, { x: T1.x + B0.x - T0.x, y: T1.y + B0.y - T0.y }, B0], '#c9a46a');
-    polyFill([T0, T1, { x: T1.x + B0.x - T0.x, y: T1.y + B0.y - T0.y }, B0], shade);
-    ctx.strokeStyle = 'rgba(60,40,20,.35)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(T0.x, T0.y); ctx.lineTo(T1.x, T1.y); ctx.stroke();
+    else polyFill([T0, T1, B1, B0], '#c9a46a');
+    polyFill([T0, T1, B1, B0], shade);
+    const k = .16, M0 = { x: B0.x + (T0.x - B0.x) * k, y: B0.y + (T0.y - B0.y) * k }, M1 = { x: B1.x + (T1.x - B1.x) * k, y: B1.y + (T1.y - B1.y) * k };
+    polyFill([M0, M1, B1, B0], 'rgba(50,30,10,.18)');   // darker footing
+    ctx.strokeStyle = 'rgba(60,40,20,.4)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(T0.x, T0.y); ctx.lineTo(T1.x, T1.y); ctx.stroke();
     if (dmg > .4) {   // cracks
       ctx.strokeStyle = 'rgba(40,25,12,.75)'; ctx.lineWidth = Math.max(1, 1.4 * cam.z); ctx.beginPath();
       for (let k = 0; k < (dmg > .7 ? 3 : 1); k++) { const u = .2 + hsh(k + par) * .6; let px = T0.x + (T1.x - T0.x) * u, py = T0.y + (T1.y - T0.y) * u; ctx.moveTo(px, py); for (let s = 0; s < 4; s++) { px += (hsh(k * 7 + s) - .5) * 8 * cam.z; py += (B0.y - T0.y) * .22; ctx.lineTo(px, py); } }
       ctx.stroke();
     }
   };
-  if (!nS) face(t01, t11, b01, x & 1, 'rgba(40,20,0,.10)');
-  if (!nE) face(t10, t11, b10, y & 1, 'rgba(30,15,0,.30)');
+  if (!flush[2]) face(t01, t11, b01, x & 1, 'rgba(40,20,0,.10)');
+  if (!flush[1]) face(t10, t11, b10, y & 1, 'rgba(30,15,0,.30)');
   if (S1) { const sw = S1.width / 2; texQuad(S1, (x & 1) * sw, (y & 1) * sw, sw, sw, t00, t10, t01); } else polyFill([t00, t10, t11, t01], '#d8b77c');
   polyFill([t00, t10, t11, t01], 'rgba(255,240,210,.06)');
-  // battlements on the open edges: back edges first, front edges last
-  const merlon = (ax, ay, dx, dy, nx, ny) => {   // centre on the edge, along (dx,dy), pushed inside along (nx,ny)
-    const w = .17, dep = .14, mh = low ? .35 : .5, cx = ax + nx * .08, cy = ay + ny * .08;
-    const c = [[cx - dx * w - nx * 0, cy - dy * w - ny * 0], [cx + dx * w, cy + dy * w], [cx + dx * w + nx * dep, cy + dy * w + ny * dep], [cx - dx * w + nx * dep, cy - dy * w + ny * dep]];
+  ctx.strokeStyle = 'rgba(70,45,20,.35)'; ctx.lineWidth = 1; ctx.beginPath();   // crisp outline of the walkway on the open sides
+  if (!flush[2] && !join[2]) { ctx.moveTo(t01.x, t01.y); ctx.lineTo(t11.x, t11.y); } if (!flush[1] && !join[1]) { ctx.moveTo(t10.x, t10.y); ctx.lineTo(t11.x, t11.y); } ctx.stroke();
+  // battlements only on the outer side (away from the own keep) and on wall ends; the inner side keeps a low parapet
+  const merlon = (ax, ay, dx, dy, nx, ny, mh) => {   // centre on the edge, along (dx,dy), pushed inside along (nx,ny)
+    const w = .17, dep = .14, cx = ax + nx * .08, cy = ay + ny * .08;
+    const c = [[cx - dx * w, cy - dy * w], [cx + dx * w, cy + dy * w], [cx + dx * w + nx * dep, cy + dy * w + ny * dep], [cx - dx * w + nx * dep, cy - dy * w + ny * dep]];
     const top = c.map(([a, e]) => P(a, e, hz + mh)), bot = c.map(([a, e]) => P(a, e, hz));
     const order = [[0, 1], [1, 2], [2, 3], [3, 0]].filter(([i, j]) => { const mx = (c[i][0] + c[j][0]) / 2 - (cx + nx * dep / 2), my = (c[i][1] + c[j][1]) / 2 - (cy + ny * dep / 2); return mx + my > 0; });
     for (const [i, j] of order) { const ex = c[j][0] - c[i][0], ey = c[j][1] - c[i][1], east = Math.abs(ey) > Math.abs(ex); polyFill([top[i], top[j], bot[j], bot[i]], east ? '#9a7748' : '#b48d58'); }
     polyFill(top, '#d6b47a'); ctx.strokeStyle = 'rgba(60,40,20,.35)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(top[0].x, top[0].y); for (const q of top.slice(1)) ctx.lineTo(q.x, q.y); ctx.closePath(); ctx.stroke();
   };
-  const edges = [];
-  if (!nN) edges.push([x, y, 1, 0, 0, 1, 0]); if (!nW) edges.push([x, y, 0, 1, 1, 0, 0]);
-  if (!nE) edges.push([x + 1, y, 0, 1, -1, 0, 1]); if (!nS) edges.push([x, y + 1, 1, 0, 0, -1, 1]);
-  for (const [ex, ey, dx, dy, nx, ny, front] of edges.sort((a, c) => a[6] - c[6])) for (const u of [.25, .75]) { if (dmg > .55 && hsh(u * 9 + ex) < dmg - .4) continue; merlon(ex + dx * u, ey + dy * u, dx, dy, nx, ny); }
+  const parapet = (ax, ay, dx, dy, nx, ny, L) => {   // a low continuous lip along the inner edge
+    const dep = .1, hh = .16, c = [[ax, ay], [ax + dx * L, ay + dy * L], [ax + dx * L + nx * dep, ay + dy * L + ny * dep], [ax + nx * dep, ay + ny * dep]];
+    const top = c.map(([a, e]) => P(a, e, hz + hh)), bot = c.map(([a, e]) => P(a, e, hz));
+    if (nx + ny < 0) polyFill([top[0], top[1], bot[1], bot[0]], Math.abs(dy) > Math.abs(dx) ? '#9a7748' : '#b48d58');
+    else polyFill([top[3], top[2], bot[2], bot[3]], Math.abs(dy) > Math.abs(dx) ? '#9a7748' : '#b48d58');
+    polyFill(top, '#d2ae74');
+  };
+  const tm = G.teams[b.team], kc = tm && tm.keep ? bCenter(tm.keep) : null, vx = kc ? x + .5 - kc.x : 0, vy = kc ? y + .5 - kc.y : 0, vl = Math.hypot(vx, vy) || 1;
+  const edges = [   // start, direction, inward normal, length, front?
+    [x0, y0, 1, 0, 0, 1, x1 - x0, 0], [x0, y0, 0, 1, 1, 0, y1 - y0, 0],
+    [x1, y0, 0, 1, -1, 0, y1 - y0, 1], [x0, y1, 1, 0, 0, -1, x1 - x0, 1]];
+  const side = [0, 3, 1, 2];   // edges[i] lies on side N, W, E, S
+  const mh = low ? .35 : .5, out = [];
+  for (let i = 0; i < 4; i++) {
+    const sd = side[i]; if (flush[sd] || join[sd]) continue;
+    const [ex, ey, dx, dy, nx, ny, L, front] = edges[i], outer = !kc || (-nx * vx - ny * vy) > -.3 * vl;
+    out.push([front, () => {
+      if (!outer) return parapet(ex, ey, dx, dy, nx, ny, L);
+      for (const u of L > 1.2 ? [.2, .5, .8] : [.25, .75]) { if (dmg > .55 && hsh(u * 9 + ex + ey) < dmg - .4) continue; merlon(ex + dx * u * L, ey + dy * u * L, dx, dy, nx, ny, mh); }
+    }]);
+  }
+  for (const [, f] of out.sort((a, c) => a[0] - c[0])) f();
   ctx.restore();
 }
 function drawPlateRect(name, b, alpha, flip) {   // a building picture spread over a (possibly long) footprint
@@ -3794,7 +3838,7 @@ function drawShow(b) {   // what happens on the place during a performance – d
   const cx = b.x + bw / 2, cy = b.y + bh / 2;
   if (b.type === 'bearpit') {   // the bear rests in the shade, and dances when the drum calls
     const im = IMG.bear_dance; if (!im) return; const p = toScreen(cx - .1, cy + .25), f = t >= 0 ? Math.min(15, Math.floor(t / dur * 16)) : 0;
-    sheetFrame(im, 16, f, p.x, p.y, 64 * z, false); return;
+    sheetFrame(im, 16, f, p.x, p.y, 46 * z, false); return;
   }
   if (t < 0) return;
   if (b.type === 'tilt') {   // two riders, ochre and teal, pass each other once on either side of the rail
@@ -3813,15 +3857,29 @@ function drawShow(b) {   // what happens on the place during a performance – d
     if (t > 5.5 && t < 6.5 && b.cheered !== b.showS) { b.cheered = b.showS; sfx('cheer', cx, cy, .3); }
     return;
   }
-  if (b.type === 'maypole') {   // children come from two sides, take the ribbons and dance round the pole
-    const im = IMG.child_run, crown = toScreen(cx, cy, 3.1), n = 4, dir = b.showV ? -1 : 1;
+  if (b.type === 'maypole') {   // village children walk in, each takes a ribbon, they dance round the pole and walk off again
+    const S = SHEET.peasant, crown = toScreen(cx, cy, 3.1), n = 4, dir = b.showV ? -1 : 1, hh = U.peasant.h * z * .74;
+    const pos = (i, tt) => {   // where child i is at show time tt (tiles)
+      const a0 = i * Math.PI / 2 + .4, R = 1.2, far = 3.2;
+      if (tt < 2.4) { const k = clamp(tt / 2.4, 0, 1), r = far - (far - R) * k; return [cx + Math.cos(a0) * r, cy + Math.sin(a0) * r]; }   // walk in
+      const spin = Math.min(tt, dur - 2.4) - 2.4, a = a0 + dir * spin * .95;
+      if (tt <= dur - 2.4) return [cx + Math.cos(a) * R, cy + Math.sin(a) * R];
+      const k = clamp((tt - (dur - 2.4)) / 2.4, 0, 1), r = R + (far - R) * k; return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];   // walk off
+    };
+    const kids = [];
     for (let i = 0; i < n; i++) {
-      const lag = i === 3 ? .6 : 0, enter = clamp((t - lag) / 2, 0, 1), leave = clamp((t - 10) / 2, 0, 1);
-      let a = i * Math.PI / 2 + dir * (t - lag) * 1.3; if (b.showV && t > 6) a = i * Math.PI / 2 + dir * 6 * 1.3 - (t - 6) * 1.3 * dir * 2;
-      const r = 1.15 + (1 - enter) * 2.2 + leave * 2.4, wx = cx + Math.cos(a) * r, wy = cy + Math.sin(a) * r, p = toScreen(wx, wy);
-      const fade = Math.min(enter * 1.5, 1 - leave);
-      if (enter > .6 && leave < .4) { ctx.strokeStyle = ['#c0392b', '#e8b923', '#2e6fbd', '#3c9a3f'][i]; ctx.lineWidth = 2.6 * cam.z; ctx.beginPath(); ctx.moveTo(crown.x, crown.y); ctx.lineTo(p.x, p.y - 28 * z); ctx.stroke(); }
-      if (im && fade > 0) sheetFrame(im, 8, Math.floor(G.t * 14 + i * 2), p.x, p.y, 44 * z, Math.sin(a) * dir > 0 === (Math.cos(a) > 0), fade);
+      const tt = t - i * .25; if (tt <= 0 || tt >= dur) continue;
+      const [wx, wy] = pos(i, tt), [px2, py2] = pos(i, Math.max(0, tt - .08)), mx = wx - px2, my = wy - py2;
+      const fade = Math.min(1, tt / .7, (dur - tt) / .7);
+      kids.push({ i, wx, wy, mx, my, fade, dance: tt > 2.4 && tt < dur - 2.4 });
+    }
+    kids.sort((a, c) => a.wx + a.wy - c.wx - c.wy);
+    for (const k of kids) {
+      const p = toScreen(k.wx, k.wy), sx = k.mx - k.my, sy = k.mx + k.my, up = sy < 0, im = S && (up ? S.walk_ne : S.walk_se), sh = im && (im[0] || im[4]);
+      const hop = k.dance ? Math.abs(Math.sin(G.t * 7 + k.i)) * 2.5 * z : 0;
+      if (k.dance) { ctx.strokeStyle = ['#c0392b', '#e8b923', '#2e6fbd', '#3c9a3f'][k.i]; ctx.lineWidth = 2.4 * cam.z; ctx.globalAlpha = k.fade; ctx.beginPath(); ctx.moveTo(crown.x, crown.y); ctx.quadraticCurveTo((crown.x + p.x) / 2, (crown.y + p.y - hh * .62) / 2 + 6 * z, p.x, p.y - hh * .62 - hop); ctx.stroke(); ctx.globalAlpha = 1; }
+      ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.globalAlpha = k.fade; ctx.beginPath(); ctx.ellipse(p.x, p.y + 1 * z, 7 * z, 2.6 * z, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+      if (sh) sheetFrame(sh, 8, Math.floor(G.t * 12 + k.i * 2), p.x, p.y + 2 * z - hop, hh, sx < 0, k.fade);
     }
     return;
   }
@@ -3829,7 +3887,7 @@ function drawShow(b) {   // what happens on the place during a performance – d
     const im = IMG.juggler_juggle; if (!im) return;
     const out = clamp(t / 1.5, 0, 1), back = clamp((t - 13) / 1.5, 0, 1), k = out - back;
     const p = toScreen(cx - .55 + k * .55, cy - .55 + k * .55, .35), juggling = t > 1.5 && t < 12.5;
-    sheetFrame(im, 12, juggling ? Math.floor(G.t * 9) : 0, p.x, p.y, 60 * z, false, Math.min(1, k * 2.5));
+    sheetFrame(im, 12, juggling ? Math.floor(G.t * 9) : 0, p.x, p.y, 42 * z, false, Math.min(1, k * 2.5));
   }
 }
 function drawBuilding(b, ghost, alpha) {
@@ -4069,12 +4127,14 @@ function drawCliff(x, y, dd) {
   ctx.fillStyle = 'rgba(30,15,5,.22)'; ctx.beginPath(); ctx.ellipse(p.x + w * .08, p.y - hh * .02, w * .45, w * .18, 0, 0, 7); ctx.fill();
   ctx.save(); ctx.translate(p.x, 0); if (hs(x * 3, y * 3) < .5) ctx.scale(-1, 1); ctx.drawImage(im, -w / 2, p.y - hh * .9, w, hh); ctx.restore(); ctx.globalAlpha = 1;
 }
+function nearWall(x, y) { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const o = inb(x + dx, y + dy) && G.occ[(y + dy) * N + x + dx]; if (o && o.kind === 'b' && WALK_Z[o.type] != null) return true; } return false; }
 function drawDeposit(x, y) {
   const s = hs(x, y);
   if (s > 0.55) return;
   const p = toScreen(x + .5 + (s - .3) * .4, y + .5);
   drawImg(terrainAt(x, y) === IRON ? 'ironrock' : 'rock', p.x, p.y + 6 * cam.z, TW * cam.z * (0.8 + s * .6));
 }
+const SHEET_FIX = { 'arabarcher_attack_se': [1.073,1.0,0.984],'archer_attack_se': [1.07,1.0,0.975],'assassin_attack_se': [0.925,0.988,0.981],'assassin_walk_ne': [0.94,0.972,0.981],'crossbowman_walk_ne': [1.03,0.972,0.994],'desertwarrior_attack_se': [1.079,1.0,0.966],'desertwarrior_walk_ne': [0.968,0.994,0.966],'firestarter_attack_se': [1.38,0.856,0.978],'firestarter_walk_ne': [1.017,0.956,0.978],'firethrower_attack_se': [1.142,0.903,0.966],'firethrower_walk_ne': [1.082,0.984,0.966],'horsearcher_attack_se': [1.024,1.0,0.959],'knight_attack_se': [1.138,0.919,0.984],'lord_attack_se': [1.091,1.0,0.963],'maceman_attack_se': [1.156,0.906,0.978],'monk_attack_se': [1.079,0.969,0.972],'peasant_work_se': [1.039,0.969,0.934],'peasant_walk_ne': [0.93,0.994,0.934],'pikeman_attack_se': [1.114,0.953,1.0],'pikeman_walk_ne': [1.041,0.969,1.0],'saracen_attack_se': [1.185,0.95,0.978],'slinger_attack_se': [1.07,0.988,0.984],'slinger_walk_ne': [1.037,0.947,0.984],'spearman_attack_se': [1.103,0.944,0.975],'swordsman_attack_se': [1.108,1.0,0.956],'templar_attack_se': [1.101,1.0,0.969],'templar_walk_ne': [0.977,0.994,0.969],'tunneler_work_se': [0.954,1.0,0.947],'tunneler_walk_ne': [0.951,0.981,0.947]};   // [body scale, foot line of this sheet, foot line of the walk sheet] – measured from the pictures
 function unitSheet(u) {
   const S = SHEET[u.type]; if (!S) return null;
   const team = colIdx(u.team);
@@ -4083,7 +4143,7 @@ function unitSheet(u) {
   else if (u.working && S.work_se && S.work_se[team]) { anim = 'work_se'; frame = Math.floor(G.t * 9 + u.id) % 8; }
   else { anim = u.up ? 'walk_ne' : 'walk_se'; frame = u.moving ? Math.floor(u.anim) % 8 : 0; }
   const im = (S[anim] && S[anim][team]) || (S.walk_se && (S.walk_se[team] || S.walk_se[AI_TEAM])) || (S.attack_se && S.attack_se[team]);
-  return im ? { im, frame: clamp(frame, 0, 7) } : null;
+  return im ? { im, frame: clamp(frame, 0, 7), fix: S[anim] && S[anim][team] === im ? SHEET_FIX[u.type + '_' + anim] : null } : null;
 }
 function inDragBox(u, p) {
   if (!input.drag || G.build || u.team !== ME || u.type === 'peasant') return false;
@@ -4107,9 +4167,9 @@ function gateClip(b) {   // the archway of a gate on screen: the passage lane on
 function drawDog(u, p, z) {   // a lean desert hound: painted animation if present, else drawn by hand
   const dRun = IMG.wardog_run || IMG.dog_walk, bite = IMG.wardog_attack || IMG.dog_attack, sh = u.atkT > 0 && bite ? bite : dRun;
   if (sh) {
-    const fw = sh.width / 8, fh = sh.height, hgt = 42 * z, w = hgt * fw / fh;
+    const fw = sh.width / 8, fh = sh.height, hgt = 27 * z, w = hgt * fw / fh;
     const fr = sh === bite ? Math.min(7, Math.floor((1 - u.atkT / ATK_DUR) * 8)) : u.moving ? Math.floor(G.t * 14 + u.id) % 8 : 0;
-    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 1 * z, 13 * z, 4 * z, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 1 * z, 9 * z, 3 * z, 0, 0, 7); ctx.fill();
     ctx.save(); ctx.translate(p.x, p.y + 2 * z); if (u.face < 0) ctx.scale(-1, 1); ctx.drawImage(sh, fr * fw, 0, fw, fh, -w / 2, -hgt, w, hgt); ctx.restore();
     ctx.fillStyle = myTeamCol(u.team); ctx.beginPath(); ctx.arc(p.x, p.y - hgt - 3 * z, 2.6 * z, 0, 7); ctx.fill();
     return;
@@ -4157,7 +4217,9 @@ function drawUnit(u) {
       ctx.save(); ctx.translate(p.x, p.y + 2 * z); if (u.face < 0) ctx.scale(-1, 1);
       if (u.drunk > 0) { const w = Math.sin(G.t * 2.1 + u.id) * .16 + Math.sin(G.t * 5.3 + u.id * 2) * .05; ctx.translate(Math.sin(G.t * 1.7 + u.id) * 2.5 * z, 0); ctx.rotate(w); }
       if (u.bow > 0) { const k = clamp((1.6 - u.bow - .45) / .9, 0, 1), b = Math.sin(k * Math.PI); ctx.rotate(b * .32); ctx.scale(1, 1 - b * .05); if (u.emerge > 0) ctx.globalAlpha = 1 - u.emerge / .5; }
-      ctx.drawImage(sh.im, sh.frame * fw, 0, fw, fh, -w / 2, -hgt, w, hgt); ctx.globalAlpha = 1;
+      if (sh.fix) { const [k, fa, fw0] = sh.fix, h2 = hgt * Math.min(1.25, k), w2 = h2 * fw / fh; ctx.drawImage(sh.im, sh.frame * fw, 0, fw, fh, -w2 / 2, -hgt * (1 - fw0) - fa * h2, w2, h2); }
+      else ctx.drawImage(sh.im, sh.frame * fw, 0, fw, fh, -w / 2, -hgt, w, hgt);
+      ctx.globalAlpha = 1;
       ctx.restore();
     }
   }
@@ -4387,7 +4449,7 @@ function render() {
     const front = x >= N || y >= N;   // the near (bottom) edges must never hide playable ground
     if (dd >= (front ? 6 : 3) && ((x % 4) + 4) % 4 === 0 && ((y % 4) + 4) % 4 === 0 && hs(x * 13, y * 7) < .8) list.push([x + y + 2.5, 9, x, y, dd]);   // rock massifs frame the map
   }
-  for (let y = miny; y <= maxy; y++) for (let x = minx; x <= maxx; x++) { const t = G.T[y * N + x]; if (((t === STONE || t === IRON) || (t === ROCK && hs(x * 3, y * 7) < .07)) && !(G.occ[y * N + x] && G.occ[y * N + x].kind === 'b')) list.push([x + y + .9, 2, x, y]); }
+  for (let y = miny; y <= maxy; y++) for (let x = minx; x <= maxx; x++) { const t = G.T[y * N + x]; if (((t === STONE || t === IRON) || (t === ROCK && hs(x * 3, y * 7) < .07)) && !(G.occ[y * N + x] && G.occ[y * N + x].kind === 'b') && !nearWall(x, y)) list.push([x + y + .9, 2, x, y]); }
   for (const u of G.units) {
     if (!vis(Math.floor(u.x), Math.floor(u.y))) continue;
     let dep = u.x + u.y;
@@ -5153,9 +5215,10 @@ function buildSliders() {
   const box = $('#sliders'); box.innerHTML = '';
   for (const [key, lab, min, max, step] of CFG_DEF) {
     const row = document.createElement('div'); row.className = 'sl';
-    row.innerHTML = `<span>${lab}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${CFG[key]}" data-k="${key}"><output>${CFG[key]}</output>`;
+    const show = v => +v >= 10000 ? (+v).toLocaleString('de') : v;
+    row.innerHTML = `<span>${lab}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${CFG[key]}" data-k="${key}"><output>${show(CFG[key])}</output>`;
     const inp = row.querySelector('input'), out = row.querySelector('output');
-    inp.oninput = () => { CFG[key] = +inp.value; out.textContent = inp.value; lobbyChanged(); };
+    inp.oninput = () => { CFG[key] = +inp.value; out.textContent = show(inp.value); lobbyChanged(); };
     box.appendChild(row);
   }
 }
