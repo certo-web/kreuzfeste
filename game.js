@@ -1027,6 +1027,25 @@ function walkCost(x, y, L, team, breach, climb) {
   if (hostile(o.team, team) && o.type !== 'keep') { if (climb && WALK_Z[o.type] != null) return 3; if (breach) return 12; }
   return -1;
 }
+function gateStep(x, y, nx, ny) {   // a gatehouse is crossed straight along its passage – no cutting in from the side or across the pillars
+  const a = G.occ[y * N + x], b = G.occ[ny * N + nx];
+  for (const o of [a, b]) if (o && o.kind === 'b' && GATES.includes(o.type) && (o.rot ? ny !== y : nx !== x)) return false;
+  return true;
+}
+function gateNear(path, i) {   // the gatehouse this path node lies in, or lines up with just before or after it
+  const n = path[i];
+  for (const j of [i, i - 1, i + 1]) {
+    const p = path[j]; if (!p || p[2] !== 0) continue;
+    const o = G.occ[p[1] * N + p[0]]; if (!(o && o.kind === 'b' && GATES.includes(o.type))) continue;
+    if (j === i) return o;
+    const a = o.rot ? n[1] - o.y : n[0] - o.x; if (n[2] === 0 && a >= 0 && a < o.s) return o;
+  }
+  return null;
+}
+const gateOf = (x, y) => { const o = inb(Math.floor(x), Math.floor(y)) && G.occ[Math.floor(y) * N + Math.floor(x)]; return o && o.kind === 'b' && GATES.includes(o.type) ? o : null; };
+const gateMid = o => (o.rot ? o.y : o.x) + o.s / 2 + (GATE_ARCH[o.type] || GATE_ARCH.gate)[4];   // where the archway's middle line runs (the painted arch sits a little off centre)
+const laneOff = (o, x, y) => (o.rot ? y : x) - gateMid(o);   // sideways distance from the middle of the archway
+const archDepth = (o, x, y) => (o.rot ? x - o.x : y - o.y) - o.s + (GATE_ARCH[o.type] || GATE_ARCH.gate)[3];   // < 0: behind the front facade, inside the tunnel
 function ladderAccess(team, x, y) {
   const Ls = G.ladders; if (!Ls || !Ls.length) return false;
   for (const l of Ls) if (l.team === team && Math.abs(l.wx - x) + Math.abs(l.wy - y) <= 12) return true;
@@ -1070,7 +1089,7 @@ function findPath(sx, sy, sL, goal, hx, hy, team, opt = {}) {
       if (!inb(nx, ny)) continue;
       const nk = ny * N + nx;
       const c = walkCost(nx, ny, L, team, breach, climb);
-      if (c > 0 && !(diag && L === 0 && (walkCost(x + dx, y, 0, team, breach, climb) !== 1 || walkCost(x, y + dy, 0, team, breach, climb) !== 1)))
+      if (c > 0 && (L || gateStep(x, y, nx, ny)) && !(diag && L === 0 && (walkCost(x + dx, y, 0, team, breach, climb) !== 1 || walkCost(x, y + dy, 0, team, breach, climb) !== 1)))
         relax(L * NN + nk, g[cur] + c * (diag ? 1.414 : 1), nx, ny);
       if (ground || diag) continue;
       if (L === 0 && isLink(nx, ny, team)) relax(NN + nk, g[cur] + 1.5, nx, ny);
@@ -1144,7 +1163,9 @@ function moveAlong(u, dt) {
     if (c > 1 && o && o.kind === 'b' && hostile(o.team, u.team) && !(climb && WALK_Z[o.type] != null)) return o;
   } else if (walkCost(tx, ty, 1, u.team) < 0) { u.path = null; return 'blocked'; }
   if (L === 0 && G.wear && u.type !== 'ox') { const k = ty * N + tx, v = G.wear[k], nv = Math.min(1, v + dt * .012); G.wear[k] = nv; if ((nv * 5 | 0) !== (v * 5 | 0)) (G.wearDirty || (G.wearDirty = new Set())).add(((tx / CH) | 0) + ',' + ((ty / CH) | 0)); }
-  const nd = u.path[u.pi], gx = nd[3] ?? tx + .5, gy = nd[4] ?? ty + .5, dx = gx - u.x, dy = gy - u.y, d = Math.hypot(dx, dy);   // the last node may carry an exact standing spot
+  const nd = u.path[u.pi]; let gx = nd[3] ?? tx + .5, gy = nd[4] ?? ty + .5;   // the last node may carry an exact standing spot
+  const gq = L === 0 && nd[3] == null && gateNear(u.path, u.pi); if (gq) { if (gq.rot) gy = gateMid(gq); else gx = gateMid(gq); }   // through a gate: right down the middle of the archway, from the step before to the step after
+  const dx = gx - u.x, dy = gy - u.y, d = Math.hypot(dx, dy);
   const climbing = U[u.type].climb && L === 0 && o && o.kind === 'b' && WALK_Z[o.type] != null && u.z < WALK_Z[o.type] - .25;
   const sp = U[u.type].speed * dt * (L === 1 ? .85 : 1) * (u.sick > 0 ? .7 : 1) * (u.drunk > 0 ? .6 : 1) * (climbing ? .22 : 1);
   if (L !== u.L && !u.inKeep && ((o && o.kind === 'b' && o.type === 'keep') || (G.occ[Math.floor(u.y) * N + Math.floor(u.x)] || {}).type === 'keep')) { u.inKeep = 1.1; u.x = gx; u.y = gy; }   // through the door: unseen for a moment, then on top (or back out)
@@ -1680,7 +1701,10 @@ function separate(dt) {
     });
   }
 }
-function canStand(x, y, u) { return walkCost(Math.floor(x), Math.floor(y), u.L, u.team, false) > 0; }
+function canStand(x, y, u) {
+  if (walkCost(Math.floor(x), Math.floor(y), u.L, u.team, false) <= 0) return false;
+  const g = !u.L && gateOf(x, y); return !g || Math.abs(laneOff(g, x, y)) <= (g.s >= 3 ? .3 : .16);   // nobody is shoved into the gate's pillars
+}
 
 // ================================================================ fire, oil, plague
 function impact(p) {
@@ -3419,7 +3443,7 @@ function onClientData(d) {
   }
 }
 const PK = ['arrow', 'stone', 'fire', 'oil', 'cow'];
-const PROTO = 11;
+const PROTO = 12;
 function takeSnapshot(d) {
   if (d.seq != null && d.seq <= (NET.lastSeq ?? -1)) return;               // stale or duplicate
   if (!G.gotFull && !(d.b && d.tr)) return;                                // wait for the first complete snapshot
@@ -4469,16 +4493,13 @@ function selRing(x, y, rx, ry, col, dark) {   // ground ring: dark rim with a br
   ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7);
   ctx.lineWidth = 3.4; ctx.strokeStyle = dark; ctx.stroke(); ctx.lineWidth = 1.6; ctx.strokeStyle = col; ctx.stroke();
 }
-function gateClip(b) {   // the archway of a gate on screen: the passage lane on the ground, raised to the height of the arch
-  const s = b.s, c = s / 2, hw = s >= 3 ? .62 : .78, z = cam.z, archH = (s >= 3 ? 2.3 : 1.9) * TH * z;
-  const pts = b.rot ? [[b.x, b.y + c - hw], [b.x + s, b.y + c - hw], [b.x + s, b.y + c + hw], [b.x, b.y + c + hw]] : [[b.x + c - hw, b.y], [b.x + c + hw, b.y], [b.x + c + hw, b.y + s], [b.x + c - hw, b.y + s]];
-  const sc = pts.map(([x, y]) => toScreen(x, y)), all = [...sc, ...sc.map(p => ({ x: p.x, y: p.y - archH }))].sort((a, b) => a.x - b.x || a.y - b.y);
-  const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x), lo = [], up = [];
-  for (const p of all) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
-  for (const p of all.slice().reverse()) { while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
-  const hull = lo.slice(0, -1).concat(up.slice(0, -1));
-  ctx.beginPath(); ctx.moveTo(hull[0].x, hull[0].y); for (const p of hull.slice(1)) ctx.lineTo(p.x, p.y); ctx.closePath(); ctx.clip();
+function gateClip(b) {   // the arch in the gatehouse's front facade on screen – a unit in the tunnel is seen only through it
+  const [aw, sp, ap, ins] = GATE_ARCH[b.type] || GATE_ARCH.gate, m = gateMid(b), f = (b.rot ? b.x : b.y) + b.s - ins, T = TH * cam.z;
+  const [p, q] = (b.rot ? [[f, m + aw], [f, m - aw]] : [[m - aw, f], [m + aw, f]]).map(([x, y]) => toScreen(x, y)), mx = (p.x + q.x) / 2, my = (p.y + q.y) / 2;
+  ctx.beginPath(); ctx.moveTo(p.x, p.y + 8 * cam.z); ctx.lineTo(q.x, q.y + 8 * cam.z); ctx.lineTo(q.x, q.y - sp * T);
+  ctx.quadraticCurveTo(mx + (q.x - mx) * .55, my - ap * T * 1.08, mx, my - ap * T); ctx.quadraticCurveTo(mx + (p.x - mx) * .55, my - ap * T * 1.08, p.x, p.y - sp * T); ctx.closePath(); ctx.clip();
 }
+const GATE_ARCH = { gate: [.37, 1.25, 1.55, .5, .2], biggate: [.82, 1.45, 2.25, .55, .36] };   // half width, spring and apex height (tile heights), set-back of the facade, sideways offset of the painted arch
 function drawDog(u, p, z) {   // a lean desert hound: painted animation if present, else drawn by hand
   const dRun = IMG.wardog_run || IMG.dog_walk, bite = IMG.wardog_attack || IMG.dog_attack, sh = u.atkT > 0 && bite ? bite : dRun;
   if (sh) {
@@ -4791,7 +4812,7 @@ function render() {
     if (!vis(Math.floor(u.x), Math.floor(u.y))) continue;
     let dep = u.x + u.y;
     if (u.L === 1 || u.z > .3) { const ob = G.occ[Math.floor(u.y) * N + Math.floor(u.x)]; if (ob && ob.kind === 'b') dep = Math.max(dep, ob.x + ob.y + 2 * ob.s - 1.15 + (u.x + u.y) * .001); }
-    else { const ob = G.occ[Math.floor(u.y) * N + Math.floor(u.x)]; if (ob && ob.kind === 'b' && GATES.includes(ob.type)) { u.inGate = null; dep = ob.x + ob.y + 2 * ob.s - 1.25 + (u.x + u.y) * .001; } else u.inGate = null; }   // in the passage: drawn before the gatehouse, so the arch hides it and it reappears on the far side
+    else { const ob = gateOf(u.x, u.y); if (ob && ob.built >= 1) { u.inGate = archDepth(ob, u.x, u.y) < 0 ? ob : null; dep = ob.x + ob.y + 2 * ob.s - 1.2 + .01 + (u.x + u.y - ob.x - ob.y) * .001; } else u.inGate = null; }   // in the passage: drawn after the gatehouse but only inside its arch – it vanishes into the tunnel and steps out of the far side
     list.push([dep, 3, u]);
   }
   for (const f of G.fx) if (f.type === 'corpse') list.push([f.x + f.y - .5, 4, f]);
