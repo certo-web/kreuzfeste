@@ -213,3 +213,16 @@ Stelle beschießen (Taste A oder Knopf mit Bogen und Zielkreuz): Schützen, Feue
   Turmgeschütze schießen auf einen frei gewählten Punkt – auch ohne sichtbaren Feind – bis Ihr einen neuen Befehl gebt.
   Liegt der Punkt außer Reichweite, rücken sie heran. Ein rotes Zielkreuz zeigt den Punkt, solange die Truppe gewählt ist.
 Neue Pfeil-Klänge: drei verschiedene Bogenschüsse und ein eigener Armbrust-Schuss.
+Speichern: Spielstände liegen jetzt in der Browser-Datenbank (IndexedDB, gepackt) statt im kleinen 5-MB-Speicher –
+  „zu wenig Speicherplatz“ sollte nicht mehr vorkommen. Alte Spielstände werden beim Start automatisch umgezogen.
+Burg geschlossen? Im Fenster „Dein Volk“ steht „Burg: geschlossen ✓“ oder „noch offen“ mit Knopf „Lücke zeigen“
+  (springt zur offenen Stelle und markiert sie rot). Der Berater meldet weiterhin, wenn die Burg zu oder wieder offen ist.
+Bergfried: hinauf geht es nur durch die Tür – die Figur verschwindet kurz im Turm und erscheint oben (auch wieder hinab).
+  Auch feindliche Krieger können so auf den Bergfried stürmen.
+Leitern: stehen gerade an der Mauerseite, unten auf dem Boden und oben an der Mauerkante angelehnt.
+Neue Mauer auf einer eingestürzten Stelle: der alte Schutt verschwindet sofort.
+Palmen wachsen nach: dort, wo früher Palmen standen und neben lebenden Palmen, langsam als Setzling
+  (etwa 2,5 Minuten bis fällbar), nie auf bebautem Boden.
+Sammelfahnen lassen sich auf Mauern, Türme und Torhäuser setzen – die Fahne greift die Mauerkrone unter dem Mauszeiger.
+Taktik-Leiste: etwas breiter mit Namen und Zustand neben jedem Symbol, Ladebalken mit „lädt · +1 Punkt je 2 s“;
+  Klick-Klang beim Darüberfahren und ein Ton, wenn eine Aktion bereit wird.

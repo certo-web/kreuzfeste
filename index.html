@@ -103,32 +103,32 @@ canvas#view{position:fixed;inset:0;display:block}
 #logList small{opacity:.6;margin-right:4px}
 #logList i{opacity:.7}
 @keyframes msgIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
-#tactics{position:fixed;right:0;top:50px;z-index:6;width:62px;padding:6px 5px 7px 6px;border-radius:9px 0 0 9px;display:flex;flex-direction:column;gap:4px;color:#fbe9c0;box-shadow:-3px 3px 10px rgba(0,0,0,.45)}
-#tactics .thead{font:800 15px Cinzel,serif;color:#ffd36a;text-align:center;text-shadow:0 1px 2px #000;line-height:1}
-#tactics .tcols{display:flex;gap:4px;align-items:stretch}
-#tactics .vbar{position:relative;width:7px;flex:0 0 7px;background:#1a0f06;border-radius:4px;box-shadow:inset 0 0 0 1px #9a6f2a;overflow:hidden}
-#tactics .vbar i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(0deg,#c8562a,#ffd36a);transition:height .4s}
-#tactics .vbar em{position:absolute;left:0;right:0;height:1px;background:rgba(255,240,200,.5)}
-#tactics .tlist{flex:1;display:flex;flex-direction:column;gap:3px;align-items:center}
-#tactics .tg{width:100%;height:0;border-top:1px solid rgba(232,199,102,.45);margin:2px 0}
-#tactics .tg:first-child{display:none}
-#tactics .tac{position:relative;width:42px;height:42px;padding:0;border:0;border-radius:6px;background:none;cursor:url(assets/ui/cur_ptr.png) 1 1,pointer;display:block}
-#tactics .tac img{width:42px;height:42px;border-radius:6px;display:block;transition:filter .2s}
-#tactics .tac.locked img{filter:grayscale(.85) brightness(.55)}
-#tactics .tac.locked::before{content:"";position:absolute;inset:0;border-radius:6px;background:conic-gradient(rgba(255,211,106,.0) var(--p),rgba(0,0,0,.35) 0);pointer-events:none}
-#tactics .tac.ready{box-shadow:0 0 0 2px #e8c766,0 0 6px rgba(255,211,106,.6)}
-#tactics .tac.on{box-shadow:0 0 0 3px #fff2c0,0 0 10px #ffd36a}
-#tactics .tac:hover img{filter:brightness(1.18)}
-#tactics .tac.locked:hover img{filter:grayscale(.6) brightness(.75)}
-#tactics .tac .cost{position:absolute;right:-3px;top:-3px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:#e8c766;color:#2a1806;font:800 10.5px/16px "Alegreya Sans";box-shadow:0 1px 2px #000}
-#tactics .tac.locked .cost{background:#6b5236;color:#e9dcc4}
-#tactics .tac small{position:absolute;left:0;right:0;bottom:1px;font:800 10.5px "Alegreya Sans";color:#fff;text-shadow:0 0 3px #000,0 0 2px #000;text-align:center}
-#tactics .tac .tip{display:none;position:absolute;right:52px;top:-2px;width:210px;padding:7px 9px;border-radius:7px;background:rgba(30,18,8,.94);box-shadow:0 0 0 1px #9a6f2a,0 4px 12px rgba(0,0,0,.5);font:600 12.5px/1.3 "Alegreya Sans";color:#f3e2c0;text-align:left;white-space:normal;z-index:10;pointer-events:none}
+#tactics{position:fixed;right:0;top:50px;z-index:6;width:168px;padding:7px 7px 8px;border-radius:9px 0 0 9px;display:flex;flex-direction:column;gap:3px;color:#fbe9c0;box-shadow:-3px 3px 10px rgba(0,0,0,.45)}
+#tactics .thead{display:flex;justify-content:space-between;align-items:baseline;font:700 14px Cinzel,serif}#tactics .thead span{font:800 14px "Alegreya Sans";color:#ffd36a}
+#tactics .hbar{position:relative;height:11px;background:#1a0f06;border-radius:6px;box-shadow:inset 0 0 0 1px #9a6f2a;overflow:hidden}
+#tactics .hbar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#c8562a,#ffd36a);transition:width .4s}
+#tactics .hbar em{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,240,200,.5)}
+#tactics .tsub{font:600 11px "Alegreya Sans";color:#d9c39a;text-align:right;margin-top:-1px}
+#tactics .tlist{display:flex;flex-direction:column;gap:3px}
+#tactics .tg{font:700 10.5px Cinzel,serif;letter-spacing:.06em;color:#e8c766;margin:3px 0 0;border-bottom:1px solid rgba(232,199,102,.35)}
+#tactics .tac{position:relative;display:flex;align-items:center;gap:6px;width:100%;padding:2px 4px 2px 2px;border:1px solid #1a0f06;border-radius:6px;background:linear-gradient(#5e3c1f,#3a2412);cursor:url(assets/ui/cur_ptr.png) 1 1,pointer;text-align:left;color:#fbe9c0}
+#tactics .tac img{width:34px;height:34px;border-radius:5px;flex:0 0 34px;transition:filter .2s}
+#tactics .tac .nm{display:flex;flex-direction:column;min-width:0;line-height:1.1}
+#tactics .tac .nm b{font:700 12.5px "Alegreya Sans";white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tactics .tac .nm em{font:600 10.5px "Alegreya Sans";font-style:normal;color:#d9b9a0;white-space:nowrap}
+#tactics .tac .nm em.ok{color:#ffd36a}
+#tactics .tac::after{content:"";position:absolute;left:0;bottom:0;height:2px;width:var(--p);background:#ffd36a;opacity:.75;border-radius:0 0 0 6px}
+#tactics .tac.locked{background:linear-gradient(#45301d,#2b1c0f)}
+#tactics .tac.locked img{filter:grayscale(.8) brightness(.6)}
+#tactics .tac.ready{border-color:#e8c766;box-shadow:inset 0 0 0 1px rgba(255,211,106,.45)}
+#tactics .tac.on{box-shadow:0 0 0 2px #fff2c0,0 0 10px #ffd36a}
+#tactics .tac:hover{filter:brightness(1.15)}
+#tactics .tac .tip{display:none;position:absolute;right:calc(100% + 10px);top:-2px;width:220px;padding:7px 9px;border-radius:7px;background:rgba(30,18,8,.95);box-shadow:0 0 0 1px #9a6f2a,0 4px 12px rgba(0,0,0,.5);font:600 12.5px/1.3 "Alegreya Sans";color:#f3e2c0;white-space:normal;z-index:10;pointer-events:none}
 #tactics .tac .tip b{font:700 14px Cinzel,serif;color:#ffd36a}#tactics .tac .tip em{font-style:normal;font-size:11px;color:#c9b38c}#tactics .tac .tip i{font-style:normal;color:#ffd36a}
 #tactics .tac:hover .tip{display:block}
 #tactics .tac.flash{animation:tacflash 1.2s ease-out}
-@keyframes tacflash{0%{box-shadow:0 0 0 0 rgba(255,211,106,.95)}40%{box-shadow:0 0 14px 5px rgba(255,211,106,.75)}100%{box-shadow:0 0 0 2px #e8c766}}
-#tactics .tnote{text-align:center;font-size:15px}
+@keyframes tacflash{0%{box-shadow:0 0 0 0 rgba(255,211,106,.95)}40%{box-shadow:0 0 14px 5px rgba(255,211,106,.75)}100%{box-shadow:inset 0 0 0 1px rgba(255,211,106,.45)}}
+#tactics .tnote{font:600 11px "Alegreya Sans";color:#e8d2a6;line-height:1.2}
 #extremeOpts{display:flex;gap:12px;flex-wrap:wrap;margin:2px 0 4px 22px;font-size:13px}
 .endstats{max-width:760px;text-align:center}
 .endstats table{width:100%;border-collapse:collapse;margin-top:6px}
@@ -496,7 +496,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=94"></script>
-<script src="editor.js?v=94"></script>
+<script src="game.js?v=95"></script>
+<script src="editor.js?v=95"></script>
 </body>
 </html>
