@@ -103,12 +103,28 @@ canvas#view{position:fixed;inset:0;display:block}
 #logList small{opacity:.6;margin-right:4px}
 #logList i{opacity:.7}
 @keyframes msgIn{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
-#tactics{position:fixed;right:10px;top:60px;z-index:6;width:150px;padding:8px;border-radius:8px;display:flex;flex-direction:column;gap:5px;align-items:stretch;color:#fbe9c0;text-align:center}
-#tactics .thead{display:flex;justify-content:space-between;align-items:baseline;font:700 13px Cinzel,serif}#tactics .thead span{font-size:12px;opacity:.85}
-#tactics .tbar{height:10px;width:100%;margin:0 0 3px;background:#1a0f06;border-radius:5px;overflow:hidden;box-shadow:inset 0 0 0 1px #9a6f2a}
-#tactics .tbar i{display:block;height:100%;background:linear-gradient(90deg,#c8562a,#ffd36a)}
-#tactics .tac{display:flex;justify-content:space-between;align-items:center;gap:6px;font:700 13px "Alegreya Sans",sans-serif;letter-spacing:0;text-transform:none;padding:5px 7px;white-space:nowrap;position:relative;overflow:hidden}#tactics .tac span{overflow:hidden;text-overflow:ellipsis}#tactics .tac::after{content:"";position:absolute;left:0;bottom:0;height:3px;width:var(--p);background:#ffd36a;opacity:.85}#tactics .tac.ready{box-shadow:0 0 6px #ffd36a}#tactics .tac:disabled{opacity:.75}
-#tactics .tac small{opacity:.8}
+#tactics{position:fixed;right:10px;top:60px;z-index:6;width:178px;padding:8px 8px 9px;border-radius:8px;display:flex;flex-direction:column;gap:5px;color:#fbe9c0}
+#tactics .thead{display:flex;justify-content:space-between;align-items:baseline;font:700 14px Cinzel,serif}#tactics .thead span{font:700 13px "Alegreya Sans";color:#ffd36a}
+#tactics .tcols{display:flex;gap:7px;align-items:stretch}
+#tactics .vbar{position:relative;width:13px;flex:0 0 13px;background:#1a0f06;border-radius:7px;box-shadow:inset 0 0 0 1px #9a6f2a;overflow:hidden}
+#tactics .vbar i{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(0deg,#c8562a,#ffd36a);transition:height .4s}
+#tactics .vbar em{position:absolute;left:0;right:0;height:1px;background:rgba(255,240,200,.55)}
+#tactics .tlist{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}
+#tactics .tg{font:700 10.5px Cinzel,serif;letter-spacing:.06em;color:#e8c766;margin:4px 0 0;text-align:left;border-bottom:1px solid rgba(232,199,102,.35)}
+#tactics .tg:first-child{margin-top:0}
+#tactics .tac{display:flex;justify-content:space-between;align-items:center;gap:4px;font:700 12.5px "Alegreya Sans",sans-serif;padding:3px 6px;white-space:nowrap;position:relative;overflow:hidden;border-radius:5px;cursor:url(assets/ui/cur_ptr.png) 1 1,pointer;color:#fbe9c0;background:linear-gradient(#5e3c1f,#3a2412);border:1px solid #1a0f06;text-align:left}
+#tactics .tac span{overflow:hidden;text-overflow:ellipsis}
+#tactics .tac::after{content:"";position:absolute;left:0;bottom:0;height:2px;width:var(--p);background:#ffd36a;opacity:.7}
+#tactics .tac.locked{color:#cbb48e;background:linear-gradient(#4a3420,#2e1e10)}
+#tactics .tac.locked small{font:600 10.5px "Alegreya Sans";color:#e9b9a0}
+#tactics .tac.ready{border-color:#e8c766;box-shadow:inset 0 0 0 1px rgba(255,211,106,.5)}
+#tactics .tac.ready .cost{display:inline-block;min-width:20px;padding:0 4px;border-radius:9px;background:#e8c766;color:#2a1806;font:800 11px "Alegreya Sans";text-align:center}
+#tactics .tac.on{background:linear-gradient(#8a5a26,#5e3c1f);box-shadow:0 0 0 2px #ffd36a}
+#tactics .tac:hover{filter:brightness(1.15)}
+#tactics .tac.flash{animation:tacflash 1.2s ease-out}
+@keyframes tacflash{0%{box-shadow:0 0 0 0 rgba(255,211,106,.95)}40%{box-shadow:0 0 12px 4px rgba(255,211,106,.7)}100%{box-shadow:inset 0 0 0 1px rgba(255,211,106,.5)}}
+#tactics .tnote{font:600 11px "Alegreya Sans";color:#e8d2a6;line-height:1.2}
+#extremeOpts{display:flex;gap:12px;flex-wrap:wrap;margin:2px 0 4px 22px;font-size:13px}
 .endstats{max-width:760px;text-align:center}
 .endstats table{width:100%;border-collapse:collapse;margin-top:6px}
 .endstats td,.endstats th{padding:4px 6px;border-bottom:1px solid rgba(90,60,30,.25)}
@@ -421,6 +437,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
       <div class="srow" style="margin:4px 0">Kartengröße <select id="cfgSize"></select></div>
       <div class="srow" style="margin:4px 0">Spielmodus <select id="cfgMode" title="Eroberung: Burgherr fällt = besiegt. Wirtschaftssieg: wer zuerst das Wirtschaftsziel (Gold + Warenwert) erreicht, gewinnt – Angriffe bleiben erlaubt (mit Friedenszeit: erst Aufbau, dann Schlacht)."><option value="conquest">Eroberung</option><option value="eco">Wirtschaftssieg</option></select></div>
       <label class="chk"><input type="checkbox" id="cfgExtreme"> <b>Extreme</b>: riesige Heere, Katapulte ab der 2. Welle</label>
+      <div id="extremeOpts" style="display:none"><label class="chk"><input type="checkbox" id="cfgTac" checked> Taktik-Leiste</label><label class="chk"><input type="checkbox" id="cfgOutp" checked> Außenposten</label><span class="m">In der Friedenszeit sammeln sich Punkte; Aufgebot, Feldhilfe und Außenposten starten erst danach.</span></div>
       <div class="startcfg">
       <h3 style="margin-top:10px">Startbedingungen</h3>
       <div class="presets"><button class="btn" data-p="classic">Klassisch</button><button class="btn" data-p="rich">Reicher Start</button><button class="btn" data-p="war">Kriegsherr</button><button class="btn" data-p="extreme">Extreme</button></div>
@@ -474,7 +491,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=91"></script>
-<script src="editor.js?v=91"></script>
+<script src="game.js?v=92"></script>
+<script src="editor.js?v=92"></script>
 </body>
 </html>

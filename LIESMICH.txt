@@ -191,3 +191,17 @@ Mauern (V12, erster Schritt): Schlagschatten auf dem Boden und Kontaktschatten a
   Höhe), ungültige Felder rot umrandet.
 Torhaus: Figuren in der Durchfahrt verschwinden hinter dem Bogen und tauchen auf der anderen Seite wieder auf.
 Treppen: aus Stufen gebaut (helle Trittfläche, dunkle Stirnseite), steigen zur Mauer hin an; oberste Stufe auf Wehrganghöhe.
+Taktik-Leiste (Extreme, V13): eine gemeinsame Ladung bis 100 Punkte (1 Punkt je 2 Sekunden, voll nach 200 s, kein Ansparen
+  darüber hinaus). Drei Gruppen:
+  Versorgung – Feldpflege (20): eigene Verletzte im Umkreis 4 bekommen 35 % zurück · Schatzkammer (55): 300/450/600 Gold.
+  Aufgebot – Stadtwache (25): 8 Lanzenträger · Bautrupp (35): 4 Ingenieure · Burggefolge (45): 6 Streitkolbenkämpfer ·
+    Reiterreserve (75): 4 Ritter – jeweils auf freie Plätze bis 8 Felder um den Bergfried; wahlweise weiter zur Sammelfahne.
+  Feldhilfe – Pfeilhagel (15) · Steinhagel (100), Wirkung 1,5 s nach der Markierung; Burgherren bleiben verschont.
+  Nur die jeweiligen Kosten werden abgezogen – mit voller Leiste gehen mehrere günstige Aktionen nacheinander.
+  Gesperrte Aktionen zeigen fehlende Punkte und Restzeit; beim Freiwerden leuchten sie kurz auf.
+  Beim Zielen: Vorschau (Kreis, betroffene Truppen bzw. Aufstellplätze), Guthaben vorher → nachher, klarer Grund bei
+  ungültigem Ziel – dann wird nichts abgebucht. Aktion wechseln ist kostenlos, Rechtsklick/Esc bricht ab, die
+  Truppenauswahl bleibt. Jede Aktion hat einen eigenen Klick-Klang.
+  Friedenszeit: Punkte sammeln sich, Aufgebot und Feldhilfe erst danach. In der Lobby lassen sich Taktik-Leiste und
+  Außenposten bei Extreme getrennt ein- und ausschalten.
+Bau-Cursor: steht die Maus über der Leiste oder einem Fenster, erscheint kein Gebäudeumriss und kein „hier kann man nicht bauen“ mehr.
