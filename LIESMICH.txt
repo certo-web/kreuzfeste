@@ -264,3 +264,12 @@ Mehrspieler – wieder hinein nach Absturz oder Neuladen:
     mit dem letzten Stand weiter, unter demselben Code. Die Mitspieler versuchen von selbst, sich neu zu verbinden, und das
     Spiel wartet bis zu einer Minute, bis alle wieder da sind.
   - Den Link kann man auch Freunden schicken: Er füllt den Code beim Beitreten aus.
+Mehrspieler robuster:
+  - Ein Fehler in einem einzelnen Bild, einer Nachricht oder einem Befehl hält das Spiel nicht mehr an – er wird
+    abgefangen, das Spiel läuft weiter (vorher konnte das Bild einfrieren).
+  - Kaputte oder fremde Daten vom Host werden still verworfen; das nächste gute Bild stellt alles wieder her.
+  - Langsame Leitung: Der Host schickt dann weniger Bilder statt die Leitung zu verstopfen; Meldungen, Töne und das
+    Spielende gehen dabei nie verloren.
+  - Bleibt eine alte, tote Verbindung „offen“, kommt der Mitspieler trotzdem sofort wieder hinein (die alte wird getrennt).
+  - Befehle ohne Verbindung: Hinweis „Keine Verbindung zum Host“ statt stillem Verschlucken.
+  - Getestet: 4000 zufällige und kaputte Befehle, beschädigte Spielbilder, verstopfte Leitung, Wiederbeitritt.

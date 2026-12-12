@@ -2304,8 +2304,11 @@ function economyTick(tm, dt) {
 
 // ================================================================ commands (all player actions go through exec)
 function issue(cmd) {
-  if (NET.mode === 'client') { if (NET.host && NET.host.open) NET.host.send({ t: 'cmd', c: cmd, cid: (NET.cid = (NET.cid || 0) + 1) }); }
-  else exec(ME, cmd);
+  if (NET.mode === 'client') {
+    if (NET.host && NET.host.open) { try { NET.host.send({ t: 'cmd', c: cmd, cid: (NET.cid = (NET.cid || 0) + 1) }); } catch (e) { reportErr('send command', e); } }
+    else if (performance.now() - (NET.noLineT || 0) > 4000) { NET.noLineT = performance.now(); msg('Keine Verbindung zum Host – der Befehl kam nicht an. Es wird neu verbunden …', 1); }
+  }
+  else { try { exec(ME, cmd); } catch (e) { reportErr('command ' + (cmd && cmd.k), e); } }
 }
 function byIds(team, ids) { const set = new Set(ids || []); return G.units.filter(u => set.has(u.id) && u.team === team); }
 function bById(id) { return G.buildings.find(b => b.id === id); }
@@ -3396,6 +3399,7 @@ function hostListen(code, onOpen, tries = 0) {   // the host answers under 'kreu
     netStatus('Fehler: ' + e.type);
   });
   p.on('connection', conn => {
+    conn.on('error', e => reportErr('connection', e));
     conn.on('data', d => onHostData(conn, d));
     conn.on('close', () => {
       const i = NET.conns.indexOf(conn); if (i >= 0) NET.conns.splice(i, 1);
@@ -3453,7 +3457,9 @@ setInterval(() => {   // a restored host carries on once all players are back
   if (back || performance.now() > G.resumeUntil) { G.resumeUntil = 0; netBanner(null); setSpeed(G.lastSpeed || 1); msg(back ? 'Alle sind wieder da – weiter geht\'s!' : 'Nicht alle Mitspieler sind zurück – das Spiel läuft weiter. Sie können jederzeit mit dem Code wieder beitreten.', !back); }
 }, 1500);
 function broadcastLobby() { for (const c of NET.conns) if (c.open) c.send({ t: 'lobby', players: NET.players.map(p => ({ name: p.name })), cfg: CFG, you: NET.players.findIndex(p => p.id === c.peer) }); }
-function onHostData(conn, d) {
+function onHostData(conn, d) { try { onHostData0(conn, d); } catch (e) { reportErr('host message', e); } }
+function onHostData0(conn, d) {
+  if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { return; } }
   if (!d || typeof d !== 'object') return;
   if (d.t === 'hello') {
     if (G) {   // the match is running: someone who lost the connection may come back to his castle
@@ -3492,6 +3498,7 @@ function clientConnect(code) {
     const c = p.connect('kreuzfeste-' + code, { reliable: true }); NET.host = c;
     c.on('open', () => { c.send({ t: 'hello', proto: PROTO, name: $('#pname').value || 'Spieler' }); NET.lastRx = performance.now(); netSessSave(); if (!NET.rejoin) netStatus('Verbunden. Warte, bis der Host startet …'); });
     c.on('data', onClientData);
+    c.on('error', e => reportErr('connection', e));
     c.on('close', () => { if (NET.host !== c) return; if (G && G.teams && !G.over) startRejoin(); else { msg('Verbindung zum Host getrennt.', 1); netStatus('Verbindung getrennt.'); } });
   });
 }
@@ -3504,8 +3511,8 @@ function startRejoin() {   // lost the host in a running match: keep knocking un
 setInterval(() => {   // no news from the host for a while: the line is dead even if nobody said so
   if (NET.mode === 'client' && G && G.teams && !G.over && !NET.rejoin && NET.lastRx && performance.now() - NET.lastRx > 10000) startRejoin();
 }, 2000);
-function onClientData(d) {
-  NET.lastRx = performance.now();
+function onClientData(d) { NET.lastRx = performance.now(); try { onClientData0(d); } catch (e) { reportErr('client message', e); } }
+function onClientData0(d) {
   if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { return; } }
   if (!d || typeof d !== 'object') return;
   if (d.t === 'reject') { netStatus(d.why); if (NET.rejoin) { NET.rejoin = false; netBanner(d.why); } return; }
@@ -3522,8 +3529,9 @@ const PROTO = 13;
 function takeSnapshot(d) {
   if (d.seq != null && d.seq <= (NET.lastSeq ?? -1)) return;               // stale or duplicate
   if (!G.gotFull && !(d.b && d.tr)) return;                                // wait for the first complete snapshot
-  NET.lastSeq = d.seq ?? NET.lastSeq; if (d.b && d.tr) G.gotFull = true;
-  applySnapshot(d);
+  NET.lastSeq = d.seq ?? NET.lastSeq;
+  for (const e of d.ev || []) safeRun('event', () => netEv(e));   // events first: a sound, a note or the end of the match must never get lost
+  try { applySnapshot(d); if (d.b && d.tr) G.gotFull = true; } catch (e) { reportErr('snapshot', e); }
 }
 function encodeSnap(full, trees = full) {
   const s = { t: 's', time: G.t, rt: Math.round(performance.now()), sp: G.speed, seq: (NET.seq = (NET.seq || 0) + 1), mid: NET.matchId, wait: G.netWait ? 1 : 0 };
@@ -3545,6 +3553,9 @@ function encodeSnap(full, trees = full) {
   s.tm = G.teams.map(t => t && { stats: t.stats, charge: t.charge, res: t.res, pop: t.pop, ration: t.ration, tax: t.tax, month: t.month, monthT: t.monthT, alive: t.alive, per: t.per, flags: t.human ? t.flags : null, rass: t.human ? t.rass : null, peas: peasants(t.id).length, idle: peasants(t.id).filter(p => !p.job).length, housing: housing(t.id), lordId: t.lord && t.lord.id, keepId: t.keep && t.keep.id, campfire: t.campfire, fx: t.human ? popEffects(t.id) : null, name: t.name, alliance: t.alliance, human: t.human, slot: t.slot, ai: t.ai, color: t.color, lk: t.lk, ff: t.human ? ffOf(t.id) : 0, aiWaveT: t.aiS ? t.aiS.waveT : null, aiWave: t.aiS ? t.aiS.wave : null });
   return s;
 }
+function netBusy(c) {   // bytes still waiting in this player's line
+  try { const dc = c.dataChannel || c._dc; return (dc && dc.bufferedAmount > 512 * 1024) || (c.bufferSize || 0) > 40 || (c._buffer && c._buffer.length > 40); } catch (e) { return false; }
+}
 function hostNetTick(dt) {
   if (NET.mode !== 'host' || !NET.conns.length) { NET.events.length = 0; return; }
   NET.snapT -= dt; NET.bSnapT -= dt; NET.trT = (NET.trT || 0) - dt;
@@ -3559,7 +3570,11 @@ function hostNetTick(dt) {
   for (const c of NET.conns) {
     if (!c.open) continue;
     const team = NET.players.findIndex(p => p.id === c.peer);
-    try { c.send('{"ev":' + JSON.stringify(evs.filter(e => e.to == null || e.to === team)) + ',' + body); } catch (e) { }
+    c.pendEv = (c.pendEv || []).concat(evs.filter(e => e.to == null || e.to === team)); if (c.pendEv.length > 500) c.pendEv.splice(0, c.pendEv.length - 500);
+    const busy = netBusy(c);
+    if (busy && !all && (c.skipN = (c.skipN || 0) + 1) < 20) continue;   // the line is clogged: skip this picture (at most 2 s), keep its events for the next
+    c.skipN = 0;
+    try { c.send('{"ev":' + JSON.stringify(c.pendEv) + ',' + body); c.pendEv = []; } catch (e) { reportErr('send', e); }
   }
 }
 function startAsHost() {
@@ -3604,6 +3619,12 @@ function histPlay(o, rt) {   // position at host time rt, between the two snapsh
   o.x = h[i + 1] + (h[i + 6] - h[i + 1]) * k; o.y = h[i + 2] + (h[i + 7] - h[i + 2]) * k; o.z = h[i + 3] + (h[i + 8] - h[i + 3]) * k; o.face = k < .5 ? h[i + 4] : h[i + 9];
   if (Math.abs(h[i + 6] - h[i + 1]) + Math.abs(h[i + 7] - h[i + 2]) > 3) { o.x = h[i + 6]; o.y = h[i + 7]; }   // a jump (respawn, ladder): no sliding across the map
 }
+function netEv(e) {
+  if (!e || typeof e !== 'object') return;
+  if (e.k === 'fx' && e.f) { const f = e.f; if (f.type === 'snd') sfx(f.name, f.x, f.y, f.v || 1); else { f.t = 0; G.fx.push(f); if (G.fx.length > 600) G.fx.splice(0, G.fx.length - 600); } }
+  else if (e.k === 'note') { if (e.text) msg(e.text, e.warn, e.pos); if (e.voice) say(e.voice); }
+  else if (e.k === 'end') showEnd(e.win);
+}
 function applySnapshot(s) {
   const now = performance.now();
   if (s.rt != null) {
@@ -3617,7 +3638,7 @@ function applySnapshot(s) {
   G.speed = s.sp;
   if (s.b) {
     const old = new Map(G.buildings.map(b => [b.id, b]));
-    G.buildings = s.b.map(a => {
+    G.buildings = s.b.filter(a => Array.isArray(a) && B[BTYPES[a[1]]]).map(a => {
       const b = old.get(a[0]) || { kind: 'b', id: a[0], workers: [] }, type = BTYPES[a[1]];
       Object.assign(b, { type, team: a[2], x: a[3], y: a[4], s: B[type].s, hp: a[5], maxhp: B[type].hp, built: a[6], burn: a[7], nWorkers: a[8], warn: a[9] || null, product: a[10] || null, prog: a[11] || 0, eng: a[12] || null, need: a[13] || 0, grow: a[14] || 0, lock: !!(a[15] & 1), up: !!(a[15] & 2), open: !!(a[15] & 4), rot: a[15] & 8 ? 1 : 0, pile: a[16] || 0, pileR: a[17] ? 'iron' : 'stone', on: a[18] || undefined, showS: a[19] ?? -1, showV: a[20] || 0, dogs: a[21] >= 0 ? a[21] : undefined });
       if (b.lastHp != null && b.hp < b.lastHp) b.flash = .15; b.lastHp = b.hp; return b;
@@ -3639,7 +3660,8 @@ function applySnapshot(s) {
   if (s.an) { const old = new Map((G.animals || []).map(o => [o.id, o])); G.animals = s.an.map(a => { const o = old.get(a[0]) || { id: a[0], x: a[1] / 100, y: a[2] / 100, face: a[4] }; Object.assign(o, { st: ['graze', 'walk', 'flee', 'dead'][a[3]], rot: a[5] }); histPush(o, rt, a[1] / 100, a[2] / 100, 0, a[4]); return o; }); }
   G.tunnels = (s.tn || []).map(a => ({ x: a[0], y: a[1], tx: a[2], ty: a[3], prog: a[4], team: a[5] }));
   const seen = new Set();
-  for (const a of s.u) {
+  for (const a of s.u || []) {
+    if (!Array.isArray(a) || !U[UTYPES[a[1]]]) continue;
     let u = G.umap.get(a[0]);
     if (!u) { u = { kind: 'u', id: a[0], anim: Math.random() * 8, x: a[3] / 100, y: a[4] / 100, z: a[5] / 100, face: a[7] & 16 ? -1 : 1 }; G.umap.set(a[0], u); }
     const prevHp = u.hp;
@@ -3652,15 +3674,11 @@ function applySnapshot(s) {
   G.units = [...G.umap.values()];
   G.selUnits = G.selUnits.map(u => G.umap.get(u.id)).filter(Boolean);
   const lag = s.rt != null ? (hostNow() - s.rt - NETI.delay) / 1000 * (s.sp || 1) : 0;
-  G.proj = s.p.map(a => { const p = { kind: PK[a[0]], sx: a[1], sy: a[2], sz: a[3], tx: a[4], ty: a[5], tz: a[6], t: clamp(a[7] + lag, 0, a[8]), dur: a[8], rot: 0 }; projPos(p); return p; });
-  G.fires = s.f.map(a => ({ x: a[0], y: a[1], r: a[2], t: 0, life: a[3] }));
-  G.clouds = s.c.map(a => ({ x: a[0], y: a[1], r: a[2], t: 0, life: a[3] }));
-  G.teams = s.tm.map((t, i) => t && Object.assign(G.teams[i] || { id: i, cd: {} }, t, { id: i, lord: G.umap.get(t.lordId), keep: G.buildings.find(b => b.id === t.keepId) }));
-  for (const e of s.ev || []) {
-    if (e.k === 'fx') { const f = e.f; if (f.type === 'snd') sfx(f.name, f.x, f.y, f.v || 1); else { f.t = 0; G.fx.push(f); } }
-    else if (e.k === 'note') { if (e.text) msg(e.text, e.warn, e.pos); if (e.voice) say(e.voice); }
-    else if (e.k === 'end') showEnd(e.win);
-  }
+  G.proj = (s.p || []).filter(a => PK[a[0]]).map(a => { const p = { kind: PK[a[0]], sx: a[1], sy: a[2], sz: a[3], tx: a[4], ty: a[5], tz: a[6], t: clamp(a[7] + lag, 0, a[8]), dur: a[8], rot: 0 }; projPos(p); return p; });
+  G.fires = (s.f || []).map(a => ({ x: a[0], y: a[1], r: a[2], t: 0, life: a[3] }));
+  G.clouds = (s.c || []).map(a => ({ x: a[0], y: a[1], r: a[2], t: 0, life: a[3] }));
+  if (s.tm) G.teams = s.tm.map((t, i) => t && Object.assign(G.teams[i] || { id: i, cd: {} }, t, { id: i, lord: G.umap.get(t.lordId), keep: G.buildings.find(b => b.id === t.keepId) }));
+
   if (!G.centered && T() && T().keep) { G.centered = true; centerOn(T().keep.x + 4, T().keep.y + 3); buildCats(); refreshInfo(); }
 }
 function clientTick(dt) {
@@ -5921,26 +5939,39 @@ $('#go').onclick = async () => {
 
 // ================================================================ loop
 let last = 0, acc = 0, hudT = 0, miniT = 0;
+const ERRS = { n: 0, last: 0, shown: 0, recent: [] };
+function reportErr(tag, e) {   // a caught error: logged, counted, the game goes on
+  ERRS.n++; const now = Date.now(); ERRS.recent.push(now); while (ERRS.recent.length && now - ERRS.recent[0] > 10000) ERRS.recent.shift();
+  if (now - ERRS.last > 2000) { ERRS.last = now; try { console.error('[Kreuzfeste] ' + tag + ':', e); } catch (x) { } }
+  if (ERRS.recent.length > 40 && now - ERRS.shown > 60000) { ERRS.shown = now; try { msg('Ein Fehler wurde abgefangen – das Spiel läuft weiter. Wenn etwas hängt: Seite neu laden, im Mehrspieler geht es mit dem Code weiter.', 1); } catch (x) { } }
+}
+function safeRun(tag, f) { try { return f(); } catch (e) { reportErr(tag, e); } }
+function frameNext() { if (!frame.queued) { frame.queued = true; requestAnimationFrame(frame); } }   // exactly one loop, even after an error
 function frame(ts) {
+  frame.queued = false;
+  try { frame0(ts); } catch (e) { reportErr('frame', e); }
+  frameNext();
+}
+function frame0(ts) {
   const raw = ts - (frame.prev || ts); frame.prev = ts; frame.at = performance.now();
   if (raw > 0 && raw < 50) frame.iv = frame.iv ? frame.iv * .95 + raw * .05 : raw;   // the screen's refresh interval
   const every = (frame.iv && frame.iv < 11 ? 2 : 1) * (OPT.eco ? 2 : 1);
   frame.n = ((frame.n || 0) + 1) % every;
-  if (frame.n !== 0) { requestAnimationFrame(frame); return; }
+  if (frame.n !== 0) { frameNext(); return; }
   const real = Math.min(.1, (ts - last) / 1000 || 0); last = ts;
-  scrollCam(real);
-  if (NET.mode === 'client') clientTick(real);
+  frameNext();   // first: whatever goes wrong below, the next frame comes
+  safeRun('camera', () => scrollCam(real));
+  if (NET.mode === 'client') safeRun('client', () => clientTick(real));
   else if (G.speed > 0) {
     acc += real * G.speed;
     const step = 1 / 30; let n = 0;
-    while (acc >= step && n++ < 12) { update(step); acc -= step; }
+    while (acc >= step && n++ < 12) { safeRun('update', () => update(step)); acc -= step; }
   }
-  if (NET.mode === 'host') hostNetTick(real);
-  render();
-  updateStoreTip();
-  hudT -= real; if (hudT <= 0) { hudT = .25; updateHUD(); }
-  miniT -= real; if (miniT <= 0) { miniT = .5; renderMini(); }
-  requestAnimationFrame(frame);
+  if (NET.mode === 'host') safeRun('net', () => hostNetTick(real));
+  safeRun('render', render);
+  safeRun('tip', updateStoreTip);
+  hudT -= real; if (hudT <= 0) { hudT = .25; safeRun('hud', updateHUD); }
+  miniT -= real; if (miniT <= 0) { miniT = .5; safeRun('mini', renderMini); }
 }
 // keep the simulation (and the multiplayer host) running while the tab is in the background
 let bgLast = 0;
@@ -5950,8 +5981,8 @@ try {
     const now = performance.now();
     if (now - (frame.at || 0) < 150 || !G || NET.mode === 'client' || !T()) { bgLast = now; return; }
     const real = Math.min(.25, (now - (bgLast || now)) / 1000); bgLast = now;
-    if (G.speed > 0) { acc += real * G.speed; let n = 0; while (acc >= 1 / 30 && n++ < 20) { update(1 / 30); acc -= 1 / 30; } }
-    if (NET.mode === 'host') hostNetTick(real);
+    if (G.speed > 0) { acc += real * G.speed; let n = 0; while (acc >= 1 / 30 && n++ < 20) { safeRun('update', () => update(1 / 30)); acc -= 1 / 30; } }
+    if (NET.mode === 'host') safeRun('net', () => hostNetTick(real));
   };
 } catch (e) { }
 // ================================================================ save / load
