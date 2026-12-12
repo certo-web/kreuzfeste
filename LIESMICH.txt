@@ -325,3 +325,6 @@ Grafik:
   - Brot, Käse, Äpfel und Fleisch im Kornspeicher 20 % kleiner.
   - Die Namen der Bau-Kategorien unten überlappen nicht mehr (nur die offene zeigt ihren Namen).
   - Die Gegner bauen große Gebäude (Steinbrüche, Minen) mit Abstand, damit sie sich nicht verdecken.
+
+v110 – Die zwölf neuen Herren sprechen jetzt auch im Video (Lippen bewegen sich), wie Kadar, Malik, Tarik und Zahra.
+  Mehrspieler: beide Seiten brauchen v110 (neue Gegnerliste).

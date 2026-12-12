@@ -507,7 +507,7 @@ const LORD_LINES = {
 };
 const VOICE_LORD = { emir: 'kadar', malik: 'malik', tarik: 'tarik', zahra: 'zahra', tilo: 'tilo', ragna: 'ragna', farid: 'farid', nahla: 'nahla', samira: 'samira', bero: 'bero', alwin: 'alwin', jorin: 'jorin', vesta: 'vesta', sorin: 'sorin', hilde: 'hilde', enno: 'enno' };
 const LORD_RX = new RegExp('^(' + Object.keys(VOICE_LORD).join('|') + ')_([a-z0-9]+)(?:@(.*))?$');
-const LV_CLIPS = new Set(['kadar', 'malik', 'tarik', 'zahra']);   // lords with a speaking video; the others show their portrait
+const LV_CLIPS = new Set(['kadar', 'malik', 'tarik', 'zahra', 'tilo', 'ragna', 'farid', 'nahla', 'samira', 'bero', 'alwin', 'jorin', 'vesta', 'sorin', 'hilde', 'enno']);   // lords with a speaking video (a missing clip falls back to the attack clip, then to the portrait)
 const POR_VAR = line => /hurt|hit/.test(line) ? 'warning' : /lose/.test(line) ? 'defeat' : /win|mock/.test(line) ? 'victory' : /ally|gift|help/.test(line) ? 'alliance' : '';
 const personaOf = t => t && (t.ai ? t.lk : t.per);
 function showLordMsg(id) {   // a small framed portrait that speaks: video (lips) if there is one, otherwise the still with a gentle motion
@@ -3869,7 +3869,7 @@ function onClientData0(d) {
   }
 }
 const PK = ['arrow', 'stone', 'fire', 'oil', 'cow'];
-const PROTO = 14;
+const PROTO = 15;
 function takeSnapshot(d) {
   if (d.seq != null && d.seq <= (NET.lastSeq ?? -1)) return;               // stale or duplicate
   if (!G.gotFull && !(d.b && d.tr)) return;                                // wait for the first complete snapshot
