@@ -15,12 +15,12 @@
   function nearest(list, x, y, r) { let best = -1, bd = r; for (let i = 0; i + 1 < list.length; i += 2) { const d = Math.hypot(list[i] - x, list[i + 1] - y); if (d <= bd) { bd = d; best = i; } } return best; }
   function putMassif(x, y, erase) {   // a mountain: impassable rock under a big cliff sprite
     if (erase) { const i = nearest(E.mts, x, y, 4); if (i < 0) return; const [mx, my] = [E.mts[i], E.mts[i + 1]]; E.mts.splice(i, 2); foot(mx, my, k => { if (E.T[k] === ROCK) E.T[k] = SAND; }); return; }
-    if (x < 3 || y < 3 || x > N - 4 || y > N - 4 || nearest(E.mts, x, y, 3) >= 0) return;
+    if (x < 4 || y < 4 || x > N - 5 || y > N - 5 || nearest(E.mts, x, y, 3) >= 0) return;
     if (E.keeps.some(k => k && Math.max(Math.abs(k[0] - x), Math.abs(k[1] - y)) < 15)) return flash('Zu nah an einem Burgplatz.');
     E.mts.push(x, y);
     foot(x, y, k => { E.T[k] = ROCK; E.trees[k] = 0; });   // the ground stays as it is, the cliff sprite covers it
   }
-  function foot(x, y, f) { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= N || Y >= N) continue; f(Y * N + X, [[X, Y], [X + 1, Y], [X, Y + 1], [X + 1, Y + 1]]); } }
+  function foot(x, y, f) { for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { if (Math.abs(i) + Math.abs(j) > 3) continue; const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= N || Y >= N) continue; f(Y * N + X, [[X, Y], [X + 1, Y], [X, Y + 1], [X + 1, Y + 1]]); } }   // rounded 5×5, as wide as the cliff picture
   function putHerd(x, y, erase) {
     if (erase) { const i = nearest(E.herds, x, y, 5); if (i >= 0) E.herds.splice(i, 2); return; }
     const t = E.T[y * N + x]; if (t === WATER || t === ROCK || t === STONE || t === IRON) return flash('Gazellen brauchen offenes Land.');
@@ -109,7 +109,7 @@
       g.fillStyle = KCOL[i]; g.fillRect(px - 2 * z, py - 2 * z, 4 * z, 4 * z); g.strokeStyle = '#1a0f06'; g.strokeRect(px - 2 * z, py - 2 * z, 4 * z, 4 * z);
       g.fillStyle = '#fff'; g.font = '800 ' + Math.max(12, z * 3) + 'px Cinzel,serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(i + 1, px, py + 1);
     });
-    if (hover) { const r = E.tool[0] === 'k' ? 2 : E.tool === 'mount' ? 1.5 : E.tool === 'herd' ? 1.5 : E.size / 2; g.strokeStyle = 'rgba(255,240,200,.9)'; g.lineWidth = 1.5; g.strokeRect(E.ox + (hover.x + .5 - r) * z, E.oy + (hover.y + .5 - r) * z, r * 2 * z, r * 2 * z); }
+    if (hover) { const r = E.tool[0] === 'k' ? 2 : E.tool === 'mount' ? 2.5 : E.tool === 'herd' ? 1.5 : E.size / 2; g.strokeStyle = 'rgba(255,240,200,.9)'; g.lineWidth = 1.5; g.strokeRect(E.ox + (hover.x + .5 - r) * z, E.oy + (hover.y + .5 - r) * z, r * 2 * z, r * 2 * z); }
     const v = validate(); $e('#edStatus').textContent = (v ? '⚠ ' + v : '✓ Spielbar') + (v ? '' : warnings()) + ' · ' + N + '×' + N + ' Felder' + (hover ? ' · Feld ' + hover.x + ', ' + hover.y : '');
     $e('#edStatus').style.color = v ? '#ffb4a0' : '#c8f0a8';
   }
@@ -354,7 +354,7 @@
     E.keeps.forEach((k, i) => { if (!k) return; drawBuilding({ kind: 'b', type: 'keep', x: k[0] - 2, y: k[1] - 2, s: 4, team: 0, built: 1, hp: 1, maxhp: 1, workers: [] }, true, .55); const p = toScreen(k[0], k[1]); label(p.x, p.y - 90 * cam.z, 'Burgplatz ' + (i + 1), KCOL[i]); });
     if (!h) return;
     if (ISO.start) { const a = ISO.start, x0 = Math.min(a.x, h.x), y0 = Math.min(a.y, h.y); tileDiamond(x0, y0, 1, 'rgba(0,0,0,0)', '#fff'); ctx.save(); ctx.setLineDash([6, 4]); tileRect(x0, y0, Math.abs(h.x - a.x) + 1, Math.abs(h.y - a.y) + 1, '#ffe08a'); ctx.restore(); return; }
-    if (E.tool === 'mount') { tileDiamond(h.x - 1, h.y - 1, 3, 'rgba(120,90,60,.3)', '#e0c090'); return; }
+    if (E.tool === 'mount') { tileDiamond(h.x - 2, h.y - 2, 5, 'rgba(120,90,60,.3)', '#e0c090'); return; }
     if (E.tool === 'herd') { tileDiamond(h.x - 1, h.y - 1, 3, 'rgba(232,194,122,.3)', '#e8c27a'); return; }
     if (E.tool[0] === 'k') { tileDiamond(h.x - 2, h.y - 2, 4, 'rgba(255,240,180,.25)', KCOL[+E.tool[1]]); return; }
     if (E.tool === 'paste' && E.clip) { const c = E.clip, W = c.rot & 1 ? c.h : c.w, Hh = c.rot & 1 ? c.w : c.h; ctx.save(); ctx.setLineDash([6, 4]); tileRect(h.x - (W >> 1), h.y - (Hh >> 1), W, Hh, '#9fe0ff'); ctx.restore(); return; }

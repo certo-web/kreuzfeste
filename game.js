@@ -47,9 +47,11 @@ function applyCustomSlots(c) {   // castle sites of an own map replace the four 
   }
   MAPS.custom = { name: c.name || 'Eigene Karte', slots: act, custom: 1, desc: 'Eigene Karte aus dem Karteneditor – ' + act.length + ' Burgplätze, ' + n + '×' + n + ' Felder.' };
 }
+function massifFoot(x, y, f) { for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { if (Math.abs(i) + Math.abs(j) > 3) continue; const X = x + i, Y = y + j; if (X >= 0 && Y >= 0 && X < N && Y < N) f(Y * N + X, X, Y); } }   // rounded 5×5 – as wide as the cliff picture
 function mapMts() { return G && G.edit && window.KFEditor ? KFEditor.E.mts : isCustom() ? CFG.custom.mts : null; }   // big rock massifs placed in the editor: [x, y, x, y, …]
 function customTerrain(c) {
   const T = Uint8Array.from(rleDec(c.T, NN)), H = Float32Array.from(rleDec(c.H, NH * NH), v => v / 10), trees = [];
+  const m = c.mts || []; for (let i = 0; i + 1 < m.length; i += 2) massifFoot(m[i], m[i + 1], k => { if (T[k] !== WATER) T[k] = ROCK; });   // the whole picture of a massif blocks, also on maps saved before
   const tr = c.trees || []; for (let i = 0; i + 1 < tr.length; i += 2) { const x = tr[i], y = tr[i + 1]; if (x >= 0 && y >= 0 && x < N && y < N && T[y * N + x] !== WATER && T[y * N + x] !== ROCK) trees.push([x, y]); }
   return { T, H, trees };
 }
@@ -318,7 +320,7 @@ const PERSONA = {
     siege: { catapult: [1, 8], ram: [2, 4], siegetower: [0, 0], tunneler: [3, 8], ladders: [0, 0], ammo: ['fire', 'oil', 'cow', 'fire'] },
   },
   tarik: {
-    trait: 'Volksfreund, Plünderer', wealth: .8, castle: { merc: 1 },
+    trait: 'Volksfreund, Plünderer', wealth: .8, castle: { style: 'camp', merc: 1 },
     rule: { taxMin: 4, taxMax: 7, popCrit: 45, popLow: 58, popHigh: 75, ration: 2 },
     econ: { farms: ['dairy', 'wheatfarm', 'hopfarm', 'orchard', 'hunter', 'wheatfarm'], perFarm: 6, perWood: 8, perQuarry: 20, perIron: 40, max: { woodcutter: 5, quarry: 2, ironmine: 1, farm: 9 }, minFood: 80,
       keep: { wood: 120, stone: 100, iron: 20, food: 200, ale: 60, weapons: 8 }, shop: { bows: 1.5, spears: 1, swords: .5, armor: .3, leather: 1, maces: .6, crossbows: .4, pikes: .3 },
@@ -329,7 +331,7 @@ const PERSONA = {
     siege: { catapult: [0, 0], ram: [0, 0], siegetower: [0, 0], tunneler: [0, 0], ladders: [0, 0], ammo: ['fire'] },
   },
   zahra: {
-    trait: 'sparsam, Festungsherrin', wealth: 1.3, castle: { moat: 1 },
+    trait: 'sparsam, Festungsherrin', wealth: 1.3, castle: { style: 'fortress' },
     rule: { taxMin: 3, taxMax: 6, popCrit: 48, popLow: 60, popHigh: 85, ration: 3 },
     econ: { farms: ['wheatfarm', 'dairy', 'orchard', 'wheatfarm', 'orchard'], perFarm: 6, perWood: 7, perQuarry: 10, perIron: 12, max: { woodcutter: 6, quarry: 4, ironmine: 3, farm: 9 }, minFood: 120,
       keep: { wood: 160, stone: 250, iron: 50, food: 260, ale: 30, weapons: 14 }, pious: 1, shop: { pikes: 1.5, crossbows: 1.4, armor: 1.3, maces: 1, spears: .8, swords: .9, bows: .7, leather: 1 },
@@ -358,7 +360,7 @@ function mkPersona(k, o) {   // ratings [strength, early, flex, economy, castle]
   return p;
 }
 Object.assign(PERSONA, {
-  tilo: mkPersona('tilo', { trait: 'ängstlich, früh und klein', castle: { style: 'small' }, farms: ['orchard', 'hunter', 'orchard'], ally: 0,
+  tilo: mkPersona('tilo', { trait: 'ängstlich, früh und klein', castle: { style: 'small', annex: 1 }, farms: ['orchard', 'hunter', 'orchard'], ally: 0,
     def: [['spearman', 2], ['archer', 1]], start: [['spearman', 3], ['archer', 2]], shop: { spears: 2, bows: 1.5, leather: .3 }, build: [['poleturner', 1], ['fletcher', 1], ['hovel', 5], ['hovel', 7]],
     stages: [['spearman', 'spearman', 'archer'], ['spearman', 'archer', 'spearman'], ['spearman', 'archer', 'maceman', 'spearman']], siege: { ladders: [2, .25] } }),
   ragna: mkPersona('ragna', { trait: 'Werkstattherrin, Kolben und Bolzen', castle: { style: 'compact' }, farms: ['dairy', 'orchard', 'hunter', 'dairy'],
@@ -371,7 +373,7 @@ Object.assign(PERSONA, {
     def: [['arabarcher', 2], ['desertwarrior', 1]], start: [['arabarcher', 3], ['desertwarrior', 2]], tower: [['arabarcher', 2]],
     raid: { every: 2, from: 3, size: 3, grow: .6, max: 10, units: ['horsearcher', 'firestarter', 'firestarter'] },
     stages: [['horsearcher', 'firestarter', 'arabarcher'], ['horsearcher', 'firethrower', 'arabarcher', 'desertwarrior'], ['horsearcher', 'firethrower', 'saracen', 'arabarcher', 'horsearcher']], siege: { ammo: ['fire'] } }),
-  samira: mkPersona('samira', { trait: 'Meisterin der Wirtschaft', castle: { style: 'round', moatRing: 1 }, farms: ['wheatfarm', 'dairy', 'orchard', 'hopfarm', 'wheatfarm', 'orchard'], ally: 1.4,
+  samira: mkPersona('samira', { trait: 'Meisterin der Wirtschaft', castle: { style: 'round', big: 1, moatRing: 1 }, farms: ['wheatfarm', 'dairy', 'orchard', 'hopfarm', 'wheatfarm', 'orchard'], ally: 1.4,
     def: [['saracen', 2], ['arabarcher', 2], ['slinger', 1]], start: [['saracen', 3], ['arabarcher', 4]], tower: [['arabarcher', 2], ['crossbowman', 1]],
     raid: { every: 4, from: 8, size: 3, grow: .5, max: 8, units: ['horsearcher', 'desertwarrior'] },
     stages: [['desertwarrior', 'arabarcher', 'slinger'], ['saracen', 'horsearcher', 'arabarcher', 'desertwarrior'], ['saracen', 'horsearcher', 'firethrower', 'arabarcher', 'assassin', 'saracen']], siege: { catapult: [3, 6], tunneler: [3, 6], ladders: [2, .15], ammo: ['stone', 'fire', 'oil'] } }),
@@ -381,7 +383,7 @@ Object.assign(PERSONA, {
   alwin: mkPersona('alwin', { trait: 'Pedant, Ordnung und Ritter', castle: { style: 'symmetric' }, iron: 10,
     def: [['pikeman', 2], ['crossbowman', 2], ['knight', 1]], start: [['pikeman', 3], ['crossbowman', 3], ['knight', 1]], shop: { pikes: 1.5, crossbows: 1.5, swords: 1.3, armor: 1.5 },
     stages: [['spearman', 'archer', 'knight', 'spearman'], ['pikeman', 'crossbowman', 'knight', 'swordsman'], ['knight', 'templar', 'crossbowman', 'pikeman', 'swordsman', 'knight']], siege: { catapult: [4, 4], siegetower: [4, 2] } }),
-  jorin: mkPersona('jorin', { trait: 'ungeduldiger Reiter', castle: { style: 'small' }, farms: ['orchard', 'hunter', 'orchard'],
+  jorin: mkPersona('jorin', { trait: 'ungeduldiger Reiter', castle: { style: 'small', paddock: 1 }, farms: ['orchard', 'hunter', 'orchard'],
     def: [['spearman', 2], ['archer', 1]], start: [['knight', 2], ['spearman', 2]], shop: { spears: 2, bows: 1.2, swords: .6 },
     raid: { every: 2, from: 2.5, size: 2, grow: .3, max: 4, units: ['knight'] }, wealth: 1,
     stages: [['spearman', 'archer', 'spearman'], ['spearman', 'spearman', 'archer', 'maceman'], ['spearman', 'archer', 'maceman', 'pikeman']], siege: { ladders: [2, .2] } }),
@@ -391,7 +393,7 @@ Object.assign(PERSONA, {
   sorin: mkPersona('sorin', { trait: 'schweigsam, Meuchelmörder', castle: { style: 'square', moatRing: 1 }, target: 'nearest',
     def: [['archer', 2], ['arabarcher', 1], ['assassin', 1]], start: [['archer', 4], ['assassin', 2]], tower: [['archer', 2], ['arabarcher', 1]],
     stages: [['assassin', 'archer', 'arabarcher'], ['assassin', 'assassin', 'arabarcher', 'crossbowman'], ['assassin', 'assassin', 'crossbowman', 'saracen', 'assassin']] }),
-  hilde: mkPersona('hilde', { trait: 'Grenzhüterin, Ritterreserve', castle: { style: 'small', wall: 'wall' }, ally: 1.3,
+  hilde: mkPersona('hilde', { trait: 'Grenzhüterin, Ritterreserve', castle: { style: 'small', wall: 'wall', border: 1 }, ally: 1.3,
     def: [['knight', 1], ['spearman', 2]], start: [['knight', 2], ['spearman', 3]], shop: { swords: 1.4, spears: 1.2, armor: 1.4 },
     raid: { every: 5, from: 8, size: 2, grow: .3, max: 4, units: ['knight'] },
     stages: [['spearman', 'knight', 'spearman'], ['knight', 'pikeman', 'archer', 'spearman'], ['knight', 'knight', 'swordsman', 'crossbowman', 'pikeman']] }),
@@ -401,7 +403,31 @@ Object.assign(PERSONA, {
 });
 PERSONA.malik.castle = { ...PERSONA.malik.castle, style: 'star' };
 PERSONA.kadar.ally = 1.3; PERSONA.tarik.ally = .8; PERSONA.zahra.ally = .7;
-const PS = tm => PERSONA[tm && tm.lk] || PERSONA.kadar;
+// The chosen strength (1–5) and the start conditions work through each lord's own character:
+// a higher level sharpens what he is already good at (rushers come earlier, warlords bigger, stewards richer, builders better guarded).
+const lordLevel = () => clamp(Math.round(CFG.aiSmart ?? 3), 1, 5);
+const lordRich = () => clamp(Math.log2(Math.max(.25, (CFG.gold || 2000) / 2000)), -1, 4);   // classic start 0, rich ≈3.3
+function scalePersona(k) {
+  const p = JSON.parse(JSON.stringify(PERSONA[k])), [S, F, , W, Bq] = (LORDS[k] || LORDS.kadar).r, d = lordLevel() - 3, rich = lordRich();
+  p.att.size *= 1 + d * (.06 + .03 * S);
+  p.att.every *= 1 - d * (.03 + .015 * F);
+  p.att.first *= 1 - d * (.03 + .02 * F);
+  p.wealth *= 1 + d * (.03 + .02 * W);
+  p.def.base = Math.max(1, p.def.base + Math.round(d * Bq / 3)); if (d >= 2 && Bq >= 4) p.def.towers++;
+  if (p.raid.every) { p.raid.every *= 1 - d * .08; p.raid.max = Math.max(2, Math.round(p.raid.max * (1 + d * .12))); }
+  for (const e of ['catapult', 'ram', 'siegetower', 'tunneler']) if (p.siege[e] && p.siege[e][1] > 0) { p.siege[e][0] = Math.max(0, p.siege[e][0] - Math.sign(d)); p.siege[e][1] = Math.max(1, p.siege[e][1] + d); }
+  if (rich > .5) {   // a rich start goes where the lord's heart is
+    if (F >= 4) { p.att.first *= 1 - .07 * rich; if (p.raid.every) p.raid.from = Math.max(1.5, p.raid.from * (1 - .1 * rich)); }
+    if (Bq >= 4) { p.def.base += Math.round(rich * 1.5); p.def.towers++; }
+    if (W >= 4) { p.econ.max.farm += Math.round(rich); p.econ.max.woodcutter++; p.econ.max.quarry++; }
+    if (S >= 4) p.att.size *= 1 + .06 * rich;
+  }
+  return p;
+}
+const PSC = {};
+const LORD_TAG = { kadar: 'der Ausgewogene', malik: 'der Belagerer', tarik: 'der Plünderer', zahra: 'die Festungsherrin', tilo: 'der Zauderer', ragna: 'die Kolbenherrin', farid: 'der Gärtner', nahla: 'die Brandstifterin',
+  samira: 'die Wirtschafterin', bero: 'der Sturmbock', alwin: 'der Ordner', jorin: 'der Reiter', vesta: 'die Zöllnerin', sorin: 'der Meuchler', hilde: 'die Grenzwächterin', enno: 'der Mönchsabt' };   // own epithets: the play style at a glance
+const PS = tm => { const k = tm && tm.lk && PERSONA[tm.lk] ? tm.lk : 'kadar', key = k + '|' + lordLevel() + '|' + (CFG.gold || 0); return PSC[key] || (PSC[key] = scalePersona(k)); };
 const wpick = list => { let tot = 0; for (const [, w] of list) tot += w; let r = Math.random() * tot; for (const [t, w] of list) if ((r -= w) <= 0) return t; return list[0][0]; };
 const stageOf = (P, w) => P.att.stages[w < 2 ? 0 : w < 4 ? 1 : 2];
 const LORD_LINES = {
@@ -745,7 +771,7 @@ function newGame(players) {
     else if (o.k === 'ai') {
       const id = AI_TEAM + j, L = LORDS[o.lk] || LORDS.kadar, t = newTeam(id, false, o.slot, L.name);
       t.lk = LORDS[o.lk] ? o.lk : 'kadar'; t.color = o.col; t.alliance = 'T' + o.team;
-      const P = PERSONA[t.lk]; t.tax = Math.round((P.rule.taxMin + P.rule.taxMax) / 2); t.ration = P.rule.ration; t.res.gold = Math.round(CFG.gold * P.wealth);
+      const P = PS(t); t.tax = Math.round((P.rule.taxMin + P.rule.taxMax) / 2); t.ration = P.rule.ration; t.res.gold = Math.round(CFG.gold * P.wealth);
       t.aiS = { waveT: CFG.firstWave * 60 * P.att.first + j * 25, wave: 0, guardT: 20, towerT: 15, rebuildT: 6, econT: 6, fail: {}, taunted: {} };
       G.teams[id] = t; CFG.lords.push(t.lk); j++;
     }
@@ -992,51 +1018,105 @@ function outpostTick(dt) {
     if (!b.warned) { b.warned = 1; for (const h of G.teams) if (h && h.human && hostile(h.id, tm.id)) notify(h.id, '⚑ Der Außenposten von ' + tm.name + ' schickt Truppen los – zerstört ihn, sonst werden es immer mehr!', 1, null, 0, { x: b.x + 1.5, y: b.y + 1.5 }); }
   }
 }
+// Each lord's own castle plan (Kreuzfeste's own designs), drawn around a keep at (54,12)–(57,15) facing +y;
+// setupEmir mirrors it so the main gate looks towards the middle of the map.
+function castlePlan(C) {
+  const R = (x0, y0, x1, y1) => (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
+  const disc = r => (x, y) => Math.hypot(x + .5 - 56, y + .5 - 14) <= r;
+  const or = (...fs) => (x, y) => fs.some(f => f(x, y));
+  const cn = (t, x0, y0, x1, y1, s = 2) => [[t, x0, y0], [t, x1 - s + 1, y0], [t, x0, y1 - s + 1], [t, x1 - s + 1, y1 - s + 1]];
+  const IN = { barracks: [50, 8], granary: [59, 8], armory: [59, 16], stockpile: [50, 16], hovel: [54, 8], church: [50, 12], siege: [59, 12] };
+  const SMALL = { barracks: [51, 10], granary: [58, 10], armory: [58, 15], stockpile: [51, 15] };
+  const box = R(48, 6, 63, 21), boxT = [...cn('tower', 48, 6, 63, 21), ['tower', 55, 6]], boxG = [['gate', 54, 20], ['gate', 48, 13]];
+  const band = (x0, y0, x1, y1, a, b, open) => (x, y) => { const d = Math.max(x0 - x, x - x1, y0 - y, y - y1); return d >= a && d <= b && !open.some(o => x >= o[0] && x <= o[2] && y >= o[1] && y <= o[3]); };
+  switch (C.style) {
+    case 'small': return { rings: [{ in: C.annex ? or(R(50, 8, 61, 19), R(61, 11, 65, 16)) : R(50, 8, 61, 19), wall: C.wall || 'lowwall', towers: C.wall === 'wall' ? cn('tower', 50, 8, 61, 19) : [['lookout', 50, 8], ['lookout', 60, 18]], gates: [['gate', 54, 18], ['gate', 50, 13]] },
+        ...(C.paddock ? [{ in: R(62, 8, 71, 19), wall: 'lowwall', towers: [['lookout', 70, 8]], gates: [['gate', 66, 18]] }] : [])],
+      lines: C.border ? [['wall', 38, 24, 73, 24]] : [], extra: C.border ? [['lookout', 38, 23], ['lookout', 72, 23], ['gate', 55, 23]] : [],
+      inner: { ...SMALL, ...(C.annex ? { hovel: [62, 12] } : C.paddock ? { hovel: [64, 10], church: [65, 14] } : { hovel: [64, 4] }), ...(C.paddock ? {} : { church: [43, 9] }), siege: [43, 16] }, spawn: [55, 17] };
+    case 'round': {
+      if (!C.big) return { rings: [{ in: disc(7.6), wall: 'wall', towers: [['tower', 55, 6], ['tower', 62, 13], ['tower', 60, 7], ['tower', 50, 7], ['tower', 60, 19]], gates: [['gate', 55, 20], ['gate', 48, 13]] }],
+        inner: { barracks: [51, 10], granary: [58, 10], armory: [58, 16], stockpile: [51, 16], hovel: [55, 8], church: [44, 18], siege: [65, 3] }, spawn: [56, 18.5] };
+      return { rings: [{ in: disc(9.6), wall: 'wall', towers: [['tower', 55, 4], ['tower', 64, 13], ['tower', 62, 6], ['tower', 48, 6], ['tower', 62, 20], ['tower', 48, 20]], gates: [['gate', 55, 22], ['gate', 46, 13]] },
+        { in: disc(12.6), wall: 'lowwall', towers: [['lookout', 55, 1], ['lookout', 67, 13], ['lookout', 64, 5], ['lookout', 46, 5], ['lookout', 64, 22], ['lookout', 46, 22]], gates: [['gate', 55, 25], ['gate', 43, 13]] }],
+        inner: IN, spawn: [56, 20] };
+    }
+    case 'star': {
+      const tri = (x, y) => (y === 5 && x >= 53 && x <= 58) || (y === 4 && x >= 54 && x <= 57) || (y === 3 && x >= 55 && x <= 56) || (y === 22 && x >= 53 && x <= 58) || (y === 23 && x >= 54 && x <= 57) || (y === 24 && x >= 55 && x <= 56)
+        || (x === 47 && y >= 11 && y <= 16) || (x === 46 && y >= 12 && y <= 15) || (x === 45 && y >= 13 && y <= 14) || (x === 64 && y >= 11 && y <= 16) || (x === 65 && y >= 12 && y <= 15) || (x === 66 && y >= 13 && y <= 14);
+      return { rings: [{ in: or(box, tri), wall: 'wall', towers: [...cn('greattower', 47, 5, 63, 21, 3), ['lookout', 55, 2], ['lookout', 55, 24], ['lookout', 44, 13], ['lookout', 66, 13]], gates: [['gate', 50, 20], ['gate', 48, 8]] }], inner: IN, spawn: [51.5, 19.5] };
+    }
+    case 'compact': return { rings: [{ in: R(49, 7, 62, 20), wall: 'wall', thick: 1, towers: [...cn('greattower', 48, 6, 63, 21, 3), ['tower', 55, 7]], gates: [['gate', 54, 19], ['gate', 49, 13]] }],
+      inner: { ...SMALL, armory: [58, 16], stockpile: [51, 16], hovel: [44, 9], church: [44, 15], siege: [65, 10] }, spawn: [55, 18] };
+    case 'tall': return { rings: [{ in: R(51, 3, 60, 24), wall: 'wall', towers: [['lookout', 51, 3], ['lookout', 59, 3], ['lookout', 51, 23], ['lookout', 59, 23], ['lookout', 51, 9], ['lookout', 59, 9], ['lookout', 59, 16]], gates: [['gate', 55, 23], ['gate', 51, 17]] }],
+      inner: { barracks: [52, 5], hovel: [55, 4], granary: [57, 5], church: [56, 8], armory: [52, 19], stockpile: [57, 19], siege: [64, 10] }, spawn: [55.5, 21] };
+    case 'symmetric': return { rings: [{ in: R(46, 4, 65, 23), wall: 'wall', towers: [...cn('tower', 46, 4, 65, 23), ['tower', 50, 4], ['tower', 60, 4], ['tower', 50, 22], ['tower', 60, 22], ['tower', 46, 8], ['tower', 46, 18], ['tower', 64, 8], ['tower', 64, 18]], gates: [['gate', 55, 22], ['gate', 46, 13], ['gate', 55, 4], ['gate', 64, 13]] }],
+      inner: { barracks: [49, 7], granary: [60, 7], armory: [60, 18], stockpile: [49, 18], church: [49, 12], siege: [60, 12], hovel: [55, 8] }, spawn: [55.5, 20] };
+    case 'gate': return { rings: [{ in: box, wall: 'wall', rear: 'lowwall', towers: [['tower', 48, 20], ['tower', 62, 20]], gates: [['biggate', 54, 20], ['gate', 48, 13]] },
+        { in: R(51, 21, 59, 27), wall: 'wall', towers: [['tower', 51, 26], ['tower', 58, 26]], gates: [['biggate', 54, 25]] }],
+      inner: IN, spawn: [55.5, 18.5] };
+    case 'street': return { rings: [], lines: [['wall', 48, 21, 63, 21], ['wall', 48, 6, 48, 21]], extra: [['tower', 48, 20], ['tower', 62, 20], ['tower', 48, 6], ['gate', 54, 20], ['stairs', 51, 20], ['stairs', 60, 20], ['stairs', 49, 10]], inner: IN, spawn: [55, 18] };
+    case 'cloister': return { rings: [{ in: box, wall: 'wall', towers: [['lookout', 55, 6]], gates: boxG }, { in: R(44, 2, 67, 25), wall: 'lowwall', towers: cn('lookout', 44, 2, 67, 25), gates: [['gate', 54, 24], ['gate', 44, 13]] }], inner: IN, spawn: [55, 17.5] };
+    case 'camp': { const oct = (x, y) => { const dx = Math.abs(x + .5 - 56), dy = Math.abs(y + .5 - 14); return dx <= 9 && dy <= 9 && dx + dy <= 13; };
+      return { rings: [{ in: oct, wall: 'lowwall', towers: [['lookout', 49, 7], ['lookout', 61, 7], ['lookout', 48, 19]], gates: [['gate', 55, 21], ['gate', 47, 13]] }],
+        inner: { barracks: [51, 9], granary: [58, 9], armory: [58, 16], stockpile: [51, 16], hovel: [55, 8], mercpost: [51, 12], church: [44, 3], siege: [66, 3] }, spawn: [55.5, 19] }; }
+    case 'fortress': return { rings: [{ in: box, wall: 'wall', towers: [...cn('greattower', 47, 5, 64, 22, 3), ['tower', 55, 6], ['tower', 62, 13], ['lookout', 51, 6], ['lookout', 59, 6]], gates: boxG }],
+      moat: band(48, 6, 63, 21, 2, 3, [[53, 22, 56, 25], [44, 12, 47, 15]]), inner: IN, spawn: [55, 17.5] };
+    default: return { rings: [{ in: box, wall: C.wall || 'wall', towers: boxT, gates: boxG }], moat: C.moatRing ? band(48, 6, 63, 21, 2, 4, [[53, 22, 56, 26], [43, 12, 47, 15]]) : null, inner: IN, spawn: [55, 17.5] };
+  }
+}
 function setupEmir(tm) {
-  const [kx, ky] = SLOT_KEEP[tm.slot], ox = kx - 54, oy = ky - 12, L = LORDS[tm.lk] || LORDS.kadar;   // layout designed around a keep at (54,12)
+  const [kx, ky] = SLOT_KEEP[tm.slot], ox = kx - 54, oy = ky - 12;
+  const { d } = slotDir(tm.slot), fx = d.x > 0, fy = d.y < 0;   // main gate (+y) and side gate (−x) turn towards the middle of the map
+  const mxs = (x, s) => (fx ? 112 - x - s : x) + ox, mys = (y, s) => (fy ? 28 - y - s : y) + oy, px = x => (fx ? 112 - x : x) + ox, py = y => (fy ? 28 - y : y) + oy;
   tm.layout = [];
-  const reserved = new Set();
-  const P = (t, x, y) => { const X = x + ox, Y = y + oy, s = B[t].s;
-    if ((WALK_Z[t] != null && t !== 'keep') || t === 'moat') { if (!inb(X, Y) || !inb(X + s - 1, Y + s - 1) || reserved.has(Y * N + X)) return null; for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) reserved.add((Y + j) * N + X + i); tm.layout.push([t, X, Y]); return null; }
-    return place(t, X, Y, tm.id, true); };
+  const reserved = new Set(), usedB = [];
+  const P = (t, x, y) => { const s = B[t].s, X = mxs(x, s), Y = mys(y, s);
+    if (!inb(X, Y) || !inb(X + s - 1, Y + s - 1)) return null;
+    if ((WALK_Z[t] != null && t !== 'keep') || t === 'moat') { for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) if (reserved.has((Y + j) * N + X + i)) return null; for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) reserved.add((Y + j) * N + X + i); tm.layout.push([t, X, Y]); return null; }
+    for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) { const k = (Y + j) * N + X + i, o = G.occ[k]; if (reserved.has(k) || (o && o.kind === 'b')) return null; }
+    const b = place(t, X, Y, tm.id, true); usedB.push(b); return b; };
   tm.keep = P('keep', 54, 12);
-  const x0 = 48, y0 = 6, x1 = 63, y1 = 21;
-  // the lord's own castle plan (V16): square, small, round, star, compact, symmetric, tall, gate, street, cloister – optional outer ring and full moat
-  const C = PS(tm).castle || {}, st = C.style || 'square', Wt = C.wall || (st === 'small' ? 'lowwall' : 'wall'), cxm = 55.5, cym = 13.5, bev = st === 'round' ? 12.5 : 99;
-  const corners = [[x0, y0], [x1 - 1, y0], [x0, y1 - 1], [x1 - 1, y1 - 1]];
-  const TWR = { square: [...corners, [55, y0]], cloister: [...corners, [55, y0]], small: [[x0, y0], [x1 - 1, y1 - 1]], street: [[x0, y1 - 1], [x1 - 1, y1 - 1]], round: [[55, y0], [x1 - 1, 9], [x1 - 1, 16], [x0, 17]], symmetric: corners, gate: corners }[st];
-  if (TWR) for (const [x, y] of TWR) P('tower', x, y);
-  if (st === 'star' || st === 'compact') for (const [x, y] of [[x0 - 1, y0 - 1], [x1 - 1, y0 - 1], [x0 - 1, y1 - 1], [x1 - 1, y1 - 1]]) P('greattower', x, y);
-  if (st === 'star') for (const [x, y] of [[55, y0 - 1], [x1, 9], [x1, 16]]) P('lookout', x, y);
-  if (st === 'compact') P('tower', 55, y0);
-  if (st === 'tall') for (const [x, y] of [...corners, [55, y0], [x1 - 1, 9], [x1 - 1, 16]]) P('lookout', x, y);
-  if (st === 'small') for (const [x, y] of [[x1 - 1, y0], [x0, y1 - 1]]) P('lookout', x, y);
-  if (st === 'gate') P('biggate', 53, y1 - 1); else P('gate', 54, y1 - 1);
-  P('gate', x0, 13);
-  if (st === 'symmetric') { P('gate', 54, y0); P('gate', x1 - 1, 13); }
-  for (const [x, y] of [[51, y0 + 1], [60, y0 + 1], [51, y1 - 1], [60, y1 - 1]]) P('stairs', x, y);
-  const inR = (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1 && Math.abs(x - cxm) + Math.abs(y - cym) <= bev;
-  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (inR(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => !inR(x + dx, y + dy))) P(st === 'gate' && y === y0 ? 'lowwall' : Wt, x, y);
-  if (C.outer) {   // a second, lower ring four fields further out, gates in line with the inner ones
-    const m = 4; P('gate', 54, y1 + m - 1); P('gate', x0 - m, 13);
-    for (const [x, y] of [[x0 - m, y0 - m], [x1 + m - 1, y0 - m], [x0 - m, y1 + m - 1], [x1 + m - 1, y1 + m - 1]]) P('lookout', x, y);
-    for (let x = x0 - m; x <= x1 + m; x++) for (const y of [y0 - m, y1 + m]) P('lowwall', x, y);
-    for (let y = y0 - m; y <= y1 + m; y++) for (const x of [x0 - m, x1 + m]) P('lowwall', x, y);
+  const C = PS(tm).castle || {}, plan = castlePlan(C);
+  const nb4 = [[1, 0], [-1, 0], [0, 1], [0, -1]], NB8 = [...nb4, [1, 1], [1, -1], [-1, 1], [-1, -1]], wallCells = [];
+  for (const r of plan.rings) {
+    for (const g of r.gates) P(...g);
+    for (const t of r.towers) P(...t);
+    const edge = (x, y) => r.in(x, y) && NB8.some(([dx, dy]) => !r.in(x + dx, y + dy));   // 8 neighbours: round walls stay closed at the diagonals
+    for (let y = -4; y <= 32; y++) for (let x = 36; x <= 76; x++) {
+      if (!r.in(x, y)) continue;
+      const e = edge(x, y), e2 = r.thick && !e && nb4.some(([dx, dy]) => edge(x + dx, y + dy));
+      if (e || e2) { P(r.rear && y === 6 ? r.rear : r.wall, x, y); wallCells.push([x, y, r]); }
+    }
   }
-  if (C.moatRing) { const m = C.outer ? 6 : 2;   // water all round, open only in front of the gates
-    for (let x = x0 - m; x <= x1 + m; x++) for (const y of [y0 - m, y1 + m]) if (!(y === y1 + m && x >= 53 && x <= 56)) P('moat', x, y);
-    for (let y = y0 - m; y <= y1 + m; y++) for (const x of [x0 - m, x1 + m]) if (!(x === x0 - m && y >= 12 && y <= 15)) P('moat', x, y);
+  for (const e of plan.extra || []) P(...e);
+  for (const [t, x0, y0, x1, y1] of plan.lines || []) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) P(t, x, y);
+  if (plan.moat) for (let y = -6; y <= 34; y++) for (let x = 34; x <= 78; x++) if (plan.moat(x, y)) P('moat', x, y);
+  for (const [t, [x, y]] of Object.entries(plan.inner)) if (!P(t, x, y) && ['granary', 'stockpile', 'barracks', 'armory'].includes(t)) {   // essential: find the nearest free place
+    let done = false; for (let r = 1; r < 12 && !done; r++) for (let j = -r; j <= r && !done; j++) for (let i = -r; i <= r && !done; i++) if (Math.max(Math.abs(i), Math.abs(j)) === r) { const X = mxs(x + i, B[t].s), Y = mys(y + j, B[t].s); if (canPlace(t, X, Y, tm.id)) continue; if (P(t, x + i, y + j)) done = true; }
   }
-  P('barracks', 50, 8); P('granary', 59, 8); P('armory', 59, 16); P('stockpile', 50, 16); P('hovel', 54, 8); P('church', 50, 12); P('siege', 59, 12);
-  if (PS(tm).castle.moat) for (let x = x0 - 2; x <= x1 + 2; x++) for (const y of [y0 - 2, y1 + 2]) if (inb(x + ox, y + oy)) P('moat', x, y);
-  if (PS(tm).castle.merc) P('mercpost', 50, 19 - 4);
-  tm.lord = guard(spawnUnit('lord', tm.id, 56.5 + ox, 17.5 + oy));
-  tm.spawn = { x: 55 + ox, y: 17.5 + oy };
-  tm.campfire = { x: 57.5 + ox, y: 18.5 + oy };
+  if (C.merc && !plan.inner.mercpost) P('mercpost', 44, 21);
+  // stairs: an inner field next to each ring, towards its four corners, away from the gates
+  for (const r of plan.rings) {
+    const cand = [];
+    for (let y = -4; y <= 32; y++) for (let x = 36; x <= 76; x++) {
+      if (!r.in(x, y) || wallCells.some(w => w[0] === x && w[1] === y)) continue;
+      if (!nb4.some(([dx, dy]) => wallCells.some(w => w[2] === r && w[0] === x + dx && w[1] === y + dy))) continue;
+      if (r.gates.some(([gt, gx, gy]) => x >= gx - 2 && x <= gx + B[gt].s + 1 && y >= gy - 2 && y <= gy + B[gt].s + 1)) continue;
+      const X = mxs(x, 1), Y = mys(y, 1); if (!inb(X, Y) || reserved.has(Y * N + X) || G.occ[Y * N + X]) continue;
+      cand.push([x, y]);
+    }
+    for (const [ax, ay] of [[30, -20], [80, -20], [30, 50], [80, 50]]) { let best = null, bd = 1e9; for (const c of cand) { const dd = Math.hypot(c[0] - ax, c[1] - ay); if (dd < bd) { bd = dd; best = c; } } if (best) { P('stairs', best[0], best[1]); cand.splice(cand.indexOf(best), 1); } }
+  }
+  { const kc = bCenter(tm.keep); let r = 10; for (const [t, x, y] of tm.layout) r = Math.max(r, dist(x + B[t].s / 2, y + B[t].s / 2, kc.x, kc.y)); tm.castR = Math.round(r); }   // the economy is built outside the walls
+  const [sx, sy] = plan.spawn;
+  tm.lord = guard(spawnUnit('lord', tm.id, px(sx + 1.5), py(sy)));
+  tm.spawn = { x: px(sx), y: py(sy) };
+  tm.campfire = (() => { for (const [dx, dy] of [[2.5, 1], [-2.5, 1], [2.5, -1], [0, 1.5]]) { const x = px(sx + dx), y = py(sy + dy); if (inb(Math.floor(x), Math.floor(y)) && !G.occ[Math.floor(y) * N + Math.floor(x)] && !reserved.has(Math.floor(y) * N + Math.floor(x))) return { x, y }; } return { x: px(sx), y: py(sy) }; })();
   { const { k, d } = slotDir(tm.slot); tm.arrive = freeNear(clamp(k.x - d.x * 13, 1, N - 2), clamp(k.y - d.y * 13, 1, N - 2), tm.id); }
-  for (let i = 0; i < 8; i++) spawnUnit('peasant', tm.id, tm.campfire.x + rnd(-1, 1), tm.campfire.y + rnd(-.6, .6));
+  for (let i = 0; i < 8; i++) { const p = freeNear(tm.campfire.x + rnd(-1, 1), tm.campfire.y + rnd(-.6, .6), tm.id); spawnUnit('peasant', tm.id, p.x, p.y); }
   const sk = Math.max(1, Math.round((CFG.aiPower || 1) * (CFG.extreme ? 1.5 : 1))); let si = 0;
-  for (const [type, c] of PS(tm).def.start) for (let i = 0; i < c * sk; i++, si++) guard(spawnUnit(type, tm.id, 53.5 + (si % 7) + ox, 15.6 + Math.floor(si / 7) * .8 + oy));
+  for (const [type, c] of PS(tm).def.start) for (let i = 0; i < c * sk; i++, si++) { const p = freeNear(tm.spawn.x - 3 + (si % 7), tm.spawn.y - 1 + Math.floor(si / 7) * .8, tm.id); guard(spawnUnit(type, tm.id, p.x + rnd(-.2, .2), p.y + rnd(-.2, .2))); }
 }
 function guard(u) { u.home = { x: u.x, y: u.y, L: u.L }; return u; }
 function addTree(x, y) {
@@ -3096,7 +3176,7 @@ const AI_ECON = [['woodcutter', 2], ['quarry', 1], ['orchard', 1], ['hovel', 1],
 function aiFindSpot(tm, type) {
   const k = tm.keep, cx = k.x + 2, cy = k.y + 2, s = B[type].s; let best = null, bd = 1e9;
   for (let n = 0; n < 240; n++) {
-    const a = Math.random() * 6.283, d = 12 + Math.random() * 24, x = Math.round(cx + Math.cos(a) * d - s / 2), y = Math.round(cy + Math.sin(a) * d - s / 2);
+    const r0 = Math.max(12, (tm.castR || 10) + 2), a = Math.random() * 6.283, d = r0 + Math.random() * 24, x = Math.round(cx + Math.cos(a) * d - s / 2), y = Math.round(cy + Math.sin(a) * d - s / 2);
     if (canPlace(type, x, y, tm.id)) continue;
     if ((tm.layout || []).some(([t, lx, ly]) => lx >= x - 2 && lx <= x + s + 1 && ly >= y - 2 && ly <= y + s + 1)) continue;
     let score = d;
@@ -3219,6 +3299,9 @@ function aiTeamTick(tm, dt) {
       let made = 0, short = 0; const wu = [];
       const mk = type => { const why = aiRecruit(tm, type); if (why) { short++; A.shortWhy = why; return null; } made++; const u = spawnUnit(type, tm.id, sp.x + rnd(-1, 2), sp.y + rnd(-.5, 1)); wu.push(u); u.st = 'wave'; u.goalTeam = target; u.stance = 'aggr'; if (P.att.raidWaves && !U[type].siege && !U[type].ladder) u.raid = true; return u; };
       if (tm.res.gold < unitGold(mix[0]) * 2 || peasants(tm.id).length < 3) { A.wave--; A.waveT = 40; aiLog(tm, 'Welle verschoben: ' + Math.floor(tm.res.gold) + ' Gold, ' + peasants(tm.id).length + ' Bauern'); return; }
+      { const cost = mix.reduce((a, t) => a + unitGold(t), 0) / mix.length * n, eager = ((LORDS[tm.lk] || LORDS.kadar).r[1] || 3) >= 4;   // a patient lord waits until he can field the whole army, a hothead marches anyway
+        if (tm.res.gold < cost * (eager ? .35 : .6) && (A.waitN || 0) < (eager ? 2 : 3)) { A.waitN = (A.waitN || 0) + 1; A.wave--; A.waveT = 35; A.warned = true; aiLog(tm, 'Welle wartet auf Mittel (' + Math.floor(tm.res.gold) + ' von ' + Math.round(cost) + ' Gold)'); return; }
+        A.waitN = 0; }
       for (let i = 0; i < n; i++) mk(mix[i % mix.length]);
       const soldiers = made;
       const extra = [];
@@ -3706,12 +3789,12 @@ function renderSlots() {
   const pl = lobbyPlayers(), lock = NET.mode === 'client';
   const opts = o => `<option value="off" ${o.k === 'off' ? 'selected' : ''}>– geschlossen –</option>`
     + pl.map((p, i) => `<option value="h${i}" ${o.k === 'human' && o.p === i ? 'selected' : ''}>Spieler: ${escH(p.name)}${i === NET.me && NET.mode !== 'single' ? ' (du)' : ''}</option>`).join('')
-    + Object.entries(LORDS).map(([k, L]) => `<option value="a${k}" title="${escH(L.desc)}" ${o.k === 'ai' && o.lk === k ? 'selected' : ''}>KI: ${L.name}${L.r ? ' ' + '★'.repeat(L.r[0]) + '☆'.repeat(5 - L.r[0]) : ''}</option>`).join('');
+    + Object.entries(LORDS).map(([k, L]) => `<option value="a${k}" title="${escH(L.desc)}" ${o.k === 'ai' && o.lk === k ? 'selected' : ''}>KI: ${L.name}${LORD_TAG[k] ? ' (' + LORD_TAG[k] + ')' : ''}${L.r ? ' ' + '★'.repeat(L.r[0]) + '☆'.repeat(5 - L.r[0]) : ''}</option>`).join('');
   const act = CFG.slots.filter(o => o.k !== 'off'), teams = new Set(act.map(o => o.team)), ais = act.filter(o => o.k === 'ai');
   box.innerHTML = CFG.slots.map((o, i) => `<div class="slot"><b class="sn">${i + 1}</b><i class="col" data-i="${i}" style="background:${o.k === 'off' ? '#8a7a60' : TEAMC[o.col].col}" title="Farbe wechseln"></i>`
     + `<select class="who" data-i="${i}" ${lock ? 'disabled' : ''}>${opts(o)}</select>`
     + `<select class="tm" data-i="${i}" ${lock || o.k === 'off' ? 'disabled' : ''} title="Team – gleiche Nummer = verbündet">${[1, 2, 3, 4].map(t => `<option value="${t}" ${o.team === t ? 'selected' : ''}>Team ${t}</option>`).join('')}</select></div>`
-    + (o.k === 'ai' && LORDS[o.lk] ? `<div class="lordrow"><img src="assets/ui/por_${o.lk}.jpg" alt=""><div><b>${LORDS[o.lk].name}</b><small>${LORDS[o.lk].desc}</small>${LORDS[o.lk].r ? `<small class="lstat">${lordStats(LORDS[o.lk])}</small>` : ''}</div></div>` : '')).join('')
+    + (o.k === 'ai' && LORDS[o.lk] ? `<div class="lordrow"><img src="assets/ui/por_${o.lk}.jpg" alt=""><div><b>${LORDS[o.lk].name}</b>${LORD_TAG[o.lk] ? ` <i style="opacity:.75">– ${LORD_TAG[o.lk]}</i>` : ''}<small>${LORDS[o.lk].desc}</small>${LORDS[o.lk].r ? `<small class="lstat">${lordStats(LORDS[o.lk])}</small>` : ''}</div></div>` : '')).join('')
     + `<div class="m" style="margin-top:4px">${act.length < 2 || teams.size < 2 ? 'Sandkasten: keine Gegner – frei bauen, keine Angriffe.' : ais.length ? `${act.length} Burgen, ${teams.size} Teams. Gleiche Teamnummer = verbündet.` : 'Nur menschliche Spieler – Gefecht gegeneinander.'}</div>`;
   box.querySelectorAll('select.who').forEach(sel => sel.onchange = () => {
     const o = CFG.slots[+sel.dataset.i], v = sel.value;
@@ -3734,7 +3817,7 @@ function renderPlist() {
   $('#plist').innerHTML = pl.map((p, i) => `<div><i style="background:${TEAMC[i].col}"></i>${escH(p.name)}${i === 0 && NET.mode !== 'single' ? ' (Host)' : ''}${i === NET.me && NET.mode !== 'single' ? ' – du' : ''}</div>`).join('');
   renderSlots(); renderMaps();
 }
-function lordStats(L) { const st = n => '★'.repeat(n) + '☆'.repeat(5 - n), f = L.first[0] === L.first[1] ? L.first[0] : L.first[0] + '–' + L.first[1]; return [['Stärke', L.r[0]], ['Früh', L.r[1]], ['Anpassung', L.r[2]], ['Wirtschaft', L.r[3]], ['Burg', L.r[4]]].map(([a, n]) => `<i>${a}</i><em>${st(n)}</em>`).join('') + `<i>1. Angriff</i><em>~${f} Min.</em>`; }
+function lordStats(L) { const st = n => '★'.repeat(n) + '☆'.repeat(5 - n), q = (1 - (lordLevel() - 3) * (.03 + .02 * L.r[1])) * (lordRich() > .5 && L.r[1] >= 4 ? 1 - .07 * lordRich() : 1), a = Math.max(1, Math.round(L.first[0] * q)), b = Math.max(1, Math.round(L.first[1] * q)), f = a === b ? a : a + '–' + b; return [['Stärke', L.r[0]], ['Früh', L.r[1]], ['Anpassung', L.r[2]], ['Wirtschaft', L.r[3]], ['Burg', L.r[4]]].map(([a, n]) => `<i>${a}</i><em>${st(n)}</em>`).join('') + `<i>1. Angriff</i><em>~${f} Min.</em>`; }
 function renderLords() {
   const box = $('#lordList'); if (!box) return;
   box.innerHTML = Object.entries(LORDS).map(([k, L]) => `<label class="chk lord"><input type="checkbox" data-lord="${k}" ${(CFG.lords || []).includes(k) ? 'checked' : ''}><span><b>${L.name}</b><br><small>${L.desc}</small></span></label>`).join('');
@@ -5135,7 +5218,7 @@ function drawMassif(x, y) {   // a mountain the map maker placed: same art as th
   if (!G.edit && Math.abs(m.x - p.x) < w * .5 && m.y > p.y - hh * .9 && m.y < p.y - hh * .1) fade = .45;
   for (const u of G.selUnits) { const q = toScreen(u.x, u.y); if (u.x + u.y < x + y && Math.abs(q.x - p.x) < w * .45 && q.y > p.y - hh * .9 && q.y < p.y) fade = .35; }
   ctx.globalAlpha = fade;
-  const by = p.y + TH * cam.z * 1.4;   // foot of the rock at the front corner of its 3×3 footprint
+  const by = p.y + TH * cam.z * 1.9;   // foot of the rock at the front of its rounded 5×5 footprint
   ctx.save(); ctx.translate(p.x, 0); if (hs(x * 3, y * 3) < .5) ctx.scale(-1, 1); ctx.drawImage(im, -w / 2, by - hh * .96, w, hh); ctx.restore(); ctx.globalAlpha = 1;
 }
 function nearWall(x, y) { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const o = inb(x + dx, y + dy) && G.occ[(y + dy) * N + x + dx]; if (o && o.kind === 'b' && WALK_Z[o.type] != null) return true; } return false; }
@@ -6504,9 +6587,10 @@ if ($('#cfgOutp')) $('#cfgOutp').onchange = e => { CFG.outposts = e.target.check
 function renderAiSmart() {   // lobby: five levels with an explanation, or every tactic on its own (detail mode)
   const box = $('#aiSmart'); if (!box) return;
   const lv = clamp(Math.round(CFG.aiSmart ?? 3), 1, 5), lock = NET.mode === 'client', cur = aiTac();
-  box.innerHTML = `<div class="srow" style="margin:8px 0 3px"><b>Angriffs-Klugheit der Gegner</b></div>
+  box.innerHTML = `<div class="srow" style="margin:8px 0 3px"><b>Stärke der Gegner</b></div>
     <div class="aiseg">${[1, 2, 3, 4, 5].map(i => `<button class="btn ${i === lv ? 'on' : ''}" data-lv="${i}" title="${AI_LEVELS[i].name}" ${lock ? 'disabled' : ''}>${i}</button>`).join('')}<b style="margin-left:6px">${AI_LEVELS[lv].name}</b></div>
     <div class="m" style="margin:3px 0">${AI_LEVELS[lv].desc}</div>
+    <div class="m" style="margin:3px 0">${lv === 3 ? 'Jeder Gegner spielt seinen Charakter wie beschrieben.' : lv > 3 ? 'Jeder Gegner wird in seiner eigenen Stärke besser: Stürmer kommen früher, Heerführer mit größeren Wellen und mehr Belagerungsgerät, Wirtschaftler werden reicher, Burgherren halten mehr Wachen.' : 'Jeder Gegner schwächelt in seiner eigenen Stärke: Stürmer kommen später, Wellen sind kleiner, Wirtschaft und Wachen bescheidener.'} Ein reicher Start lässt jeden nach seiner Art investieren.</div>
     <label class="chk"><input type="checkbox" id="cfgAiCustom" ${CFG.aiCustom ? 'checked' : ''} ${lock ? 'disabled' : ''}> Detail-Modus: jede Taktik einzeln einstellen</label>
     ${CFG.aiCustom ? `<div class="aidet">${AI_PARAMS.map(([k, lab, opts]) => `<div class="srow">${lab} <select data-ap="${k}" ${lock ? 'disabled' : ''}>${opts.map((o, i) => `<option value="${i}" ${cur[k] === i ? 'selected' : ''}>${o}</option>`).join('')}</select></div>`).join('')}<div class="m">Die Stufe oben setzt alle Werte zurück auf ihre Vorgabe.</div></div>` : `<div class="m">${AI_PARAMS.map(([k, lab, opts]) => lab + ': <i>' + opts[cur[k]] + '</i>').join(' · ')}</div>`}`;
   box.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { CFG.aiSmart = +b.dataset.lv; CFG.aiP = null; click(600); renderAiSmart(); lobbyChanged(); });

@@ -361,3 +361,17 @@ v114
   - Bodenstücke werden wiederverwendet statt ständig neu angelegt (weniger Speicher-Aufräumpausen = weniger Ruckler).
   - Effekt-Töne laufen über vorgeladene Puffer und einen weichen Begrenzer: kein Knacken mehr, wenn sich
     in der Schlacht viele Geräusche überlagern.
+
+v115
+  - Jeder der 16 Gegner baut jetzt eine eigene Burg: rund (Farid), runde Doppelburg (Samira), Sternburg mit
+    Bastionen (Malik), schmal und hoch (Nahla), symmetrisch mit vier Toren (Alwin), Festung mit Graben (Zahra),
+    Insel im breiten Wassergraben (Sorin), kompakt mit dicken Mauern (Ragna), Vorhof mit großem Tor und schwacher
+    Rückseite (Vesta), nur Frontmauern (Bero), Doppelring (Enno), Achteck-Lager (Tarik), verwinkelt (Tilo),
+    mit Pferdekoppel (Jorin), mit langer Grenzmauer (Hilde), klassisches Viereck (Kadar).
+    Die Hauptseite der Burg zeigt zur Kartenmitte.
+  - „Stärke der Gegner“ 1–5 wirkt über den Charakter: Stufe 5 macht jeden in seiner eigenen Stärke besser
+    (Stürmer früher, Heerführer größer und mit mehr Belagerungsgerät, Wirtschaftler reicher, Burgherren mehr Wachen).
+  - Ein reicher Start lässt jeden Gegner nach seiner Art investieren.
+  - Geduldige Gegner warten, bis sie ihr Heer bezahlen können, statt Mini-Wellen zu schicken.
+  - Eigene Beinamen hinter den Namen (z. B. „der Zauderer“, „die Festungsherrin“).
+  - Felsmassive aus dem Editor sperren jetzt ihre ganze Bildfläche (abgerundet 5×5), auch auf alten Karten.
