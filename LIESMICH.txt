@@ -300,3 +300,5 @@ Weiteres:
 
 v106 – Die Schaufel (Graben ausheben) ist jetzt ein gemaltes, realistisches Bild statt Pixelgrafik und bleibt auf
   Retina-Bildschirmen scharf.
+
+v107 – Neues Zeichen „Kein Arbeiter“: ein rotes 3D-Verbotsschild mit Bauer, das sich über der Arbeitsstätte dreht.

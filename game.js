@@ -358,7 +358,7 @@ function lordVoice(team, key) {
 function maxHumans() { return (MAPS[CFG.map] || MAPS.oase).slots.length; }
 
 // ================================================================ images
-const SPRITES = ['stable', 'wheatfarm', 'mill', 'bakery', 'hopfarm', 'brewery', 'inn', 'garden', 'stocks', 'mercpost', 'ram', 'keep', 'stockpile', 'granary', 'armory', 'hovel', 'woodcutter', 'quarry', 'ironmine', 'orchard', 'hunter', 'market', 'fletcher', 'poleturner', 'blacksmith', 'church', 'barracks', 'wall', 'stairs', 'tower', 'gate', 'palm', 'rock', 'ironrock', 'shrub', 'dairy', 'siege', 'well', 'oilpot', 'catapult', 'cow', 'tunguild', 'siegetent', 'trebuchet', 'siegetower', 'mantlet', 'tanner', 'armourer', 'wheatfarm_0', 'wheatfarm_1', 'wheatfarm_2', 'hopfarm_0', 'hopfarm_1', 'hopfarm_2', 'orchard_0', 'orchard_1', 'orchard_2', 'gazelle_dead', 'cliff1', 'cliff2', 'cliff3', 'cliff4', 'gate_open', 'biggate', 'biggate_open', 'drawbridge', 'lowwall', 'lookout', 'greattower', 'brazier', 'apothecary', 'church2', 'cathedral', 'oxtether', 'mangonel', 'ballista', 'pitchrig', 'kennel', 'outpost', 'wall_stone', 'wall_top', 'rubble', 'tower_dmg', 'gate_dmg', 'greattower_dmg', 'dog_walk', 'dog_attack', 'kennel_empty', 'biggate_dmg', 'ui/ping_flag', 'maypole', 'bearplace', 'stage', 'tilt', 'wood_planks', 'cage', 'cage_open', 'wardog_run', 'wardog_attack', 'bear_dance', 'juggler_juggle', 'child_run', 'jester_walk', 'jester_trick'];
+const SPRITES = ['stable', 'wheatfarm', 'mill', 'bakery', 'hopfarm', 'brewery', 'inn', 'garden', 'stocks', 'mercpost', 'ram', 'keep', 'stockpile', 'granary', 'armory', 'hovel', 'woodcutter', 'quarry', 'ironmine', 'orchard', 'hunter', 'market', 'fletcher', 'poleturner', 'blacksmith', 'church', 'barracks', 'wall', 'stairs', 'tower', 'gate', 'palm', 'rock', 'ironrock', 'shrub', 'dairy', 'siege', 'well', 'oilpot', 'catapult', 'cow', 'tunguild', 'siegetent', 'trebuchet', 'siegetower', 'mantlet', 'tanner', 'armourer', 'wheatfarm_0', 'wheatfarm_1', 'wheatfarm_2', 'hopfarm_0', 'hopfarm_1', 'hopfarm_2', 'orchard_0', 'orchard_1', 'orchard_2', 'gazelle_dead', 'cliff1', 'cliff2', 'cliff3', 'cliff4', 'gate_open', 'biggate', 'biggate_open', 'drawbridge', 'lowwall', 'lookout', 'greattower', 'brazier', 'apothecary', 'church2', 'cathedral', 'oxtether', 'mangonel', 'ballista', 'pitchrig', 'kennel', 'outpost', 'wall_stone', 'wall_top', 'rubble', 'tower_dmg', 'gate_dmg', 'greattower_dmg', 'dog_walk', 'dog_attack', 'kennel_empty', 'biggate_dmg', 'ui/ping_flag', 'ui/noworker', 'maypole', 'bearplace', 'stage', 'tilt', 'wood_planks', 'cage', 'cage_open', 'wardog_run', 'wardog_attack', 'bear_dance', 'juggler_juggle', 'child_run', 'jester_walk', 'jester_trick'];
 const ENGINES = ['catapult', 'trebuchet', 'ram', 'siegetower', 'mantlet'];
 const ANIMS = { engineer: ['walk_se', 'walk_ne', 'work_se'], tunneler: ['walk_se', 'walk_ne', 'work_se'], knight: ['walk_se', 'walk_ne', 'attack_se'], templar: ['walk_se', 'walk_ne', 'attack_se'], monk: ['walk_se', 'walk_ne', 'attack_se'], arabarcher: ['walk_se', 'walk_ne', 'attack_se'], slinger: ['walk_se', 'walk_ne', 'attack_se'], horsearcher: ['walk_se', 'walk_ne', 'attack_se'], saracen: ['walk_se', 'walk_ne', 'attack_se'], firethrower: ['walk_se', 'walk_ne', 'attack_se'], crossbowman: ['walk_se', 'walk_ne', 'attack_se', 'reload_se'], pikeman: ['walk_se', 'walk_ne', 'attack_se'], maceman: ['walk_se', 'walk_ne', 'attack_se'], desertwarrior: ['walk_se', 'walk_ne', 'attack_se'], firestarter: ['walk_se', 'walk_ne', 'attack_se'], assassin: ['walk_se', 'walk_ne', 'attack_se'], ladderman: ['walk_se', 'walk_ne'], peasant: ['walk_se', 'walk_ne', 'work_se'], archer: ['walk_se', 'walk_ne', 'attack_se'], spearman: ['walk_se', 'walk_ne', 'attack_se'], swordsman: ['walk_se', 'walk_ne', 'attack_se'], lord: ['walk_se', 'walk_ne', 'attack_se'] };
 const IMG = {}, SHEET = {}, FLATSRC = {};
@@ -4558,7 +4558,19 @@ function drawBuilding(b, ghost, alpha) {
   }
   if ((b.hp < b.maxhp || G.selB === b || G.hoverObj === b) && b.type !== 'keep') hpBar(mid.x, bottom - h - 14 * cam.z, Math.max(30, w * .4), b.hp / b.maxhp, b.team);
 }
-function noWorkerSign(x, y, s) {   // red ring with a diagonal bar, slowly turning
+function noWorkerSign(x, y, s) {   // a red no-worker sign, spinning about its upright axis (double-sided, thin metal rim)
+  const img = IMG['ui/noworker'];
+  if (img) {
+    const r = 13 * s, a = G.t * 2.1, c = Math.cos(a), sn = Math.sin(a), w = Math.max(.06, Math.abs(c)), th = 2.2 * s * Math.abs(sn), yy = y + Math.sin(G.t * 2.6) * 1.4 * s;
+    ctx.save(); ctx.translate(x, yy);
+    ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.beginPath(); ctx.ellipse(0, r + 7 * s, r * .7 * Math.max(.35, w), 2.2 * s, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = '#7d7f88'; ctx.beginPath(); ctx.ellipse(-Math.sign(c * sn) * th, 0, r * w + .6, r + .3, 0, 0, 7); ctx.fill();   // the rim seen edge-on
+    ctx.scale(w, 1); ctx.drawImage(img, -r, -r, 2 * r, 2 * r);
+    const gl = ctx.createLinearGradient(-r, 0, r, 0), k = (sn + 1) / 2;   // light sweeps across while it turns
+    gl.addColorStop(Math.max(0, k - .25), 'rgba(255,255,255,0)'); gl.addColorStop(k, 'rgba(255,255,255,.28)'); gl.addColorStop(Math.min(1, k + .25), 'rgba(255,255,255,0)');
+    ctx.beginPath(); ctx.arc(0, 0, r * .97, 0, 7); ctx.clip(); ctx.fillStyle = gl; ctx.fillRect(-r, -r, 2 * r, 2 * r);
+    ctx.restore(); return;
+  }
   const r = 9 * s, a = G.t * 1.6;
   ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(a) * .35);
   ctx.fillStyle = 'rgba(255,245,230,.85)'; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
