@@ -353,3 +353,11 @@ v113 – Mehrspieler robuster, Anleitung:
   - Neu: „📖 Anleitung“ auf der Startseite (auch im Pausenmenü und über „?“): Erste Schritte, Wirtschaft,
     Volk & Beliebtheit, Krieg & Burg, Steuerung, Mehrspieler.
   Mehrspieler: alle brauchen v113.
+
+v114
+  - Kein „Scanner“-Blitzen mehr: Wird ein Bodenstück neu gezeichnet (ausgetretene Wege, Editor-Pinsel),
+    bleibt das alte Bild stehen, bis das neue fertig ist. Der Rand außerhalb des Bildschirms wird vorab
+    gezeichnet, der Platzhalter hat Sandfarbe statt Hellbeige.
+  - Bodenstücke werden wiederverwendet statt ständig neu angelegt (weniger Speicher-Aufräumpausen = weniger Ruckler).
+  - Effekt-Töne laufen über vorgeladene Puffer und einen weichen Begrenzer: kein Knacken mehr, wenn sich
+    in der Schlacht viele Geräusche überlagern.

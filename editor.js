@@ -248,7 +248,7 @@
       if (E.trees[i] && !o) addTree(x, y); else if (!E.trees[i] && o && o.kind === 'tree') removeTree(o);
     }
   }
-  function refresh(x0, y0, x1, y1) { if (x0 != null && typeof dirtyTerrain === 'function') dirtyTerrain(x0, y0, x1, y1); else resetTerrain(); G.miniBg = null; G.waterList = null; }
+  function refresh(x0, y0, x1, y1) { if (x0 != null && typeof dirtyTerrain === 'function') dirtyTerrain(x0, y0, x1, y1); else if (typeof staleTerrain === 'function') staleTerrain(); else resetTerrain(); G.miniBg = null; G.waterList = null; }
   async function isoEnter() {
     if (typeof loadImages === 'function') { $e('#edStatus').textContent = 'Lade Spielansicht …'; await loadImages(); }
     setMapSize(E.n);

@@ -634,11 +634,27 @@ function sfx(name, x, y, vol = 1) {
   let v = AUD.vol.sfx * vol;
   if (x != null) { const p = toScreen(x, y); const off = Math.max(0, Math.hypot(p.x - W / 2, p.y - H / 2) - Math.max(W, H) * .4); v *= Math.max(0, 1 - off / 600) * clamp(cam.z, .5, 1.2); }
   if (v < .03) return;
+  if (actx && actx.state === 'running' && typeof fetch === 'function') {
+    const b = SFXB[name];
+    if (b) {
+      if (sfxCount > 10) return;
+      try {
+        const src = actx.createBufferSource(), g = actx.createGain(), t = actx.currentTime;
+        src.buffer = b; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(clamp(v, 0, 1), t + .006);
+        src.connect(g).connect(sfxOut()); sfxCount++; src.onended = () => sfxCount--; src.start(t); return;
+      } catch (e) { }
+    } else if (!SFXL[name]) { SFXL[name] = 1; fetch(`assets/audio/${name}.mp3`).then(r => r.arrayBuffer()).then(x => actx.decodeAudioData(x)).then(buf => { SFXB[name] = buf; }).catch(() => { }); }
+  }
   const a = new Audio(`assets/audio/${name}.mp3`); a.volume = clamp(v, 0, 1); sfxCount++;
   let done = false; const fin = () => { if (!done) { done = true; sfxCount--; } };
   a.onended = a.onerror = fin; a.play().catch(fin);
 }
-let actx = null;
+let actx = null, sfxBus = null;
+const SFXB = {}, SFXL = {};
+function sfxOut() {   // one soft limiter in front of the speakers
+  if (!sfxBus) { const c = actx.createDynamicsCompressor(); c.threshold.value = -12; c.knee.value = 10; c.ratio.value = 12; c.attack.value = .003; c.release.value = .25; c.connect(actx.destination); sfxBus = c; }
+  return sfxBus;
+}
 // ---- UI sounds: real wooden clicks, coins, parchment – decoded once for instant, latency-free playback
 const UI_SND = ['ui_click', 'ui_select', 'ui_coins', 'ui_page', 'ui_error', 'ui_place', 'ui_tac_heal', 'ui_tac_gold', 'ui_tac_spears', 'ui_tac_eng', 'ui_tac_maces', 'ui_tac_knights', 'ui_tac_volley', 'ui_tac_rocks'], UIS = {};
 let uiLoaded = false, uiLast = 0;
@@ -653,7 +669,7 @@ function uiSnd(n, rate = 1, vol = 1) {
     if (actx.state === 'suspended') actx.resume();
     const src = actx.createBufferSource(), g = actx.createGain();
     src.buffer = b; src.playbackRate.value = rate * (.95 + Math.random() * .1); g.gain.value = .75 * vol * AUD.vol.sfx / .6;
-    src.connect(g).connect(actx.destination); src.start(); uiLast = performance.now(); return true;
+    src.connect(g).connect(sfxOut()); src.start(); uiLast = performance.now(); return true;
   } catch (e) { return false; }
 }
 if (typeof document !== 'undefined' && document.addEventListener) {
@@ -4234,10 +4250,17 @@ function zoomAt(f, sx = W / 2, sy = (H - PANEL_H + TOP_H) / 2) {
 // The playable map is N×N; around it the desert continues forever. Terrain is rendered in
 // cached iso chunks (16×16 tiles) that are generated lazily while scrolling.
 const CH = 16;
-let TCACHE = new Map(), LOCACHE = new Map(), chunkBudget = 0;
+let TPOOL = { hi: [], lo: [] }, TCACHE = new Map(), LOCACHE = new Map(), TSTALE = new Set(), chunkBudget = 0, tcCap = 80;   // TSTALE: chunks to repaint – the old picture stays on screen until the new one is ready
 function resetTerrain() { TCACHE = new Map(); LOCACHE = new Map(); terrainCanvas = true; }
+let sandT = null;
+function sandTone() {   // the stand-in for a not yet painted chunk has the colour of the sand, not a bright flash
+  if (sandT) return sandT; const im = IMG.sand; if (!im || !im.width) return '#c8a56c';
+  try { const c = document.createElement('canvas'); c.width = c.height = 8; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 8, 8); const d = g.getImageData(0, 0, 8, 8).data; let r = 0, gg = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; } const n = d.length / 4; sandT = `rgb(${r / n * .92 | 0},${gg / n * .92 | 0},${b / n * .92 | 0})`; } catch (e) { sandT = '#c8a56c'; }
+  return sandT;
+}
+function staleTerrain() { for (const k of TCACHE.keys()) TSTALE.add(k); for (const k of LOCACHE.keys()) TSTALE.add('l' + k); }   // repaint everything, but keep showing the old ground meanwhile
 function dirtyTerrain(x0, y0, x1, y1) {   // repaint only the chunks around an edit (the editor), the rest stays cached
-  for (let cy = Math.floor((y0 - 2) / CH); cy <= Math.floor((y1 + 2) / CH); cy++) for (let cx = Math.floor((x0 - 2) / CH); cx <= Math.floor((x1 + 2) / CH); cx++) { TCACHE.delete(cx + ',' + cy); LOCACHE.delete(cx + ',' + cy); }
+  for (let cy = Math.floor((y0 - 2) / CH); cy <= Math.floor((y1 + 2) / CH); cy++) for (let cx = Math.floor((x0 - 2) / CH); cx <= Math.floor((x1 + 2) / CH); cx++) { TSTALE.add(cx + ',' + cy); TSTALE.add('l' + cx + ',' + cy); }
 }
 
 function vnoise(x, y) {
@@ -4255,14 +4278,17 @@ function terrainAt(x, y) {
 function chunkCanvas(cx, cy, lo) {   // lo: quarter resolution for far zoom, so the whole map fits in memory without thrashing the big cache
   const key = cx + ',' + cy, CA = lo ? LOCACHE : TCACHE;
   let c = CA.get(key);
-  if (c) { CA.delete(key); CA.set(key, c); return c; }
-  if (chunkBudget <= 0) return null;
-  chunkBudget -= lo ? .25 : 1;
-  while (CA.size > (lo ? 400 : 80)) CA.delete(CA.keys().next().value);
+  const sk = lo ? 'l' + key : key;
+  if (c) { CA.delete(key); CA.set(key, c); if (!TSTALE.has(sk) || chunkBudget <= 0) return c; }
+  else if (chunkBudget <= 0) return null;
+  chunkBudget -= lo ? .25 : 1; TSTALE.delete(sk);
+  const pool = lo ? TPOOL.lo : TPOOL.hi;
+  while (CA.size > (lo ? 400 : tcCap)) { const k0 = CA.keys().next().value; if (pool.length < 12) pool.push(CA.get(k0)); CA.delete(k0); }
   const x0 = cx * CH, y0 = cy * CH;
   const ox = -iso(x0, y0 + CH).x, oy = -iso(x0, y0).y + HMAX * TH;
-  c = document.createElement('canvas'); c.width = CH * TW / (lo ? 4 : 1); c.height = (CH * TH + HMAX * TH) / (lo ? 4 : 1);
-  const g = c.getContext('2d'); if (lo) g.scale(.25, .25);
+  c = c || pool.pop() || document.createElement('canvas');   // reuse canvases instead of feeding the garbage collector (its pauses stutter the picture and the sound)
+  c.width = CH * TW / (lo ? 4 : 1); c.height = (CH * TH + HMAX * TH) / (lo ? 4 : 1);
+  const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; if (lo) g.scale(.25, .25);
   const P = (x, y) => { const p = iso(x, y); return [p.x + ox, p.y + oy - hAt(x, y) * TH]; };
   g.beginPath(); g.moveTo(...P(x0, y0));
   for (let i = 1; i <= CH; i++) g.lineTo(...P(x0 + i, y0));
@@ -4340,16 +4366,25 @@ function chunkCanvas(cx, cy, lo) {   // lo: quarter resolution for far zoom, so 
 }
 function drawTerrain(r) {
   chunkBudget = TCACHE.size < 8 ? 40 : 3;
-  if (G.wearDirty && G.wearDirty.size && (G.wearT = (G.wearT || 0) - 1) <= 0) { G.wearT = 240; for (const k of G.wearDirty) { TCACHE.delete(k); LOCACHE.delete(k); } G.wearDirty.clear(); }
-  const z = cam.z;
+  if (G.wearDirty && G.wearDirty.size && (G.wearT = (G.wearT || 0) - 1) <= 0) { G.wearT = 240; for (const k of G.wearDirty) { TSTALE.add(k); TSTALE.add('l' + k); } G.wearDirty.clear(); }
+  const z = cam.z; let vis = 0;
   for (let cy = Math.floor(r.miny / CH); cy <= Math.floor((r.maxy + 8) / CH); cy++) for (let cx = Math.floor(r.minx / CH); cx <= Math.floor((r.maxx + 8) / CH); cx++) {
     const x0 = cx * CH, y0 = cy * CH;
     const L = toScreenFlat(x0, y0 + CH), Tp = toScreenFlat(x0, y0), R = toScreenFlat(x0 + CH, y0), Bt = toScreenFlat(x0 + CH, y0 + CH);
     if (R.x < 0 || L.x > W || Bt.y < 0 || Tp.y - HMAX * TH * z > H) continue;
-    const c = chunkCanvas(cx, cy, z < .3);
+    vis++;
+    const c = chunkCanvas(cx, cy, z < .3) || (z >= .3 && LOCACHE.get(cx + ',' + cy));   // a blurry far-zoom picture beats an empty diamond
     if (c) ctx.drawImage(c, L.x - .5, Tp.y - HMAX * TH * z - .5, CH * TW * z + 1, (CH + HMAX) * TH * z + 1);
-    else { ctx.fillStyle = '#d6b57a'; ctx.beginPath(); ctx.moveTo(Tp.x, Tp.y); ctx.lineTo(R.x, R.y); ctx.lineTo(Bt.x, Bt.y); ctx.lineTo(L.x, L.y); ctx.closePath(); ctx.fill(); }
+    else { ctx.fillStyle = sandTone(); ctx.beginPath(); ctx.moveTo(Tp.x, Tp.y); ctx.lineTo(R.x, R.y); ctx.lineTo(Bt.x, Bt.y); ctx.lineTo(L.x, L.y); ctx.closePath(); ctx.fill(); }
   }
+  tcCap = Math.max(80, Math.ceil(vis * 2.2) + 8);
+  if (chunkBudget > 0) {   // spare time this frame: paint the ring just outside the screen, so scrolling and zooming find it ready
+    const m = CH, lo = z < .3;
+    for (let cy = Math.floor((r.miny - m) / CH); cy <= Math.floor((r.maxy + 8 + m) / CH) && chunkBudget > 0; cy++) for (let cx = Math.floor((r.minx - m) / CH); cx <= Math.floor((r.maxx + 8 + m) / CH) && chunkBudget > 0; cx++) {
+      if (cx < -1 || cy < -1 || cx > N / CH + 1 || cy > N / CH + 1) continue;
+      const key = cx + ',' + cy; if (!(lo ? LOCACHE : TCACHE).has(key)) chunkCanvas(cx, cy, lo);
+    }
+  }   // the cache always holds a whole screen, so zooming out never thrashes it
 }
 function drawImg(name, cx, by, w, alpha = 1, reveal = 1, flip) {
   const im = IMG[name];
@@ -5397,7 +5432,7 @@ function render() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = '#20150b'; ctx.fillRect(0, 0, W, H);
   if (!terrainCanvas || !G) return;
-  ctx.fillStyle = '#d6b57a'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = sandTone(); ctx.fillRect(0, 0, W, H);
   ctx.imageSmoothingQuality = 'high';
   const corners = [toWorld(0, 0), toWorld(W, 0), toWorld(0, H), toWorld(W, H)];
   const raw = { minx: Math.floor(Math.min(...corners.map(c => c.x))) - 2, maxx: Math.ceil(Math.max(...corners.map(c => c.x))) + 3, miny: Math.floor(Math.min(...corners.map(c => c.y))) - 2, maxy: Math.ceil(Math.max(...corners.map(c => c.y))) + 3 };
