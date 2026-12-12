@@ -248,6 +248,11 @@ kbd{font:700 11px monospace;background:#fff7e2;border:1px solid #8a6a44;border-b
 .btn.sm{border-width:4px;border-image-width:4px;min-height:20px;padding:0 5px;font-size:11px}
 .uchip.rec{width:82px;font-size:10px;line-height:1.05;text-align:center}.uchip.rec img{height:38px}.uchip.rec b{font-size:10.5px;min-height:22px;display:flex;align-items:center}.uchip.rec .m{font-size:10px}
 .uchip.rec .rb{display:flex;gap:1px;margin-top:2px}
+.uchip.sel{width:76px;cursor:url(assets/ui/cur_ptr.png) 1 1,pointer;font-size:11px;line-height:1.1;text-align:center;font-weight:600}
+.uchip.sel span{display:block;overflow-wrap:anywhere;hyphens:auto;margin-top:1px}.uchip.sel span b{font-weight:800}
+.flagb{position:absolute;top:1px;right:1px;width:18px;height:18px;padding:0;border:1px solid rgba(60,35,15,.5);border-radius:4px;background:rgba(255,245,215,.85);font-size:11px;line-height:16px;color:#5a3a1a;cursor:pointer}
+.flagb:hover,.flagb.on{background:#e8c766;color:#2a1806}
+#info .flagrow{gap:4px;flex-wrap:wrap;align-items:center}#info .flagrow .seg{flex:0 0 auto}#info .flagrow .seg button{white-space:nowrap;flex:0 0 auto}#info .flagrow .seg button,#info .flagrow .btn{padding:2px 7px;font:700 11.5px 'Alegreya Sans';text-transform:none;min-height:0;height:auto;line-height:1.3}
 .ledger{width:100%;border-collapse:collapse;font-size:12.5px}.ledger th{font:700 11px Cinzel,serif;color:#4a1a0c;border-bottom:1px solid rgba(90,55,25,.4);padding:2px 6px}.ledger td{padding:1px 6px;text-align:right;border-bottom:1px solid rgba(90,55,25,.15)}.ledger td:first-child{text-align:left}
 
 /* scribe's book: readable numbers on two light parchment pages (no perspective tilt) */
@@ -469,7 +474,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=88"></script>
-<script src="editor.js?v=88"></script>
+<script src="game.js?v=89"></script>
+<script src="editor.js?v=89"></script>
 </body>
 </html>

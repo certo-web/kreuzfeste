@@ -512,7 +512,7 @@ function newTeam(id, human, slot, name) {
     id, human, ai: !human, slot, name, alive: true, alliance: !human ? (CFG.ally === 'coop' ? 'ai' : 'ai' + id) : (CFG.ally === 'coop' ? 'humans' : 'p' + id),
     stats: { recruited: 0, lost: 0, kills: 0, built: 0, blost: 0 }, charge: 0,
     res: { gold: c.gold, wood: c.wood, stone: c.stone, iron: c.iron, apples: Math.round(c.food * .6), meat: Math.round(c.food * .25), cheese: Math.round(c.food * .15), cows: 0, bread: 0, wheat: 0, flour: 0, hops: 0, ale: 0, horses: Math.round(c.weapons / 4), bows: c.weapons, crossbows: c.weapons, spears: c.weapons, pikes: c.weapons, swords: c.weapons, maces: c.weapons, leather: c.weapons, armor: c.weapons, pitch: Math.round(c.iron / 5) },
-    pop: c.popularity, ration: 2, tax: TAX_NONE, monthT: MONTH, month: 1, immT: 3, leaveT: 6, campfire: null, keep: null, lord: null, rally: null, cd: {},
+    pop: c.popularity, ration: 2, tax: TAX_NONE, monthT: MONTH, month: 1, immT: 3, leaveT: 6, campfire: null, keep: null, lord: null, rally: null, flags: [], rass: [], cd: {},
   };
 }
 function stashStartGoods(tm) {
@@ -830,6 +830,7 @@ function place(type, x, y, team, instant, rot) {
 }
 function removeTree(t) { const i = G.trees.indexOf(t); if (i >= 0) G.trees.splice(i, 1); if (G.occ[t.y * N + t.x] === t) G.occ[t.y * N + t.x] = null; G.tver++; }
 function destroyBuilding(b, silent) {
+  if (RECRUIT[b.type]) { const tm = G.teams[b.team]; if (tm && tm.rass) { tm.rass = tm.rass.filter(a => a.bid !== b.id); flagGC(tm); } }   // only this building's entries go
   if (!G.buildings.includes(b)) return;
   for (const q of G.buildings.slice()) if (q.on === b.id) destroyBuilding(q, true);
   if (!silent && WALK_Z[b.type] != null) { const tm = G.teams[b.team]; if (tm) tm.breachT = G.t; }
@@ -2210,6 +2211,47 @@ const RECRUIT = {
   mercpost: ['arabarcher', 'firestarter', 'slinger', 'assassin', 'horsearcher', 'saracen', 'firethrower'],
   siege: ['engineer', 'ladderman'], tunguild: ['tunneler'], church: ['monk'], church2: ['monk'], cathedral: ['monk'],
 };
+// Rally flags (V11.1): per team flags {id,x,y,L} and assignments {fid,bid,type}; bid null = all buildings, type null = all kinds
+const RALLY_A = .45;   // opacity of the preview figures
+const RALLY_TYPES = () => [...new Set(Object.values(RECRUIT).flat())];
+function canWallType(t) { const d = U[t]; return !!d && !d.mounted && !d.siege && !d.ram && !d.crew && !d.fixed; }
+function flagById(tm, id) { return (tm.flags || []).find(f => f.id === id) || null; }
+function rallyChain(tm, bid, type) {   // 1. this kind here, 2. everything from this building, 3. all troops
+  const A = tm.rass || [], out = [];
+  for (const m of [a => a.bid === bid && a.type === type, a => a.bid === bid && a.type == null, a => a.bid == null && a.type == null]) { const a = A.find(m), f = a && flagById(tm, a.fid); if (f) out.push(f); }
+  return out;
+}
+function rallyFlagFor(tm, bid, type) { return rallyChain(tm, bid, type).find(f => f.L !== 1 || canWallType(type)) || null; }
+function flagGC(tm) { const used = new Set((tm.rass || []).map(a => a.fid)); tm.flags = (tm.flags || []).filter(f => used.has(f.id)); }
+function flagTarget(x, y, team) {   // where a flag may stand: open ground, or the walkway of an own finished wall/tower
+  const tx = Math.floor(x), ty = Math.floor(y); if (!inb(tx, ty)) return null;
+  const o = G.occ[ty * N + tx];
+  if (o && o.kind === 'b' && o.team === team && WALK_Z[o.type] != null && o.type !== 'stairs' && o.built >= 1 && walkCost(tx, ty, 1, team, false) > 0) return { x: tx + .5, y: ty + .5, L: 1 };
+  if (walkCost(tx, ty, 0, team, false) > 0) return { x: tx + .5, y: ty + .5, L: 0 };
+  return null;
+}
+function recruitBuildings(team) { return G.buildings.filter(b => b.team === team && RECRUIT[b.type]).sort((a, b) => a.id - b.id); }
+function scopeTypes(team, bid, type) {
+  if (type) return [type];
+  if (bid != null) { const b = bById(bid); return b ? RECRUIT[b.type].slice() : []; }
+  const bs = recruitBuildings(team); return bs.length ? [...new Set(bs.flatMap(b => RECRUIT[b.type]))] : RALLY_TYPES();
+}
+function flagWarn(team, f, types) { const bad = f.L === 1 ? [...new Set(types)].filter(t => !canWallType(t)) : []; if (bad.length) notify(team, 'Den Wehrgang erreichen nicht: ' + bad.map(t => U[t].name).join(', ') + ' – sie gehen zum nächsten Sammelpunkt.', 1, null, 0); }
+function rallySpots(f, team) {   // standing places round the flag in a fixed order; gates, stairs and bridges stay free
+  return tilesAround(Math.floor(f.x), Math.floor(f.y), f.L, 60, team).filter(([x, y]) => { const o = G.occ[y * N + x]; return !(o && o.kind === 'b' && (o.type === 'stairs' || o.type === 'drawbridge' || GATES.includes(o.type))); });
+}
+function sendToRally(u, tm, bar, type) {   // once, when a recruit is ready: an ordinary march order to the flag that applies
+  for (const f of rallyChain(tm, bar.id, type)) {
+    if (f.L === 1 && !canWallType(type)) continue;
+    const spots = rallySpots(f, u.team); if (!spots.length) continue;
+    const [gx, gy] = spots[(f.n = (f.n || 0) + 1) % spots.length];
+    u.target = null; u.ordered = false; u.retreat = false; u.home = null; u.st = 'move';
+    if (pathTo(u, goalTile(gx, gy, f.L), gx + .5, gy + .5) && !(u.path && u.path.partial)) return true;
+    u.st = 'idle';
+    if (!f.warned) { f.warned = 1; notify(u.team, U[type].name + ' findet keinen Weg zur Sammelfahne – geht zum nächsten Sammelpunkt.', 1, null, 10); }
+  }
+  return false;
+}
 function recruitAt(type) { for (const b in RECRUIT) if (RECRUIT[b].includes(type)) return b; return U[type] && U[type].merc ? 'mercpost' : 'barracks'; }
 // ---------------------------------------------------------------- command gateway (V9 §03)
 // Every command (human UI, network client, AI, tests) passes here: parse → schema → ownership/phase → apply → structured result.
@@ -2225,14 +2267,14 @@ const V_ = {
   btype: v => typeof v === 'string' && own(B, v),
   utype: v => typeof v === 'string' && own(U, v),
   good: v => typeof v === 'string' && own(PRICES, v),
-  qty: v => Number.isInteger(v) && v >= 1 && v <= 50,
+  qty: v => Number.isInteger(v) && v >= 1 && v <= 75,
   res: v => typeof v === 'string' && own(RES_NAMES, v) && v !== 'cows',
   amt: v => Number.isInteger(v) && v >= 1 && v <= 5000,
   dir: v => v === 1 || v === -1,
 };
 const CMD_SCHEMA = {
   build: { type: 'btype', x: 'tile', y: 'tile', rot: 'int?' }, line: { type: 'btype', pts: 'pts' }, demolish: { id: 'int' },
-  ration: { v: 'int' }, tax: { v: 'int' }, trade: { r: 'good', n: 'qty?', dir: 'dir' }, rally: { x: 'num', y: 'num' },
+  ration: { v: 'int' }, tax: { v: 'int' }, trade: { r: 'good', n: 'qty?', dir: 'dir' }, rally: { x: 'num', y: 'num' }, flag: { x: 'num', y: 'num', fid: 'int?', bid: 'int?', type: 'utype?', keep: 'bool?' }, flagMove: { fid: 'int', x: 'num', y: 'num' }, unflag: { fid: 'int', bid: 'int?', type: 'utype?' },
   product: { id: 'int', v: 'str' }, stance: { ids: 'ids', v: 'str' }, recruit: { type: 'utype', bid: 'int', n: 'qty?' },
   reload: { ids: 'ids' }, surrender: {}, tactic: { id: 'str', x: 'num', y: 'num' }, stop: { ids: 'ids' }, ammo: { ids: 'ids', ammo: 'str' },
   order: { ids: 'ids', x: 'num', y: 'num', tu: 'int?', tb: 'int?', amove: 'bool?', form: 'str?' },
@@ -2297,10 +2339,31 @@ function execRaw(team, c) {
     case 'demolish': { const b = bById(c.id); if (!b || b.team !== team || b.type === 'keep') return; for (const k in B[b.type].cost) if (k !== 'gold') res[k] += Math.floor(B[b.type].cost[k] / 2); destroyBuilding(b, true); break; }
     case 'ration': { const old = tm.ration; tm.ration = clamp(c.v | 0, 0, 4); if (old !== tm.ration) notify(team, null, 0, 'ev_ration_' + tm.ration, 3); break; }
     case 'tax': { const old = tm.tax, v = clamp(c.v | 0, 0, TAXES.length - 1); tm.tax = v; if (v !== old) notify(team, null, 0, v < TAX_NONE ? 'ev_tax_bribe' : v >= 9 ? 'ev_tax_cruel' : v > old ? 'ev_tax_up' : 'ev_tax_down', 4); break; }
-    case 'trade': { const r = c.r; let n = clamp(c.n | 0 || 5, 1, 50); if (!PRICES[r] || !G.buildings.some(b => b.team === team && b.type === 'market' && b.built >= 1)) return reject(team, 'Du brauchst einen fertigen Markt.', 1);
+    case 'trade': { const r = c.r; let n = clamp(c.n | 0 || 5, 1, 75); if (!PRICES[r] || !G.buildings.some(b => b.team === team && b.type === 'market' && b.built >= 1)) return reject(team, 'Du brauchst einen fertigen Markt.', 1);
       if (c.dir > 0) { if (res.gold < PRICES[r][0] * n) return reject(team, 'Nicht genug Gold.', 1, 'adv_gold', 10); if (storeFree(team, r) >= 1 && storeFree(team, r) < n) n = Math.floor(storeFree(team, r)); if (storeFree(team, r) < n || n < 1) return reject(team, (B[STORE_OF[r]] ? B[STORE_OF[r]].name : 'Lager') + ' ist voll – oder fehlt.', 1, 'adv_full', 10); res.gold -= PRICES[r][0] * n; res[r] += n; }
       else { if (res[r] < n) return; res[r] -= n; res.gold += PRICES[r][1] * n; } break; }
-    case 'rally': tm.rally = { x: +c.x, y: +c.y }; break;
+    case 'rally': return exec(team, { k: 'flag', x: c.x, y: c.y, keep: true });   // old single rally point = flag for all troops
+    case 'flag': {
+      tm.flags = tm.flags || []; tm.rass = tm.rass || [];
+      const bid = c.bid != null ? c.bid : null, type = c.type || null;
+      if (bid != null) { const b = bById(bid); if (!b || b.team !== team || !RECRUIT[b.type] || (type && !RECRUIT[b.type].includes(type))) return; }
+      else if (type) return;
+      let f = c.fid != null ? flagById(tm, c.fid) : null;
+      if (!f) { const tg = flagTarget(c.x, c.y, team); if (!tg) return reject(team, 'Dort kann keine Fahne stehen – die bisherige bleibt.', 1); f = { id: nextId++, ...tg, n: 0 }; tm.flags.push(f); }
+      tm.rass = tm.rass.filter(a => !(a.bid === bid && a.type === type));
+      if (!c.keep) { if (bid == null) tm.rass = tm.rass.filter(a => a.bid == null); else if (!type) tm.rass = tm.rass.filter(a => !(a.bid === bid && a.type)); }
+      tm.rass.push({ fid: f.id, bid, type }); flagGC(tm); G.bver++;
+      flagWarn(team, f, scopeTypes(team, bid, type));
+      break;
+    }
+    case 'flagMove': {
+      const f = flagById(tm, c.fid); if (!f) return;
+      const tg = flagTarget(c.x, c.y, team); if (!tg) return reject(team, 'Dort kann keine Fahne stehen – sie bleibt, wo sie ist.', 1);
+      Object.assign(f, tg, { n: 0, warned: 0 }); G.bver++;
+      flagWarn(team, f, (tm.rass || []).filter(a => a.fid === f.id).flatMap(a => scopeTypes(team, a.bid, a.type)));
+      break;
+    }
+    case 'unflag': { tm.rass = (tm.rass || []).filter(a => !(a.fid === c.fid && a.bid === (c.bid ?? null) && a.type === (c.type || null))); flagGC(tm); G.bver++; break; }
     case 'show': { const b = bById(c.id); if (!b || b.team !== team || !B[b.type].show || b.built < 1 || b.showS >= 0) return; if (showAlarm(b)) return reject(team, 'Feinde in der Nähe – keine Vorstellung.', 1); b.showN = Math.min(b.showN ?? 1e9, G.t + 3); break; }
     case 'demolishMany': {
       let n = 0; for (const id of c.ids.slice(0, 200)) { const b = bById(id); if (!b || b.team !== team || b.type === 'keep') continue; for (const k in B[b.type].cost) if (k !== 'gold') res[k] += Math.floor(B[b.type].cost[k] / 2); destroyBuilding(b, true); n++; }
@@ -2434,8 +2497,7 @@ function execRaw(team, c) {
         for (const p of ps) { p.dead = true; G.units.splice(G.units.indexOf(p), 1); }
         const pos = spawnPoint(bar, team);
         const u = spawnUnit(type, team, pos.x + rnd(-.2, .2), pos.y + rnd(-.2, .2));
-        if (tm.rally) { u.st = 'move'; const t = freeNear(tm.rally.x + rnd(-1, 1), tm.rally.y + rnd(-1, 1), team); pathTo(u, goalNear(t.x, t.y, .8), t.x, t.y); }
-        else u.home = { x: pos.x + rnd(-1.5, 1.5), y: pos.y + rnd(.5, 2.5), L: 0 };
+        if (!sendToRally(u, tm, bar, type)) u.home = { x: pos.x + rnd(-1.5, 1.5), y: pos.y + rnd(.5, 2.5), L: 0 };
         made++;
       }
       tm.stats.recruited += made;
@@ -3167,7 +3229,7 @@ function onClientData(d) {
   }
 }
 const PK = ['arrow', 'stone', 'fire', 'oil', 'cow'];
-const PROTO = 9;
+const PROTO = 10;
 function takeSnapshot(d) {
   if (d.seq != null && d.seq <= (NET.lastSeq ?? -1)) return;               // stale or duplicate
   if (!G.gotFull && !(d.b && d.tr)) return;                                // wait for the first complete snapshot
@@ -3191,7 +3253,7 @@ function encodeSnap(full, trees = full) {
   s.rq = (G.reqs || []).map(q => [q.id, q.from, q.to, q.r, q.n, q.kind || 0]);
   s.je = (G.jesters || []).map(j => [j.id, j.team, Math.round(j.x * 100), Math.round(j.y * 100), j.face, j.st === 'trick' ? 1 : 0, j.moving ? 1 : 0]);
   s.pa = (G.pacts || []).map(p => [p.a, p.b, Math.round(p.until)]);
-  s.tm = G.teams.map(t => t && { stats: t.stats, charge: t.charge, res: t.res, pop: t.pop, ration: t.ration, tax: t.tax, month: t.month, monthT: t.monthT, alive: t.alive, rally: t.rally, peas: peasants(t.id).length, idle: peasants(t.id).filter(p => !p.job).length, housing: housing(t.id), lordId: t.lord && t.lord.id, keepId: t.keep && t.keep.id, campfire: t.campfire, fx: t.human ? popEffects(t.id) : null, name: t.name, alliance: t.alliance, human: t.human, slot: t.slot, ai: t.ai, color: t.color, lk: t.lk, ff: t.human ? ffOf(t.id) : 0, aiWaveT: t.aiS ? t.aiS.waveT : null, aiWave: t.aiS ? t.aiS.wave : null });
+  s.tm = G.teams.map(t => t && { stats: t.stats, charge: t.charge, res: t.res, pop: t.pop, ration: t.ration, tax: t.tax, month: t.month, monthT: t.monthT, alive: t.alive, flags: t.human ? t.flags : null, rass: t.human ? t.rass : null, peas: peasants(t.id).length, idle: peasants(t.id).filter(p => !p.job).length, housing: housing(t.id), lordId: t.lord && t.lord.id, keepId: t.keep && t.keep.id, campfire: t.campfire, fx: t.human ? popEffects(t.id) : null, name: t.name, alliance: t.alliance, human: t.human, slot: t.slot, ai: t.ai, color: t.color, lk: t.lk, ff: t.human ? ffOf(t.id) : 0, aiWaveT: t.aiS ? t.aiS.waveT : null, aiWave: t.aiS ? t.aiS.wave : null });
   return s;
 }
 function hostNetTick(dt) {
@@ -4427,7 +4489,7 @@ function render() {
   }
   if (input.mode === 'demolish' && input.demStart) { for (const b of demBox(input.demStart, input.hover)) tileDiamond(b.x, b.y, b.s, 'rgba(220,40,20,.35)', '#f55'); const a = input.demStart, h = input.hover, x0 = Math.min(a.x, h.x), y0 = Math.min(a.y, h.y); ctx.save(); ctx.setLineDash([6, 4]); tileRect(x0, y0, Math.abs(h.x - a.x) + 1, Math.abs(h.y - a.y) + 1, '#ff8a6a'); ctx.restore(); }
   else if (input.mode === 'demolish' && G.hoverObj && G.hoverObj.kind === 'b' && G.hoverObj.team === ME && G.hoverObj.type !== 'keep') tileDiamond(G.hoverObj.x, G.hoverObj.y, G.hoverObj.s, 'rgba(220,40,20,.35)', '#f55');
-  if (me && me.rally && G.selB && G.selB.type === 'barracks') { const p = toScreen(me.rally.x, me.rally.y); ctx.strokeStyle = '#3b2716'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - 30); ctx.stroke(); ctx.fillStyle = myTeamCol(ME); ctx.beginPath(); ctx.moveTo(p.x, p.y - 30); ctx.lineTo(p.x + 16, p.y - 25); ctx.lineTo(p.x, p.y - 20); ctx.fill(); }
+  drawRally();
   if (G.edit) KFEditor.isoDraw();
   if (IMG.rubble) for (const f of G.fx) if (f.type === 'rubble' && vis(f.x, f.y)) { const p = toScreen(f.x, f.y + .35), w = TW * cam.z * 1.05; ctx.globalAlpha = Math.min(1, (f.life - f.t) / 8); drawImg('rubble', p.x, p.y + 6 * cam.z, w, ctx.globalAlpha, 1, f.seed & 1); ctx.globalAlpha = 1; }
   for (const b of G.buildings) if (B[b.type].flat && vis(b.x, b.y)) drawFlat(b); else if (b.type === 'stockpile' && (vis(b.x, b.y) || vis(b.x + 3, b.y + 3))) drawStockpilePad(b);
@@ -4657,25 +4719,48 @@ function recruitRow(types, at) {
   return `<div class="unitrow" style="margin-top:3px">${types.map(t => { const where = at || G.buildings.find(q => q.team === ME && q.type === recruitAt(t) && q.built >= 1), ok = where && affordable(U[t].cost, me.res) && idle > 0;
     return `<div class="uchip rec" style="${ok ? '' : 'opacity:.5'}" title="${U[t].name}: ${costStr(U[t].cost)} + 1 Bauer${where ? '' : ' – ' + B[recruitAt(t)].name + ' fehlt'}" onclick="recruitHere('${t}',${where ? where.id : -1})"><img src="${unitImg(t)}" alt="" onerror="this.style.display='none'"><b>${U[t].name}</b><span class="m">${costStr(U[t].cost)}</span></div>`; }).join('')}</div>`;
 }
+window.selTypeUI = (t, e) => {   // in a mixed selection: keep only this kind (Shift: drop this kind)
+  const keep = e && e.shiftKey ? G.selUnits.filter(u => u.type !== t) : G.selUnits.filter(u => u.type === t);
+  if (!keep.length || keep.length === G.selUnits.length) return;
+  G.selUnits = keep; click(560); say(Math.random() < .5 ? 'sol_sel1' : 'sol_sel2', 3); refreshInfo();
+};
 window.towallUI = () => { const ids = G.selUnits.filter(u => u.team === ME).map(u => u.id); if (!ids.length) return; issue({ k: 'towall', ids }); say('sol_yes1', 2); click(560); G.destT0 = performance.now() / 1000; };
 window.repairUI = () => { if (!G.selB) return; issue({ k: 'repair', id: G.selB.id }); G.selB.repair = true; click(380); setTimeout(refreshInfo, 150); };
 window.disbandUI = () => { const ids = G.selUnits.filter(u => u.team === ME).map(u => u.id); if (!ids.length) return; issue({ k: 'disband', ids }); G.selUnits = []; click(300); refreshInfo(); };
 window.gateUI = v => { if (!G.selB) return; issue({ k: 'gate', id: G.selB.id, v }); G.selB.lock = v; refreshInfo(); };
 window.bridgeUI = v => { if (!G.selB) return; issue({ k: 'bridge', id: G.selB.id, v }); G.selB.up = v; refreshInfo(); };
 window.towerEngUI = t => { if (!G.selB) return; issue({ k: 'towereng', id: G.selB.id, eng: t }); click(380); setTimeout(refreshInfo, 150); };
+window.flagUI = (type, keep) => {   // start placing a flag for: this kind here / this building / all troops
+  const b = G.selB, me = T(); if (!b || !me || !RECRUIT[b.type]) return;
+  const scope = type ? 'b' : (G.flagScope || 'all'), bid = scope === 'b' ? b.id : null;
+  if (!type && keep == null) { const ex = (me.rass || []).filter(a => scope === 'all' ? a.bid != null : a.bid === b.id && a.type).length; if (ex) { G.flagAsk = ex; refreshInfo(); return; } keep = 1; }
+  G.flagAsk = 0; G.flagPlace = { bid, type: type || null, keep: !!keep }; input.mode = 'flag'; G.build = null;
+  msg('Fahne setzen: Linksklick auf die Karte oder auf eine vorhandene Fahne · Rechtsklick/Esc bricht ab.'); click(420); refreshInfo();
+};
 window.recruitHere = (t, id) => { if (id < 0) { msg('Dafür braucht Ihr erst: ' + B[recruitAt(t)].name, 1); uiSnd && uiSnd('ui_error'); return; } issue({ k: 'recruit', type: t, bid: id, n: 1 }); click(380); setTimeout(refreshInfo, 150); };
 function updateInfo() {
   if (G.edit && window.KFEditor) return KFEditor.isoInfo();
   const el = $('#info'), me = T(); if (!me) return;
   const b = G.selB, sel = G.selUnits, st = stats(), res = me.res;
   let key, html;
-  const recruitBox = (types, needPeasant) => `<div class="unitrow" style="margin-top:6px">${types.map(t => {
+  const recruitBox = (types, needPeasant, flags) => `<div class="unitrow" style="margin-top:6px">${types.map((t, i) => {
     const ok = n => affordable(U[t].cost, res, n) && (!needPeasant || st.idle >= n) && b.built >= 1;
-    return `<div class="uchip rec" title="${U[t].name}: ${costStr(U[t].cost)} + 1 Bauer"><img src="${unitImg(t)}" alt="" onerror="this.style.display='none'"><b>${U[t].name}</b><span class="m">${costStr(U[t].cost)}</span>
+    const own = flags && (me.rass || []).some(a => a.bid === b.id && a.type === t);
+    return `<div class="uchip rec" style="position:relative" title="${U[t].name}: ${costStr(U[t].cost)} + 1 Bauer">${flags ? `<button class="flagb ${own ? 'on' : ''}" onclick="event.stopPropagation();flagUI('${t}')" title="Eigene Sammelfahne für ${U[t].name} aus diesem Gebäude${i < 7 ? ' (Taste ' + (i + 1) + ')' : ''}">⚑</button>` : ''}<img src="${unitImg(t)}" alt="" onerror="this.style.display='none'"><b>${U[t].name}</b><span class="m">${costStr(U[t].cost)}</span>
       <div class="rb"><button class="btn sm" ${ok(1) ? '' : 'disabled'} onclick="recruitUI('${t}',1)">1</button><button class="btn sm" ${ok(5) ? '' : 'disabled'} onclick="recruitUI('${t}',5)">5</button><button class="btn sm" ${ok(20) ? '' : 'disabled'} onclick="recruitUI('${t}',20)">20</button></div></div>`;
   }).join('')}</div>`;
   const pz = G.selPeasant && !G.selPeasant.dead && G.units.includes(G.selPeasant) ? G.selPeasant : null;
+  if (G.selFlag && !(me.flags || []).some(f => f.id === G.selFlag.id)) G.selFlag = null;
   if (!me.alive) { key = 'dead'; html = '<h3>Besiegt</h3><div class="m">Du schaust dem Spiel zu.</div>'; }
+  else if (G.selFlag && !b && !sel.length && !G.build) {
+    const f = G.selFlag, as = (me.rass || []).filter(a => a.fid === f.id), gt = ghostTypes().get(f.id) || [];
+    const bName = id => { const bb = bById(id); if (!bb) return '?'; const same = recruitBuildings(ME).filter(q => q.type === bb.type); return B[bb.type].name + (same.length > 1 ? ' ' + (same.indexOf(bb) + 1) : ''); };
+    key = 'flag' + f.id + JSON.stringify(as) + gt.join() + input.mode + f.x + f.y;
+    html = `<h3>⚑ Sammelfahne</h3><div class="m">${f.L ? 'Auf dem Wehrgang' : 'Am Boden'} · neue Rekruten laufen hierher, schon aufgestellte Truppen behalten ihre Befehle.</div>
+      <table>${as.map(a => `<tr><td>${a.bid == null ? '<b>Alle Truppen</b>' : bName(a.bid) + ': ' + (a.type ? U[a.type].name : 'alle Typen')}</td><td><button class="btn sm" onclick="issue({k:'unflag',fid:${f.id}${a.bid != null ? ',bid:' + a.bid : ''}${a.type ? ",type:'" + a.type + "'" : ''}});setTimeout(refreshInfo,150)">Zuordnung lösen</button></td></tr>`).join('')}</table>
+      <div class="m">Kommen hierher: ${gt.length ? gt.map(t => U[t].name).join(', ') : '– (derzeit greift eine engere Fahne)'}</div>
+      <div class="row"><button class="btn ${input.mode === 'flagmove' ? 'on' : ''}" onclick="input.mode='flagmove';refreshInfo()">Verschieben</button></div>`;
+  }
   else if (pz && !G.build && !b && !sel.length) {
     const job = pz.job ? B[pz.job.type].name : null, st = pz.carry ? 'Trägt ' + RES_NAMES[pz.carry] + ' zum Lager' : pz.working ? 'Arbeitet' : pz.st === 'wait' || pz.st === 'deliverWait' ? 'Wartet: ' + ((pz.job && pz.job.warn) || 'Engpass') : pz.moving ? (job ? 'Unterwegs zur Arbeit' : 'Schlendert umher') : (job ? 'Bereit' : 'Wartet am Lagerfeuer auf Arbeit');
     key = 'pea' + pz.id + st + job;
@@ -4700,13 +4785,18 @@ function updateInfo() {
   } else if (b && RECRUIT[b.type] && b.team === ME) {
     const types = RECRUIT[b.type];
     key = 'bar' + b.id + RES.map(r => res[r]).join() + st.idle + b.built;
-    html = `<h3><img src="assets/${b.type}.png" alt="">${B[b.type].name}</h3><div class="m">${b.type === 'mercpost' ? 'Söldner brauchen keine Waffen – nur Gold und einen freien Bauern. ' : ''}Freie Bauern: <b>${st.idle}</b>${b.type === 'barracks' ? ' · Rechtsklick auf die Karte setzt den Sammelpunkt' : ''}</div>${recruitBox(types, true)}`;
+    const scope = G.flagScope || 'all', exN = (me.rass || []).filter(a => scope === 'all' ? a.bid != null : a.bid === b.id && a.type).length;
+    key += scope + (G.flagAsk || 0) + input.mode + JSON.stringify(me.rass || []);
+    const flagRow = `<div class="row flagrow"><b>⚑ Sammelfahne:</b><span class="seg"><button class="${scope === 'all' ? 'on' : ''}" onclick="G.flagScope='all';G.flagAsk=0;refreshInfo()" title="Gilt für alle Kasernen, Söldnerlager und Ausbildungsstätten – auch spätere">Alle Truppen</button><button class="${scope === 'b' ? 'on' : ''}" onclick="G.flagScope='b';G.flagAsk=0;refreshInfo()" title="Gilt nur für dieses Gebäude">Dieses Gebäude</button></span><button class="btn sm ${input.mode === 'flag' && G.flagPlace && !G.flagPlace.type ? 'on' : ''}" onclick="flagUI(null)">Fahne setzen</button></div>`
+      + (G.flagAsk ? `<div class="row"><span class="m">${G.flagAsk} Ausnahme${G.flagAsk > 1 ? 'n' : ''} vorhanden:</span><button class="btn sm" onclick="flagUI(null,1)">Ausnahmen übernehmen</button><button class="btn sm" onclick="flagUI(null,0)">Alle zum selben Ziel</button></div>` : '')
+      + `<div class="m">${scope === 'b' ? 'Das ⚑ an einer Karte (oder Taste 1–' + Math.min(7, types.length) + ') setzt eine eigene Fahne nur für diesen Typ.' : 'Neue Rekruten laufen selbstständig zur Fahne. Rechtsklick/Esc bricht das Setzen ab.'}</div>`;
+    html = `<h3><img src="assets/${b.type}.png" alt="">${B[b.type].name}</h3><div class="m">${b.type === 'mercpost' ? 'Söldner brauchen keine Waffen – nur Gold und einen freien Bauern. ' : ''}Freie Bauern: <b>${st.idle}</b></div>${flagRow}${recruitBox(types, true, scope === 'b')}`;
   } else if (b && b.type === 'market' && b.team === ME) {
     key = 'mkt' + RES.map(r => res[r]).join();
     const q = G.tradeQty || 5, cats = [['Rohstoffe', ['wood', 'stone', 'iron', 'pitch', 'wheat', 'flour', 'hops', 'ale']], ['Nahrung', ['apples', 'meat', 'cheese', 'bread']], ['Waffen', [...WEAPONS, 'horses', 'cows']]], tab = G.tradeTab || 0;
     key = 'mkt' + RES.map(r => res[r]).join() + q + tab + G.buildings.length;
     html = `<h3><img src="assets/market.png" alt="">Markt <span class="m" style="font:600 13px 'Alegreya Sans'">Gold: ${Math.floor(res.gold)}</span></h3>
-      <div class="row">${cats.map((c, i) => `<button class="btn ${i === tab ? 'on' : ''}" onclick="G.tradeTab=${i};refreshInfo()">${c[0]}</button>`).join('')}<span style="flex:1"></span>Menge:${[1, 5, 10, 25].map(n => `<button class="btn ${n === q ? 'on' : ''}" onclick="G.tradeQty=${n};refreshInfo()">${n}</button>`).join('')}</div><table>` +
+      <div class="row">${cats.map((c, i) => `<button class="btn ${i === tab ? 'on' : ''}" onclick="G.tradeTab=${i};refreshInfo()">${c[0]}</button>`).join('')}<span style="flex:1"></span>Menge:${[1, 5, 10, 25, 50, 75].map(n => `<button class="btn ${n === q ? 'on' : ''}" onclick="G.tradeQty=${n};refreshInfo()">${n}</button>`).join('')}</div><table>` +
       cats[tab][1].filter(r => PRICES[r]).map(r => { const free = storeFree(ME, r), buyWhy = res.gold < PRICES[r][0] * q ? 'Zu wenig Gold' : free < q ? (B[STORE_OF[r]] ? B[STORE_OF[r]].name + ' voll' : 'Kein Lager') : '', sellWhy = res[r] < q ? 'Zu wenig auf Lager' : '';
         return `<tr><td><img src="${icon(r)}" style="width:18px;vertical-align:middle" alt=""> ${RES_NAMES[r]}</td><td><b>${Math.floor(res[r])}</b></td>
       <td><button class="btn" ${buyWhy ? 'disabled title="' + buyWhy + '"' : ''} onclick="tradeUI('${r}',1)">Kauf ${q} · ${PRICES[r][0] * q}</button></td>
@@ -4740,7 +4830,7 @@ function updateInfo() {
     key = 'u' + JSON.stringify(c) + input.mode + onWall + (cats[0] ? cats[0].ammo + res.cows + res.stone + cats.map(u => u.shots).join() : '') + stance + crewTxt + (c.engineer ? Math.floor(res.gold / 5) : '');
     const engRow = c.engineer ? `<div style="margin-top:4px"><b>Belagerungsgerät errichten</b> <span class="m">(Zelt aufstellen – die Ingenieure bauen es und steigen danach ein)</span><div class="unitrow" style="margin-top:3px;gap:3px">${ENGINES.map(t => `<div class="uchip" style="width:66px;cursor:pointer;${affordable(U[t].cost, res) ? '' : 'opacity:.45'}" onclick="tentUI('${t}')" title="${U[t].name}: ${costStr(U[t].cost)}, ${U[t].crew} Ingenieur${U[t].crew > 1 ? 'e' : ''}"><img src="assets/${t}.png" alt="" style="height:30px"><b style="font-size:10px;line-height:1.05;text-align:center">${U[t].name}</b><span class="m" style="font-size:10px">${U[t].cost.gold}g · ${U[t].crew}×</span></div>`).join('')}</div></div>` : '';
     const crewRow = engs.length ? `<div class="row"><b>Besatzung:</b> ${engs.map(u => { const cr = u.crew ?? U[u.type].crew; return `<span class="${cr < U[u.type].crew ? 'neg' : ''}">${U[u.type].name} ${cr}/${U[u.type].crew}</span>`; }).join(' · ')}<button class="btn" ${engs.some(u => (u.crew ?? U[u.type].crew) > 0) ? '' : 'disabled'} onclick="issue({k:'unman',ids:G.selUnits.map(u=>u.id)});setTimeout(refreshInfo,150)">Besatzung aussteigen</button></div>` : '';
-    html = `<h3>${sel.length} Einheit${sel.length > 1 ? 'en' : ''}</h3>${c.engineer ? engRow : ''}<div class="unitrow">` + Object.entries(c).map(([t, n]) => `<div class="uchip"><img src="${unitImg(t)}" alt="" onerror="this.style.display='none'">${n}× ${U[t].name}</div>`).join('') +
+    html = `<h3>${sel.length} Einheit${sel.length > 1 ? 'en' : ''}</h3>${c.engineer ? engRow : ''}<div class="unitrow">` + Object.entries(c).map(([t, n]) => `<div class="uchip sel" onclick="selTypeUI('${t}',event)" title="${Object.keys(c).length > 1 ? 'Klick: nur ' + U[t].name + ' auswählen · Shift+Klick: abwählen' : U[t].name}"><img src="${unitImg(t)}" alt="" onerror="this.style.display='none'"><span><b>${n}×</b> ${U[t].name}</span></div>`).join('') +
       `</div>${crewRow}${cats.length ? `<div class="row"><b>Geschosse:</b> ${cats.reduce((a, u) => a + (u.shots ?? 20), 0)} / ${cats.length * 20}<button class="btn" ${res.stone >= 10 && cats.some(u => (u.shots ?? 20) < 20) ? '' : 'disabled'} onclick="issue({k:'reload',ids:G.selUnits.map(u=>u.id)});setTimeout(refreshInfo,150)">Nachladen (10 Stein je Gerät)</button></div>` : ''}${cats.length ? `<div class="row"><b>Munition:</b>${Object.entries(AMMO).map(([k, n]) => `<button class="btn ${cats[0].ammo === k ? 'on' : ''}" onclick="ammoUI('${k}')">${n}${k === 'cow' ? ' (' + res.cows + ')' : ''}</button>`).join('')}</div>` : ''}
       <div class="cmdbar">${[['hold', 'st_hold', 'Stellung halten – bleiben stehen, schießen nur in Reichweite'], ['def', 'st_def', 'Verteidigen – greifen Feinde in der Nähe an und kehren zurück'], ['aggr', 'st_aggr', 'Angriffslustig – verfolgen jeden Feind in Sichtweite']].map(([k, ic, tt]) => `<button class="ibtn ${stance === k ? 'on' : ''}" onclick="stanceUI('${k}')" title="${tt}"><img src="assets/ui/${ic}.png" alt=""></button>`).join('')}<i class="sep"></i>${sel.length > 1 ? `<span class="forms">${Object.entries(FORMS).map(([k, n]) => `<button class="btn sm fbtn ${(G.form || 'clump') === k ? 'on' : ''}" onclick="formUI('${k}')" title="${{ clump: 'Haufen – alle eng um den Zielpunkt', line: 'Reihe – eine breite Linie quer zur Marschrichtung', wall: 'Schildwall – dichter Block, Nahkämpfer vorn, Schützen dahinter; im Stand −30 % Pfeilschaden', loose: 'Locker – weit auseinander, im Stand −15 % Pfeilschaden' }[k]}"><img src="assets/ui/form_${k}.png" alt="" onerror="this.remove()">${n}</button>`).join('')}</span><i class="sep"></i>` : ''}
         <button class="ibtn" onclick="stopUI()" title="Anhalten (X)"><img src="assets/ui/cmd_stop.png" alt=""></button><button class="ibtn ${input.mode === 'amove' ? 'on' : ''}" onclick="input.mode='amove';refreshInfo()" title="Angriffsbewegung (T) – greifen unterwegs alles an"><img src="assets/ui/cmd_amove.png" alt=""></button><button class="ibtn" ${sel.some(u => u.type !== 'lord' && !U[u.type].crew) ? '' : 'disabled'} onclick="disbandUI()" title="Auflösen – werden wieder Bauern, Waffen zurück in die Waffenkammer"><img src="assets/ui/cmd_disband.png" alt=""></button>${sel.some(u => u.type === 'lord') ? '<button class="btn" onclick="openHall()">Bergfried (K)</button>' : ''}</div>
@@ -4962,6 +5052,50 @@ function updateStoreTip() {
   const x = Math.min(innerWidth - el.offsetWidth - 10, input.wx + 18), y = Math.min(innerHeight - el.offsetHeight - 10, input.wy + 18);
   el.style.left = x + 'px'; el.style.top = y + 'px';
 }
+function flagZ(f) { const o = f.L ? G.occ[Math.floor(f.y) * N + Math.floor(f.x)] : null; return o && o.kind === 'b' ? (WALK_Z[o.type] || 2) * FL() : 0; }
+function flagAt(mx, my) { const me = T(); if (!me || !me.flags) return null; for (const f of me.flags) { const p = toScreen(f.x, f.y, flagZ(f)); if (Math.abs(mx - p.x - 4 * cam.z) < 12 * cam.z + 4 && my < p.y + 6 && my > p.y - 40 * cam.z) return f; } return null; }
+function ghostTypes() {   // flag id → kinds to preview there (only while a recruiting building or a flag is selected)
+  const me = T(), map = new Map(); if (!me) return map;
+  const add = (f, t) => { if (!f) return; if (!map.has(f.id)) map.set(f.id, []); const a = map.get(f.id); if (!a.includes(t)) a.push(t); };
+  if (G.selB && G.selB.team === ME && RECRUIT[G.selB.type]) for (const t of RECRUIT[G.selB.type]) add(rallyFlagFor(me, G.selB.id, t), t);
+  else if (G.selFlag) for (const b of recruitBuildings(ME)) for (const t of RECRUIT[b.type]) { const f = rallyFlagFor(me, b.id, t); if (f && f.id === G.selFlag.id) add(f, t); }
+  const order = RALLY_TYPES(); for (const a of map.values()) a.sort((x, y) => order.indexOf(x) - order.indexOf(y));
+  return map;
+}
+function drawFlagAt(x, y, z, sel, bad) {
+  const p = toScreen(x, y, z), k = cam.z, wv = Math.sin(G.t * 5 + x) * 2 * k;
+  if (sel) selRing(p.x, p.y, 12 * k, 6 * k, '#f6df8e', 'rgba(30,16,4,.7)');
+  ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(p.x + 3 * k, p.y, 6 * k, 2.4 * k, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = '#4a2f14'; ctx.lineWidth = 2.2 * k; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x, p.y - 36 * k); ctx.stroke();
+  ctx.fillStyle = bad ? '#c0392b' : myTeamCol(ME); ctx.strokeStyle = 'rgba(30,16,4,.6)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(p.x + 1, p.y - 35 * k); ctx.quadraticCurveTo(p.x + 9 * k, p.y - 33 * k + wv, p.x + 17 * k, p.y - 30 * k + wv * 1.4); ctx.lineTo(p.x + 1, p.y - 23 * k); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#e8c766'; ctx.beginPath(); ctx.arc(p.x, p.y - 37 * k, 2.2 * k, 0, 7); ctx.fill();
+}
+function drawGhosts(x, y, z, types) {   // one see-through figure per assigned kind, beside the flag; no hit area, no collision
+  const S2 = cam.z * US, ci = colIdx(ME);
+  types.forEach((t, i) => {
+    const col = i % 4, row = Math.floor(i / 4), wx = x + .55 + col * .5 - row * .25, wy = y + .25 + row * .55 - col * .12, p = toScreen(wx, wy, z);
+    const S = SHEET[t], im = S && ((S.walk_se && (S.walk_se[ci] || S.walk_se[AI_TEAM])) || (S.attack_se && S.attack_se[ci]));
+    const hgt = U[t].h * S2 * (1 + Math.sin(G.t * 2 + i) * .012);
+    ctx.save(); ctx.globalAlpha = RALLY_A;
+    if (im) { const fw = im.width / 8, fh = im.height, w = hgt * fw / fh; ctx.drawImage(im, 0, 0, fw, fh, p.x - w / 2, p.y + 2 * S2 - hgt, w, hgt); }
+    else if (IMG[t]) drawImg(t, p.x, p.y, U[t].w * cam.z * .5, RALLY_A);
+    ctx.restore();
+  });
+}
+function drawRally() {
+  const me = T(); if (!me || !me.alive) return;
+  const gh = ghostTypes(), moving = input.mode === 'flagmove' && G.selFlag, hw = (input.mode === 'flag' || moving) && input.wx >= 0 ? toWorld(input.mx, input.my) : null;
+  for (const f of me.flags || []) {
+    if (moving && G.selFlag.id === f.id && hw) continue;
+    const z = flagZ(f); drawFlagAt(f.x, f.y, z, G.selFlag && G.selFlag.id === f.id); const ts = gh.get(f.id); if (ts) drawGhosts(f.x, f.y, z, ts);
+  }
+  if (hw) {   // the flag and its figures follow the cursor while placing or moving
+    const tg = flagTarget(hw.x, hw.y, ME), x = tg ? tg.x : hw.x, y = tg ? tg.y : hw.y, f0 = tg ? { ...tg } : { x, y, L: 0 }, z = flagZ(f0);
+    const types = moving ? (gh.get(G.selFlag.id) || []) : G.flagPlace ? scopeTypes(ME, G.flagPlace.bid, G.flagPlace.type) : [];
+    drawFlagAt(x, y, z, false, !tg); drawGhosts(x, y, z, types);
+  }
+}
 function demBox(a, h) { const x0 = Math.min(a.x, h.x), x1 = Math.max(a.x, h.x), y0 = Math.min(a.y, h.y), y1 = Math.max(a.y, h.y); return G.buildings.filter(b => b.team === ME && b.type !== 'keep' && b.x <= x1 && b.x + b.s - 1 >= x0 && b.y <= y1 && b.y + b.s - 1 >= y0); }
 function tileRect(x, y, w, h, col) { const P = [toScreen(x, y), toScreen(x + w, y), toScreen(x + w, y + h), toScreen(x, y + h)]; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(P[0].x, P[0].y); for (const q of P.slice(1)) ctx.lineTo(q.x, q.y); ctx.closePath(); ctx.stroke(); }
 function hoverTile() {
@@ -5017,6 +5151,13 @@ cv.addEventListener('mousedown', e => {
   if (e.button !== 0) return;
   if (G.edit) { KFEditor.isoDown(e); return; }
   if (e.altKey) { const w = toWorld(e.clientX, e.clientY); issue({ k: 'ping', x: w.x, y: w.y }); return; }   // Alt+click: mark a spot for your allies
+  if (input.mode === 'flag' || input.mode === 'flagmove') {
+    const w = toWorld(e.clientX, e.clientY), onFlag = input.mode === 'flag' ? flagAt(e.clientX, e.clientY) : null;
+    if (!onFlag && !flagTarget(w.x, w.y, ME)) { msg('Dort kann keine Fahne stehen.', 1); uiSnd('ui_error'); return; }
+    if (input.mode === 'flag') { const p = G.flagPlace || {}; issue({ k: 'flag', x: w.x, y: w.y, ...(onFlag ? { fid: onFlag.id } : {}), ...(p.bid != null ? { bid: p.bid } : {}), ...(p.type ? { type: p.type } : {}), keep: !!p.keep }); }
+    else issue({ k: 'flagMove', fid: G.selFlag.id, x: w.x, y: w.y });
+    input.mode = null; G.flagPlace = null; click(420); setTimeout(refreshInfo, 150); return;
+  }
   if (input.mode === 'amove') { sendOrder(e.clientX, e.clientY, true); input.mode = null; return; }
   if (input.mode && input.mode.startsWith('tac:')) { const w = toWorld(e.clientX, e.clientY); issue({ k: 'tactic', id: input.mode.slice(4), x: w.x, y: w.y }); input.mode = null; return; }
   if (input.mode === 'demolish') { input.demStart = { ...input.hover }; return; }   // click: one building; drag: everything in the box
@@ -5062,11 +5203,13 @@ addEventListener('mouseup', e => {
       return p.x >= x0 && p.x <= x1 && py >= y0 && py <= y1;
     });
     G.selUnits = e.shiftKey ? [...new Set([...G.selUnits, ...inBox])] : inBox;
-    G.selB = null; input.drag = false; if (inBox.length) { click(560); say(Math.random() < .5 ? 'sol_sel1' : 'sol_sel2', 3); } refreshInfo(); return;
+    G.selB = null; G.selFlag = null; input.drag = false; if (inBox.length) { click(560); say(Math.random() < .5 ? 'sol_sel1' : 'sol_sel2', 3); } refreshInfo(); return;
   }
   const pea = !G.selUnits.length ? unitAt(input.mx, input.my, u => u.type === 'peasant' && u.team === ME, 14) : null;
   if (pea && !unitAt(input.mx, input.my, u => u.type !== 'peasant' && u.team === ME, 14)) { G.selPeasant = pea; G.selB = null; say('pea_' + (1 + Math.floor(Math.random() * 4)), 1.5); click(520); refreshInfo(); return; }
   G.selPeasant = null;
+  { const fl = !G.selUnits.length ? flagAt(input.mx, input.my) : null; if (fl) { G.selFlag = fl; G.selB = null; click(480); refreshInfo(); return; } }
+  G.selFlag = null;
   const own = unitAt(input.mx, input.my, u => u.type !== 'peasant' && u.team === ME);
   const hasSel = G.selUnits.some(u => u.team === ME);
   if (hasSel && G.selUnits.some(u => u.type === 'engineer')) {
@@ -5096,9 +5239,8 @@ addEventListener('mouseup', e => {
   refreshInfo();
 });
 function rightClick(e) {
-  if (G.build || input.mode || input.wallStart) { G.build = null; G.buildRot = null; input.mode = null; input.wallStart = null; buildCats(); refreshInfo(); return; }
-  if (G.selB && G.selB.type === 'barracks' && G.selB.team === ME) { const w = toWorld(e.clientX, e.clientY); issue({ k: 'rally', x: w.x, y: w.y }); T().rally = { x: w.x, y: w.y }; G.fx.push({ type: 'mark', x: w.x, y: w.y, t: 0, life: .6, col: '#7fb0ff' }); msg('Sammelpunkt gesetzt.'); return; }
-  if (G.selUnits.length || G.selB || G.selPeasant) { G.selUnits = []; G.selB = null; G.selPeasant = null; refreshInfo(); click(300); }
+  if (G.build || input.mode || input.wallStart) { G.build = null; G.buildRot = null; input.mode = null; input.wallStart = null; G.flagPlace = null; buildCats(); refreshInfo(); return; }
+  if (G.selUnits.length || G.selB || G.selPeasant || G.selFlag) { G.selUnits = []; G.selB = null; G.selPeasant = null; G.selFlag = null; refreshInfo(); click(300); }
 }
 function onScreen(u) { const p = toScreen(u.x, u.y, u.z); return p.x > 0 && p.x < W && p.y > TOP_H && p.y < H - PANEL_H; }
 cv.addEventListener('wheel', e => {
@@ -5133,13 +5275,17 @@ addEventListener('keydown', e => {
   if (k === 'r' && G.build && GATES.includes(G.build) && !e.metaKey && !e.ctrlKey) { const bo = buildOrigin(G.build); G.buildRot = 1 - (G.buildRot ?? gateRot(bo.x, bo.y, B[G.build].s, ME)); click(400); msg('Tor gedreht (R).'); refreshInfo(); return; }
   input.keys[k] = true;
   if (G.edit) { if (k === 'r') KFEditor.isoKey('r'); if (e.key === 'Escape') KFEditor.isoKey('Escape'); else if ((e.ctrlKey || e.metaKey) && k === 'z') { KFEditor.isoKey('undo'); e.preventDefault(); } return; }
-  if (e.key === 'Escape') { if (!$('#pause').classList.contains('hidden')) return closePause(); if (!$('#hall').classList.contains('hidden')) return closeHall(); if (!$('#team').classList.contains('hidden')) return closeTeam(); if (!G.build && !input.mode && !input.wallStart && !G.selUnits.length && !G.selB) return openPause(); G.build = null; input.mode = null; input.wallStart = null; G.selB = null; G.selUnits = []; buildCats(); refreshInfo(); }
+  if (e.key === 'Escape') { if (!$('#pause').classList.contains('hidden')) return closePause(); if (!$('#hall').classList.contains('hidden')) return closeHall(); if (!$('#team').classList.contains('hidden')) return closeTeam(); if (input.mode === 'flag' || input.mode === 'flagmove') { input.mode = null; G.flagPlace = null; G.flagAsk = 0; refreshInfo(); return; }   // cancel placing, keep the selection
+    if (!G.build && !input.mode && !input.wallStart && !G.selUnits.length && !G.selB && !G.selFlag) return openPause(); G.build = null; input.mode = null; input.wallStart = null; G.selB = null; G.selFlag = null; G.selUnits = []; buildCats(); refreshInfo(); }
   else if (e.key === ' ') { e.preventDefault(); if (!e.repeat) { G.flat = !G.flat; click(G.flat ? 380 : 300); } }
   else if (k === 'p') { setSpeed(G.speed ? 0 : (G.lastSpeed || 1)); }
   else if (e.key === 'Tab') { e.preventDefault(); togglePanel(); }
   else if (k === 'b') selectBuildingOf('barracks'); else if (k === 'n') selectBuildingOf('mercpost'); else if (k === 'm') selectBuildingOf('market'); else if (k === 'g') selectBuildingOf('granary');
   else if (e.key === '+' || e.key === '=') zoomAt(1.2);
   else if (e.key === '-') zoomAt(1 / 1.2);
+  else if (/^[1-7]$/.test(e.key) && !e.ctrlKey && !e.metaKey && G.selB && G.selB.team === ME && RECRUIT[G.selB.type] && !G.selUnits.length) {   // recruit menu open: 1–7 = flag for that card
+    const t = RECRUIT[G.selB.type][+e.key - 1]; if (t) { G.flagScope = 'b'; window.flagUI(t); }
+  }
   else if (/^[1-9]$/.test(e.key)) {
     if (e.ctrlKey || e.metaKey) { G.groups[e.key] = G.selUnits.map(u => u.id); msg('Gruppe ' + e.key + ' gespeichert (' + G.selUnits.length + ').'); e.preventDefault(); }
     else {
@@ -5364,6 +5510,7 @@ function migrateGame(g) {
     tm.res = tm.res || {}; for (const r of RES) if (!Number.isFinite(tm.res[r])) tm.res[r] = 0;
     if (tm.incoming) for (const r in tm.incoming) if (!Number.isFinite(tm.incoming[r])) tm.incoming[r] = 0;
     tm.stats = Object.assign({ recruited: 0, lost: 0, kills: 0, built: 0, blost: 0, peasants: 0 }, tm.stats || {});
+    if (!Array.isArray(tm.flags)) tm.flags = []; if (!Array.isArray(tm.rass)) tm.rass = []; tm.rally = null;   // old saves start without flags
     tm.cd = tm.cd || {}; if (!Number.isFinite(tm.pop)) tm.pop = 60; if (tm.tax == null) tm.tax = TAX_NONE; if (tm.ration == null) tm.ration = 2;
     if (tm.ai) { tm.lk = PERSONA[tm.lk] ? tm.lk : 'kadar'; tm.aiS = Object.assign({ waveT: 180, wave: 0, guardT: 20, towerT: 15, rebuildT: 6, econT: 6, fail: {}, taunted: {} }, tm.aiS || {}); tm.aiS.fail = tm.aiS.fail || {}; tm.aiS.taunted = tm.aiS.taunted || {}; }
     delete tm.ledger;   // the ledger restarts cleanly from the loaded stock

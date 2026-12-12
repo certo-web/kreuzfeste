@@ -171,3 +171,15 @@ Kampf: Angriffsbilder werden genauso groß wie die Laufbilder gezeigt – kein �
 Lager voll: es zählt immer der Platz aller Lager zusammen. Eine Warnung, die beim Abspielen nicht mehr stimmt
   (z. B. weil inzwischen ein Lager fertig wurde), fällt weg. Startwaren, die nicht passen, warten still im Bergfried.
 Wirtschaftssieg: Ziel jetzt bis 500.000 Gold-Wert einstellbar.
+Markt: Mengen 1, 5, 10, 25, 50 und 75 zum Kaufen und Verkaufen.
+Truppenauswahl: bei gemischter Auswahl eine Truppenart im Auswahlfenster anklicken = nur diese behalten
+  (Shift+Klick = diese Art abwählen). Die Namen überlappen nicht mehr.
+Sammelfahnen (Kaserne, Söldnerlager und alle anderen Ausbildungsstätten):
+  „Alle Truppen“ / „Dieses Gebäude“ wählen, „Fahne setzen“ und auf die Karte klicken (auch auf eine vorhandene Fahne
+  oder einen eigenen Wehrgang/Turm). Neue Rekruten laufen selbst dorthin; schon aufgestellte Truppen behalten ihre Befehle.
+  Bei „Dieses Gebäude“ setzt das ⚑ an einer Truppenkarte (oder Taste 1–7) eine eigene Fahne nur für diesen Typ.
+  Vorrang: Typ in diesem Gebäude → ganzes Gebäude → alle Truppen → Warteplatz am Gebäude.
+  Gibt es schon Ausnahmen, fragt das Menü: „Ausnahmen übernehmen“ oder „Alle zum selben Ziel“.
+  Fahne anklicken: zeigt alle Zuordnungen, „Zuordnung lösen“, „Verschieben“. Unbenutzte Fahnen verschwinden.
+  Halbdurchsichtige Figuren neben der Fahne zeigen, welche Typen dorthin kommen (nur solange Gebäude oder Fahne gewählt ist).
+  Reiter und Geräte können nicht auf Mauern – sie gehen dann zur nächsten Fahne. Rechtsklick/Esc bricht das Setzen ab.
