@@ -330,3 +330,10 @@ v110 – Die zwölf neuen Herren sprechen jetzt auch im Video (Lippen bewegen si
   Mehrspieler: beide Seiten brauchen v110 (neue Gegnerliste).
 
 v111 – Ragna, Bero, Alwin und Hilde tragen jetzt Rüstung und schauen deutlich härter.
+
+v112 – Karteneditor:
+  - Neu unter „Natur“: Felsmassive (große Gebirge, unpassierbar) und Gazellenherden zum Setzen.
+    Shift + Klick (Spielansicht) bzw. Rechtsklick (Draufsicht) entfernt sie wieder.
+  - In der Spielansicht lässt sich bis zur ganzen Karte herauszoomen.
+  - Die Spielansicht hat oben die Leiste mit Name, Vorlage, Größe, Laden, Speichern und Spielen.
+  - Symbole in den Reitern unten sitzen sauber in den Kreisen.

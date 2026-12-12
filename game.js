@@ -30,7 +30,7 @@ function setMapSize(n) {   // everything sized by the map is rebuilt here: castl
   SLOT_KEEP[0] = [m, f]; SLOT_KEEP[1] = [m, m]; SLOT_KEEP[2] = [f, f]; SLOT_KEEP[3] = [f, m];
   SLOT_ARRIVE[0] = [1.5, n - 1.5]; SLOT_ARRIVE[2] = [n - 1.5, n - 1.5]; SLOT_ARRIVE[3] = [n - 1.5, 1.5];
   if (typeof PF !== 'undefined') { PF.g = new Float32Array(NN * 2); PF.from = new Int32Array(NN * 2); PF.stamp = new Uint32Array(NN * 2); PF.closed = new Uint32Array(NN * 2); PF.cur = 0; }
-  if (typeof TCACHE !== 'undefined') TCACHE = new Map();
+  if (typeof TCACHE !== 'undefined') { TCACHE = new Map(); LOCACHE = new Map(); }
   if (typeof CFG !== 'undefined' && isCustom() && CFG.custom.n === n) applyCustomSlots(CFG.custom);
 }
 // ---- custom maps: run-length strings keep them small enough for the lobby message and the browser storage
@@ -47,6 +47,7 @@ function applyCustomSlots(c) {   // castle sites of an own map replace the four 
   }
   MAPS.custom = { name: c.name || 'Eigene Karte', slots: act, custom: 1, desc: 'Eigene Karte aus dem Karteneditor – ' + act.length + ' Burgplätze, ' + n + '×' + n + ' Felder.' };
 }
+function mapMts() { return G && G.edit && window.KFEditor ? KFEditor.E.mts : isCustom() ? CFG.custom.mts : null; }   // big rock massifs placed in the editor: [x, y, x, y, …]
 function customTerrain(c) {
   const T = Uint8Array.from(rleDec(c.T, NN)), H = Float32Array.from(rleDec(c.H, NH * NH), v => v / 10), trees = [];
   const tr = c.trees || []; for (let i = 0; i + 1 < tr.length; i += 2) { const x = tr[i], y = tr[i + 1]; if (x >= 0 && y >= 0 && x < N && y < N && T[y * N + x] !== WATER && T[y * N + x] !== ROCK) trees.push([x, y]); }
@@ -987,8 +988,8 @@ function setupEmir(tm) {
   // the lord's own castle plan (V16): square, small, round, star, compact, symmetric, tall, gate, street, cloister – optional outer ring and full moat
   const C = PS(tm).castle || {}, st = C.style || 'square', Wt = C.wall || (st === 'small' ? 'lowwall' : 'wall'), cxm = 55.5, cym = 13.5, bev = st === 'round' ? 12.5 : 99;
   const corners = [[x0, y0], [x1 - 1, y0], [x0, y1 - 1], [x1 - 1, y1 - 1]];
-  const TW = { square: [...corners, [55, y0]], cloister: [...corners, [55, y0]], small: [[x0, y0], [x1 - 1, y1 - 1]], street: [[x0, y1 - 1], [x1 - 1, y1 - 1]], round: [[55, y0], [x1 - 1, 9], [x1 - 1, 16], [x0, 17]], symmetric: corners, gate: corners }[st];
-  if (TW) for (const [x, y] of TW) P('tower', x, y);
+  const TWR = { square: [...corners, [55, y0]], cloister: [...corners, [55, y0]], small: [[x0, y0], [x1 - 1, y1 - 1]], street: [[x0, y1 - 1], [x1 - 1, y1 - 1]], round: [[55, y0], [x1 - 1, 9], [x1 - 1, 16], [x0, 17]], symmetric: corners, gate: corners }[st];
+  if (TWR) for (const [x, y] of TWR) P('tower', x, y);
   if (st === 'star' || st === 'compact') for (const [x, y] of [[x0 - 1, y0 - 1], [x1 - 1, y0 - 1], [x0 - 1, y1 - 1], [x1 - 1, y1 - 1]]) P('greattower', x, y);
   if (st === 'star') for (const [x, y] of [[55, y0 - 1], [x1, 9], [x1, 16]]) P('lookout', x, y);
   if (st === 'compact') P('tower', 55, y0);
@@ -1880,6 +1881,8 @@ function nearKeep(x, y, r) { return G.teams.some(t => t && t.keep && dist(x, y, 
 function spawnAnimal(x, y, herd) { const a = { id: nextId++, x, y, herd, st: 'graze', t: rnd(1, 6), tx: x, ty: y, hp: 2, meat: 10, face: Math.random() < .5 ? 1 : -1, claim: null }; G.animals.push(a); return a; }
 function initAnimals() {
   G.animals = []; let herds = 0;
+  const own = isCustom() && CFG.custom.herds;   // the map maker placed the herds himself
+  if (own && own.length) { for (let i = 0; i + 1 < own.length; i += 2) { herds++; const x = own[i] + .5, y = own[i + 1] + .5, n = 3 + (i / 2 % 3); for (let k = 0; k < n; k++) { const ax = x + rnd(-1.5, 1.5), ay = y + rnd(-1.5, 1.5); if (animalOk(ax, ay)) spawnAnimal(ax, ay, herds); } } G.breedT = 50; return; }
   for (let tries = 0; tries < 4000 && herds < 7; tries++) {
     const x = 6 + Math.random() * (N - 12), y = 6 + Math.random() * (N - 12);
     if (!animalOk(x, y) || nearKeep(x, y, 20)) continue;
@@ -4054,7 +4057,7 @@ function toWorldFlat(sx, sy) {
 function centerOn(x, y) { const p = iso(x, y); cam.x = p.x; cam.y = p.y + (PANEL_H - TOP_H) / 2 / cam.z; }
 function zoomAt(f, sx = W / 2, sy = (H - PANEL_H + TOP_H) / 2) {
   const before = toWorldFlat(sx, sy);
-  cam.z = clamp(cam.z * f, 0.45, 2.2);
+  cam.z = clamp(cam.z * f, G && G.edit ? Math.max(.06, Math.min(W / (N * TW), (H - PANEL_H - TOP_H) / (N * TH)) * .92) : 0.45, 2.2);   // the editor may zoom out until the whole map fits
   const after = toWorldFlat(sx, sy);
   const pb = iso(before.x, before.y), pa = iso(after.x, after.y);
   cam.x += pb.x - pa.x; cam.y += pb.y - pa.y;
@@ -4063,8 +4066,12 @@ function zoomAt(f, sx = W / 2, sy = (H - PANEL_H + TOP_H) / 2) {
 // The playable map is N×N; around it the desert continues forever. Terrain is rendered in
 // cached iso chunks (16×16 tiles) that are generated lazily while scrolling.
 const CH = 16;
-let TCACHE = new Map(), chunkBudget = 0;
-function resetTerrain() { TCACHE = new Map(); terrainCanvas = true; }
+let TCACHE = new Map(), LOCACHE = new Map(), chunkBudget = 0;
+function resetTerrain() { TCACHE = new Map(); LOCACHE = new Map(); terrainCanvas = true; }
+function dirtyTerrain(x0, y0, x1, y1) {   // repaint only the chunks around an edit (the editor), the rest stays cached
+  for (let cy = Math.floor((y0 - 2) / CH); cy <= Math.floor((y1 + 2) / CH); cy++) for (let cx = Math.floor((x0 - 2) / CH); cx <= Math.floor((x1 + 2) / CH); cx++) { TCACHE.delete(cx + ',' + cy); LOCACHE.delete(cx + ',' + cy); }
+}
+
 function vnoise(x, y) {
   const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, s = t => t * t * (3 - 2 * t);
   const a = hs(xi, yi), b = hs(xi + 1, yi), c = hs(xi, yi + 1), d = hs(xi + 1, yi + 1), u = s(xf), v = s(yf);
@@ -4077,17 +4084,17 @@ function terrainAt(x, y) {
   if (d <= 2.2 + n * 1.8) return n < .3 ? STONE : SAND;     // scree at the foot of the cliffs
   return ROCK;
 }
-function chunkCanvas(cx, cy) {
-  const key = cx + ',' + cy;
-  let c = TCACHE.get(key);
-  if (c) { TCACHE.delete(key); TCACHE.set(key, c); return c; }
+function chunkCanvas(cx, cy, lo) {   // lo: quarter resolution for far zoom, so the whole map fits in memory without thrashing the big cache
+  const key = cx + ',' + cy, CA = lo ? LOCACHE : TCACHE;
+  let c = CA.get(key);
+  if (c) { CA.delete(key); CA.set(key, c); return c; }
   if (chunkBudget <= 0) return null;
-  chunkBudget--;
-  while (TCACHE.size > 80) TCACHE.delete(TCACHE.keys().next().value);
+  chunkBudget -= lo ? .25 : 1;
+  while (CA.size > (lo ? 400 : 80)) CA.delete(CA.keys().next().value);
   const x0 = cx * CH, y0 = cy * CH;
   const ox = -iso(x0, y0 + CH).x, oy = -iso(x0, y0).y + HMAX * TH;
-  c = document.createElement('canvas'); c.width = CH * TW; c.height = CH * TH + HMAX * TH;
-  const g = c.getContext('2d');
+  c = document.createElement('canvas'); c.width = CH * TW / (lo ? 4 : 1); c.height = (CH * TH + HMAX * TH) / (lo ? 4 : 1);
+  const g = c.getContext('2d'); if (lo) g.scale(.25, .25);
   const P = (x, y) => { const p = iso(x, y); return [p.x + ox, p.y + oy - hAt(x, y) * TH]; };
   g.beginPath(); g.moveTo(...P(x0, y0));
   for (let i = 1; i <= CH; i++) g.lineTo(...P(x0 + i, y0));
@@ -4099,7 +4106,7 @@ function chunkCanvas(cx, cy) {
   const pat = (img, fb, scale) => { if (!img) return fb; const p = g.createPattern(img, 'repeat'); p.setTransform(isoM.scale(scale)); return p; };
   const sandP = pat(IMG.sand, '#dcb979', 0.35), grassP = pat(IMG.grass, '#6f9a3c', 0.3), rockP = pat(IMG.rocktex, '#a0764a', 0.32);
   const dia = (x, y, s = 1, grow = 0) => { g.beginPath(); g.moveTo(...P(x - grow, y - grow)); g.lineTo(...P(x + s + grow, y - grow)); g.lineTo(...P(x + s + grow, y + s + grow)); g.lineTo(...P(x - grow, y + s + grow)); g.closePath(); };
-  g.fillStyle = sandP; g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = sandP; g.fillRect(0, 0, CH * TW, CH * TH + HMAX * TH);
   for (let i = 0; i < 16; i++) {
     const x = x0 - 2 + hs(cx * 31 + i, cy * 17) * (CH + 4), y = y0 - 2 + hs(cx * 13, cy * 29 + i) * (CH + 4), [px, py] = P(x, y);
     g.fillStyle = hs(i, cx + cy) < .5 ? 'rgba(120,70,20,0.06)' : 'rgba(255,240,200,0.07)';
@@ -4160,18 +4167,18 @@ function chunkCanvas(cx, cy) {
     if (d <= 5) continue;
     g.fillStyle = `rgba(28,18,10,${Math.min(.94, (d - 5) / 9).toFixed(3)})`; dia(x, y, 1, .02); g.fill();
   }
-  TCACHE.set(key, c);
+  CA.set(key, c);
   return c;
 }
 function drawTerrain(r) {
   chunkBudget = TCACHE.size < 8 ? 40 : 3;
-  if (G.wearDirty && G.wearDirty.size && (G.wearT = (G.wearT || 0) - 1) <= 0) { G.wearT = 240; for (const k of G.wearDirty) TCACHE.delete(k); G.wearDirty.clear(); }
+  if (G.wearDirty && G.wearDirty.size && (G.wearT = (G.wearT || 0) - 1) <= 0) { G.wearT = 240; for (const k of G.wearDirty) { TCACHE.delete(k); LOCACHE.delete(k); } G.wearDirty.clear(); }
   const z = cam.z;
   for (let cy = Math.floor(r.miny / CH); cy <= Math.floor((r.maxy + 8) / CH); cy++) for (let cx = Math.floor(r.minx / CH); cx <= Math.floor((r.maxx + 8) / CH); cx++) {
     const x0 = cx * CH, y0 = cy * CH;
     const L = toScreenFlat(x0, y0 + CH), Tp = toScreenFlat(x0, y0), R = toScreenFlat(x0 + CH, y0), Bt = toScreenFlat(x0 + CH, y0 + CH);
     if (R.x < 0 || L.x > W || Bt.y < 0 || Tp.y - HMAX * TH * z > H) continue;
-    const c = chunkCanvas(cx, cy);
+    const c = chunkCanvas(cx, cy, z < .3);
     if (c) ctx.drawImage(c, L.x - .5, Tp.y - HMAX * TH * z - .5, CH * TW * z + 1, (CH + HMAX) * TH * z + 1);
     else { ctx.fillStyle = '#d6b57a'; ctx.beginPath(); ctx.moveTo(Tp.x, Tp.y); ctx.lineTo(R.x, R.y); ctx.lineTo(Bt.x, Bt.y); ctx.lineTo(L.x, L.y); ctx.closePath(); ctx.fill(); }
   }
@@ -4918,6 +4925,16 @@ function drawCliff(x, y, dd) {
   ctx.fillStyle = 'rgba(30,15,5,.22)'; ctx.beginPath(); ctx.ellipse(p.x + w * .08, p.y - hh * .02, w * .45, w * .18, 0, 0, 7); ctx.fill();
   ctx.save(); ctx.translate(p.x, 0); if (hs(x * 3, y * 3) < .5) ctx.scale(-1, 1); ctx.drawImage(im, -w / 2, p.y - hh * .9, w, hh); ctx.restore(); ctx.globalAlpha = 1;
 }
+function drawMassif(x, y) {   // a mountain the map maker placed: same art as the frame, standing on its rock footprint
+  const im = IMG[CLIFFS[Math.floor(hs(y * 5, x * 11) * CLIFFS.length) % CLIFFS.length]]; if (!im) return;
+  const p = toScreen(x + .5, y + .5), w = TW * cam.z * (4.2 + hs(x * 13, y * 7) * 1.2), hh = w * im.height / im.width;
+  let fade = 1; const m = { x: input.mx, y: input.my };
+  if (!G.edit && Math.abs(m.x - p.x) < w * .5 && m.y > p.y - hh * .9 && m.y < p.y - hh * .1) fade = .45;
+  for (const u of G.selUnits) { const q = toScreen(u.x, u.y); if (u.x + u.y < x + y && Math.abs(q.x - p.x) < w * .45 && q.y > p.y - hh * .9 && q.y < p.y) fade = .35; }
+  ctx.globalAlpha = fade;
+  const by = p.y + TH * cam.z * 1.4;   // foot of the rock at the front corner of its 3×3 footprint
+  ctx.save(); ctx.translate(p.x, 0); if (hs(x * 3, y * 3) < .5) ctx.scale(-1, 1); ctx.drawImage(im, -w / 2, by - hh * .96, w, hh); ctx.restore(); ctx.globalAlpha = 1;
+}
 function nearWall(x, y) { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const o = inb(x + dx, y + dy) && G.occ[(y + dy) * N + x + dx]; if (o && o.kind === 'b' && WALK_Z[o.type] != null) return true; } return false; }
 function drawDeposit(x, y) {
   const s = hs(x, y);
@@ -5273,6 +5290,7 @@ function render() {
     const front = x >= N || y >= N;   // the near (bottom) edges must never hide playable ground
     if (dd >= (front ? 6 : 3) && ((x % 4) + 4) % 4 === 0 && ((y % 4) + 4) % 4 === 0 && hs(x * 13, y * 7) < .8) list.push([x + y + 2.5, 9, x, y, dd]);   // rock massifs frame the map
   }
+  { const m = mapMts(); if (m) for (let i = 0; i + 1 < m.length; i += 2) if (m[i] >= minx - 4 && m[i] <= maxx + 4 && m[i + 1] >= miny - 4 && m[i + 1] <= maxy + 4) list.push([m[i] + m[i + 1] + 1.6, 12, m[i], m[i + 1]]); }
   for (let y = miny; y <= maxy; y++) for (let x = minx; x <= maxx; x++) { const t = G.T[y * N + x]; if (((t === STONE || t === IRON) || (t === ROCK && hs(x * 3, y * 7) < .07)) && !(G.occ[y * N + x] && G.occ[y * N + x].kind === 'b') && !nearWall(x, y)) list.push([x + y + .9, 2, x, y]); }
   for (const u of G.units) {
     if (!vis(Math.floor(u.x), Math.floor(u.y))) continue;
@@ -5303,6 +5321,7 @@ function render() {
       case 7: drawPile(it[2], it[3]); break;
       case 8: drawAnimal(it[2]); break;
       case 9: drawCliff(it[2], it[3], it[4]); break;
+      case 12: drawMassif(it[2], it[3]); break;
       case 11: drawJester(it[2]); break;
       case 10: drawOx(it[2]); break;
     }
