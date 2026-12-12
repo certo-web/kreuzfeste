@@ -1700,7 +1700,7 @@ function impact(p) {
     G.clouds.push({ x: p.tx, y: p.ty, r: 2.4, t: 0, life: 20, team: tm });
     const o = G.occ[Math.floor(p.ty) * N + Math.floor(p.tx)];
     if (o && o.kind === 'b' && hostile(o.team, tm)) damage(o, 25, { team: tm });
-    fxAdd({ type: 'snd', name: 'moo', x: p.tx, y: p.ty });
+    if (G.t - (G.mooT ?? -99) > 12) { G.mooT = G.t; fxAdd({ type: 'snd', name: 'moo', x: p.tx, y: p.ty, v: .22 }); }   // quiet, and not on every throw
     for (const h of G.teams) if (h && h.human && hostile(h.id, tm) && h.keep && dist(h.keep.x, h.keep.y, p.tx, p.ty) < 25) notify(h.id, 'Seuche! Ein Kadaver wurde in die Burg geschleudert.', 1, 'adv_plague', 40);
   }
 }
