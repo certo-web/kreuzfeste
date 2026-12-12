@@ -679,7 +679,7 @@ function click(f = 520) {
 
 // ================================================================ state
 let G = null;
-const NET = { mode: 'single', peer: null, conns: [], host: null, code: '', players: [], me: 0, events: [], snapT: 0, bSnapT: 0 };
+const NET = { mode: 'single', peer: null, conns: [], host: null, code: '', players: [], me: 0, hostIdx: 0, events: [], snapT: 0, bSnapT: 0, sid: Math.random().toString(36).slice(2, 7) };
 let ME = 0;
 const cv = $('#view'), ctx = cv.getContext('2d');
 const mini = $('#mini'), mctx = mini.getContext('2d');
@@ -2562,9 +2562,11 @@ function economyTick(tm, dt) {
 
 // ================================================================ commands (all player actions go through exec)
 function issue(cmd) {
-  if (NET.mode === 'client') {
-    if (NET.host && NET.host.open) { try { NET.host.send({ t: 'cmd', c: cmd, cid: (NET.cid = (NET.cid || 0) + 1) }); } catch (e) { reportErr('send command', e); } }
-    else if (performance.now() - (NET.noLineT || 0) > 4000) { NET.noLineT = performance.now(); msg('Keine Verbindung zum Host – der Befehl kam nicht an. Es wird neu verbunden …', 1); }
+  if (NET.mode === 'client') {   // every order waits in a queue until the host confirms it – after a reconnect the open ones are sent again
+    const cid = NET.sid + '.' + (NET.cid = (NET.cid || 0) + 1), q = NET.outQ || (NET.outQ = []);
+    q.push({ cid, c: cmd, at: performance.now() }); if (q.length > 80) q.shift();
+    if (NET.host && NET.host.open && !NET.rejoin) { try { NET.host.send({ t: 'cmd', c: cmd, cid }); } catch (e) { reportErr('send command', e); } }
+    else if (performance.now() - (NET.noLineT || 0) > 4000) { NET.noLineT = performance.now(); msg('Keine Verbindung zum Host – der Befehl wird nachgereicht, sobald die Verbindung wieder steht.', 1); }
   }
   else { try { exec(ME, cmd); } catch (e) { reportErr('command ' + (cmd && cmd.k), e); } }
 }
@@ -3736,9 +3738,13 @@ function hostGame() {
 function hostListen(code, onOpen, tries = 0) {   // the host answers under 'kreuzfeste-CODE'; after a reload that name may still be taken for a moment
   const p = NET.peer = new Peer('kreuzfeste-' + code);
   p.on('open', onOpen);
+  hostAttach(p, code, onOpen, tries);
+}
+function hostAttach(p, code, onOpen, tries = 0) {
   p.on('disconnected', () => { if (NET.peer === p && !p.destroyed) setTimeout(() => { try { p.reconnect(); } catch (e) { } }, 1500); });
   p.on('error', e => {
     if (NET.peer !== p) return;
+    if (e.type === 'unavailable-id' && G && G.teams && tries % 2 === 1) probeHost(code);   // maybe a player has taken the match over meanwhile
     if (e.type === 'unavailable-id' && tries < 40) {
       netStatus('Der Code ' + code + ' ist noch vom alten Fenster belegt – gleich wieder frei …'); if (G) netBanner('Spiel-Code ' + code + ' wird wieder freigegeben … (' + (tries + 1) + ')');
       try { p.destroy(); } catch (x) { } setTimeout(() => { if (NET.mode === 'host' && NET.code === code) hostListen(code, onOpen, tries + 1); }, 3000); return;
@@ -3751,7 +3757,7 @@ function hostListen(code, onOpen, tries = 0) {   // the host answers under 'kreu
     conn.on('close', () => {
       const i = NET.conns.indexOf(conn); if (i >= 0) NET.conns.splice(i, 1);
       if (!G) { NET.players = NET.players.filter(q => q.id !== conn.peer); broadcastLobby(); renderPlist(); }
-      else { const q = NET.players.find(x => x.id === conn.peer); if (q) msg(q.name + ' hat die Verbindung verloren – kann mit Code ' + NET.code + ' wieder beitreten.', 1); }
+      else { const q = NET.players.find(x => x.id === conn.peer); if (q && !NET.conns.some(c => c.open && c.peer === q.id)) msg(q.name + ' hat die Verbindung verloren – kann mit Code ' + NET.code + ' wieder beitreten.', 1); }
     });
   });
 }
@@ -3770,14 +3776,14 @@ function netSessClear() { for (const st of kfStores()) try { st.removeItem(NETS_
 function netLink() { return location.origin + location.pathname + location.search + '#spiel=' + NET.code; }
 function netChip() { const el = $('#netCode'); if (!el) return; const on = NET.mode !== 'single' && !!NET.code && !!G; el.style.display = on ? '' : 'none'; if (on) el.innerHTML = 'Code <b>' + NET.code + '</b>'; }
 window.copyNetLink = () => { const l = netLink(); try { navigator.clipboard.writeText(l).then(() => msg('Link kopiert: ' + l)).catch(() => msg('Spiel-Code: ' + NET.code)); } catch (e) { msg('Spiel-Code: ' + NET.code); } };
-function netBanner(t) {
+function netBanner(t, reload) {
   let el = $('#netBanner'); if (!t) { if (el) el.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'netBanner'; el.className = 'tex-wood frame'; document.body.appendChild(el); }
-  el.textContent = t;
+  el.textContent = t; if (reload) el.insertAdjacentHTML('beforeend', ' <button class="btn" onclick="kfReload()">Neu laden</button>');
 }
 function netSaveNow() {   // the host keeps a fresh copy of the running match, so a crashed or reloaded page can carry on
   if (NET.mode !== 'host' || !G || !G.teams || G.over || !NET.matchId) return;
-  try { const S = encodeGame(); S.net = { code: NET.code, matchId: NET.matchId, players: NET.players.map(p => p.name), at: Date.now() }; Promise.resolve(storeSave('net', S)).catch(() => { }); } catch (e) { }
+  try { const S = encodeGame(); S.net = netMeta(); Promise.resolve(storeSave('net', S)).catch(() => { }); } catch (e) { }
 }
 setInterval(netSaveNow, 15000);
 function netLoadSave() {
@@ -3790,17 +3796,69 @@ async function resumeHost(code) {
   netStatus('Lade den letzten Stand …'); await loadImages();
   const S = await netLoadSave();
   if (!S || !S.net || S.net.code !== code) { netStatus('Kein gespeicherter Stand für Spiel ' + code + ' gefunden – das Spiel ist leider verloren.'); netSessClear(); return; }
-  applySave(S); G.netWait = false;
-  NET.mode = 'host'; NET.me = 0; NET.code = code; NET.matchId = S.net.matchId; NET.conns = []; NET.ready = new Set(); NET.events = []; NET.seq = 0; NET.bSnapT = 0; NET.lastB = -1;
-  NET.players = S.net.players.map((n, i) => ({ name: n, id: i ? null : 'host' })); $('#pname').value = S.net.players[0] || $('#pname').value;
-  hostListen(code, () => { netBanner(null); msg('Spiel ' + code + ' wiederhergestellt – Eure Mitspieler verbinden sich von selbst neu.'); netSessSave(); });
+  const nm = $('#pname').value || (netSessGet() || {}).name; let me = S.net.players.indexOf(nm); if (me < 0) me = S.net.host ?? 0;   // our own castle, by name
+  hostFromSave(S, code, me);
+}
+function netMeta() { return { code: NET.code, matchId: NET.matchId, players: NET.players.map(p => p.name), host: NET.me, at: Date.now() }; }
+function hostFromSave(S, code, me, peer, note) {   // carry on as host: after a reload (own copy), after the host vanished (the copy he sent us) or from a file
+  const age = Math.max(0, Math.round((Date.now() - (S.net.at || Date.now())) / 1000));
+  applySave(S); ME = me; G.netWait = false;
+  NET.mode = 'host'; NET.me = me; NET.hostIdx = me; NET.code = code; NET.matchId = S.net.matchId; NET.conns = []; NET.ready = new Set(); NET.events = []; NET.seq = 0; NET.bSnapT = 0; NET.lastB = -1; NET.host = null; NET.rejoin = false; NET.bkT = 20;
+  NET.players = S.net.players.map((n, i) => ({ name: n, id: i === me ? 'host' : null })); $('#pname').value = S.net.players[me] || $('#pname').value;
+  const opened = () => { netSessSave(); if (!G.resumeUntil) netBanner(null); msg(note || 'Spiel ' + code + ' wiederhergestellt – Eure Mitspieler verbinden sich von selbst neu.'); };
+  if (peer) { NET.peer = peer; hostAttach(peer, code, opened); opened(); } else hostListen(code, opened);
   bootUI(); ingameLoaded();
   G.lastSpeed = G.speed || G.lastSpeed || 1; G.speed = 0; G.resumeUntil = performance.now() + 60000;   // paused until everybody is back (at most a minute)
-  if (NET.players.length > 1) netBanner('Spiel pausiert – warte auf Eure Mitspieler (Code ' + code + ') …'); else { G.speed = G.lastSpeed; G.resumeUntil = 0; }
+  if (NET.players.length > 1) netBanner((note ? note + ' ' : '') + 'Spiel pausiert – warte auf die Mitspieler (Code ' + code + ', Stand von vor ' + age + ' s) …'); else { G.speed = G.lastSpeed; G.resumeUntil = 0; }
 }
+function probeHost(code) {   // is somebody else running this match now (a player took it over)? then join him instead of fighting for the code
+  if (NET.probing || typeof Peer === 'undefined') return; NET.probing = true;
+  const p = new Peer(); let done = false; const end = () => { if (done) return; done = true; NET.probing = false; try { p.destroy(); } catch (e) { } };
+  setTimeout(end, 8000); p.on('error', end);
+  p.on('open', () => { const c = p.connect('kreuzfeste-' + code, { reliable: true }); c.on('open', () => { if (done) return; end(); if (NET.mode === 'host' && NET.code === code) switchToClient(code); }); });
+}
+function switchToClient(code) {
+  msg('Ein Mitspieler führt das Spiel inzwischen weiter – Ihr steigt als Mitspieler wieder ein.');
+  try { NET.peer && NET.peer.destroy(); } catch (e) { } NET.peer = null; NET.conns = []; NET.mode = 'client'; NET.rejoin = false; NET.code = code;
+  if (G) { G.speed = 0; G.resumeUntil = 0; } netBanner('Verbinde mit dem neuen Host …'); clientConnect(code);
+}
+// ---- the host sends every player a packed copy of the match once a minute: if the host disappears, a player carries on with it
+async function makeBackup() {
+  if (NET.bkBusy || NET.mode !== 'host' || !G || !G.teams || G.over) return; NET.bkBusy = true;
+  try {
+    const S = encodeGame(); S.net = netMeta();
+    const packed = await packSave(JSON.stringify(S)), zip = typeof packed !== 'string', data = zip ? new Uint8Array(await packed.arrayBuffer()) : packed;
+    const id = (NET.bkId = (NET.bkId || 0) + 1), size = 16384, n = Math.ceil(data.length / size);
+    for (const c of NET.conns) if (c.open) c.bkQ = Array.from({ length: n }, (_, i) => ({ t: 'bk', id, i, n, z: zip ? 1 : 0, d: data.slice(i * size, (i + 1) * size) }));
+    NET.bkBytes = data.length;
+  } catch (e) { reportErr('backup', e); }
+  NET.bkBusy = false;
+}
+function bkTake(d) {   // pieces of the host's copy arrive; when complete it goes where a host's own copy would go
+  const B = NET.bkIn && NET.bkIn.id === d.id ? NET.bkIn : (NET.bkIn = { id: d.id, n: d.n, z: d.z, parts: [], got: 0 });
+  if (B.parts[d.i] == null) { B.parts[d.i] = d.z ? new Uint8Array(d.d) : d.d; B.got++; }
+  if (B.got < B.n) return;
+  NET.bkIn = null; NET.bkAt = Date.now();
+  const v = B.z ? new Blob(B.parts) : B.parts.join('');
+  if (IDB) idbPut('save_net', v).catch(() => { }); else try { localStorage.setItem('wf_save_net', v); } catch (e) { }
+}
+async function tryTakeover() {   // the host is gone for good: whoever comes first in the line takes the code and runs the match on
+  if (NET.tkBusy || NET.mode !== 'client' || typeof Peer === 'undefined') return; NET.tkBusy = true;
+  const S = await netLoadSave().catch(() => null);
+  if (!S || !S.net || S.net.code !== NET.code || S.net.matchId !== NET.matchId || NET.mode !== 'client' || !NET.rejoin) { NET.tkBusy = false; return; }
+  const p = new Peer('kreuzfeste-' + NET.code);
+  p.on('open', () => {
+    NET.tkBusy = false;
+    if (!NET.rejoin || NET.mode !== 'client') { try { p.destroy(); } catch (e) { } return; }
+    const old = NET.peer; NET.peer = null; try { old && old.destroy(); } catch (e) { }
+    const me = NET.me; hostFromSave(S, NET.code, me, p, 'Der Host ist nicht mehr da – Ihr führt das Spiel jetzt weiter.');
+  });
+  p.on('error', () => { try { p.destroy(); } catch (e) { } NET.tkBusy = false; });   // code still taken: the old host or another player has it
+}
+function takeRank() { let r = 0; for (let i = 0; i < NET.me; i++) if (i !== NET.hostIdx) r++; return r; }
 setInterval(() => {   // a restored host carries on once all players are back
   if (NET.mode !== 'host' || !G || !G.resumeUntil) return;
-  const back = NET.players.every((p, i) => !i || NET.conns.some(c => c.open && c.peer === p.id));
+  const back = NET.players.every((p, i) => i === NET.me || NET.conns.some(c => c.open && c.peer === p.id));
   if (back || performance.now() > G.resumeUntil) { G.resumeUntil = 0; netBanner(null); setSpeed(G.lastSpeed || 1); msg(back ? 'Alle sind wieder da – weiter geht\'s!' : 'Nicht alle Mitspieler sind zurück – das Spiel läuft weiter. Sie können jederzeit mit dem Code wieder beitreten.', !back); }
 }, 1500);
 function broadcastLobby() { for (const c of NET.conns) if (c.open) c.send({ t: 'lobby', players: NET.players.map(p => ({ name: p.name })), cfg: CFG, you: NET.players.findIndex(p => p.id === c.peer) }); }
@@ -3810,25 +3868,30 @@ function onHostData0(conn, d) {
   if (!d || typeof d !== 'object') return;
   if (d.t === 'hello') {
     if (G) {   // the match is running: someone who lost the connection may come back to his castle
-      const nm = String(d.name || '').slice(0, 16), idx = NET.players.findIndex((p, i) => i > 0 && p.name === nm);   // same name = same castle; a dead old line of that player is dropped
-      if (idx > 0) for (const c of NET.conns.filter(c => c.peer === NET.players[idx].id && c !== conn)) { try { c.close(); } catch (e) { } NET.conns.splice(NET.conns.indexOf(c), 1); }
-      if (idx < 0 || d.proto !== PROTO) return conn.send({ t: 'reject', why: idx < 0 ? 'Das Spiel läuft bereits. Wer die Verbindung verloren hat, kommt mit demselben Namen wieder hinein (' + NET.players.slice(1).map(p => p.name).join(', ') + ').' : 'Andere Spielversion – bitte die Seite neu laden.' });
+      const nm = String(d.name || '').slice(0, 16), idx = NET.players.findIndex((p, i) => i !== NET.me && p.name === nm);   // same name = same castle; a dead old line of that player is dropped
+      if (idx >= 0) for (const c of NET.conns.filter(c => c.peer === NET.players[idx].id && c !== conn)) { try { c.close(); } catch (e) { } NET.conns.splice(NET.conns.indexOf(c), 1); }
+      if (d.proto > PROTO) netVersionNote(nm);
+      if (idx < 0 || d.proto !== PROTO) return conn.send({ t: 'reject', proto: PROTO, why: idx < 0 ? 'Das Spiel läuft bereits. Wer die Verbindung verloren hat, kommt mit demselben Namen wieder hinein (' + NET.players.filter((p, i) => i !== NET.me).map(p => p.name).join(', ') + ').' : 'Andere Spielversion – bitte die Seite neu laden.' });
       NET.players[idx].id = conn.peer; NET.conns = NET.conns.filter(c => c.open); NET.conns.push(conn);
-      conn.send({ t: 'start', proto: PROTO, matchId: NET.matchId, cfg: CFG, Ts: Array.from(G.T).join(''), Hs: Array.from(G.H, v => Math.round(v * 100)).join(','), players: NET.players.map(p => ({ name: p.name })), you: idx });
+      conn.send({ t: 'start', proto: PROTO, matchId: NET.matchId, cfg: CFG, Ts: Array.from(G.T).join(''), Hs: Array.from(G.H, v => Math.round(v * 100)).join(','), players: NET.players.map(p => ({ name: p.name })), you: idx, host: NET.me });
+      NET.bkT = Math.min(NET.bkT ?? 20, 8);   // the newcomer soon gets a copy of the match
       NET.bSnapT = 0; NET.lastB = -1; msg(nm + ' ist wieder im Spiel.'); return;
     }
-    if (d.proto !== PROTO) return conn.send({ t: 'reject', why: 'Andere Spielversion – Host und Mitspieler brauchen dieselbe Version.' });
-    if (NET.players.length >= maxHumans()) return conn.send({ t: 'reject', why: 'Das Spiel ist voll.' });
+    if (d.proto > PROTO) netVersionNote(String(d.name || 'Ein Mitspieler').slice(0, 16));
+    if (d.proto !== PROTO) return conn.send({ t: 'reject', proto: PROTO, why: 'Andere Spielversion – Host und Mitspieler brauchen dieselbe Version.' });
+    if (NET.players.length >= maxHumans()) return conn.send({ t: 'reject', proto: PROTO, why: 'Das Spiel ist voll.' });
     NET.conns.push(conn); NET.players.push({ name: String(d.name || 'Spieler').slice(0, 16), id: conn.peer });
     broadcastLobby(); renderPlist(); click(700);
   } else if (d.t === 'ready' && G && d.matchId === NET.matchId) {
     NET.ready.add(conn.peer);
     if (NET.conns.filter(c => c.open).every(c => NET.ready.has(c.peer))) { G.netWait = false; NET.bSnapT = 0; NET.lastB = -1; msg('Alle Mitspieler sind bereit – die Schlacht beginnt!'); }
   } else if (d.t === 'cmd' && G && !G.netWait) {
-    const team = NET.players.findIndex(p => p.id === conn.peer);
-    if (d.cid != null) { conn.seen = conn.seen || new Set(); if (conn.seen.has(d.cid)) return; conn.seen.add(d.cid); if (conn.seen.size > 600) conn.seen = new Set([...conn.seen].slice(-300)); }   // idempotent: duplicates ignored
-    try { if (team >= 0 && d.c && typeof d.c.k === 'string') exec(team, d.c); } catch (e) { console.error('client command', e); }
-  }
+    const team = NET.players.findIndex(p => p.id === conn.peer), P = NET.players[team]; if (!P) return;
+    if (d.cid != null) { P.seen = P.seen || new Set(); P.ack = d.cid; if (P.seen.has(d.cid)) return; P.seen.add(d.cid); if (P.seen.size > 600) P.seen = new Set([...P.seen].slice(-300)); }   // per player, so a command re-sent after a reconnect runs only once
+    try { if (d.c && typeof d.c.k === 'string') exec(team, d.c); } catch (e) { console.error('client command', e); }
+  } else if (d.t === 'pg') { try { conn.send({ t: 'po', a: d.a }); } catch (e) { } }
+  else if (d.t === 'po') { conn.rtt = Math.max(0, performance.now() - d.a); conn.rttAt = performance.now(); }
+  else if (d.t === 'key') { conn.needKey = true; NET.lastB = -1; }
 }
 function joinGame() {
   if (typeof Peer === 'undefined') return netStatus('Mehrspieler-Bibliothek konnte nicht geladen werden (Internet nötig).');
@@ -3849,11 +3912,72 @@ function clientConnect(code) {
     c.on('close', () => { if (NET.host !== c) return; if (G && G.teams && !G.over) startRejoin(); else { msg('Verbindung zum Host getrennt.', 1); netStatus('Verbindung getrennt.'); } });
   });
 }
-function startRejoin() {   // lost the host in a running match: keep knocking until the game is back
-  if (NET.rejoin || NET.mode !== 'client') return; NET.rejoin = true; NET.rejoinN = 0;
+function startRejoin() {   // lost the host in a running match: keep knocking until the game is back – if he stays away, a player takes over
+  if (NET.rejoin || NET.mode !== 'client') return; NET.rejoin = true; NET.rejoinN = 0; NET.lostAt = performance.now();
   msg('Verbindung zum Host verloren – verbinde neu …', 1);
-  const step = () => { if (!NET.rejoin || NET.mode !== 'client') return; NET.rejoinN++; netBanner('Verbindung zum Host verloren – verbinde neu … (Versuch ' + NET.rejoinN + ' · Spiel-Code ' + NET.code + ')'); clientConnect(NET.code); setTimeout(step, 7000); };
+  const step = () => {
+    if (!NET.rejoin || NET.mode !== 'client') return; NET.rejoinN++;
+    const wait = 20000 + 12000 * takeRank(), left = Math.ceil((NET.lostAt + wait - performance.now()) / 1000);
+    netBanner('Verbindung zum Host verloren – verbinde neu … (Versuch ' + NET.rejoinN + ' · Spiel-Code ' + NET.code + ')' + (NET.bkAt ? (left > 0 ? ' · Kommt er nicht zurück, übernehmt Ihr oder ein Mitspieler in ' + left + ' s' : ' · Übernahme läuft …') : ''));
+    clientConnect(NET.code); if (left <= 0) tryTakeover(); setTimeout(step, 6000);
+  };
   step();
+}
+function netUndelta(d) {   // rebuild the full picture from the last one and the changes; false = the chain broke, ask for a complete one
+  if (d.k) { NET.cB = {}; for (const k in NLIST) if (d[k]) { const m = new Map(), ii = NLIST[k][0]; for (const r of d[k]) m.set(r[ii], r); NET.cB[k] = m; } NET.cTm = JSON.parse(JSON.stringify(d.tm || [])); return true; }
+  if (!d.dl) return true;
+  if (!NET.cB) return false;
+  for (const k in d.dl) {
+    const { c, x, m: mv } = d.dl[k], [ii, pi] = NLIST[k], m = NET.cB[k] || (NET.cB[k] = new Map());
+    for (const id of x || []) m.delete(id);
+    for (const r of c || []) m.set(r[ii], r);
+    if (mv) for (let j = 0; j + 2 < mv.length; j += 3) { const o = m.get(mv[j]); if (!o) return false; const n = o.slice(); n[pi] += mv[j + 1]; n[pi + 1] += mv[j + 2]; m.set(mv[j], n); }
+    d[k] = Array.from(m.values());
+  }
+  for (const [i, ch] of d.tmd || []) NET.cTm[i] = Object.assign(NET.cTm[i] || {}, ch);
+  d.tm = JSON.parse(JSON.stringify(NET.cTm)); delete d.dl; delete d.tmd;
+  return true;
+}
+function netVersionNote(who) {   // a player came with a newer game: the host should reload (his match continues from the copy)
+  const t = who + ' hat eine neuere Spielversion – bitte diese Seite neu laden' + (G && G.teams ? ' (das Spiel geht danach weiter).' : '.');
+  if (G && G.teams) netBanner(t, true); else { netStatus(t); $('#netStatus').insertAdjacentHTML('beforeend', ' <button class="btn" onclick="kfReload()">Neu laden</button>'); }
+}
+window.kfReload = () => { netSaveNow(); setTimeout(() => { try { const u = new URL(location.href); u.searchParams.set('r', Date.now().toString(36)); location.replace(u.toString()); } catch (e) { location.reload(); } }, 300); };
+setInterval(() => { if (NET.mode === 'client' && NET.host && NET.host.open && !NET.rejoin) try { NET.host.send({ t: 'pg', a: performance.now() }); } catch (e) { } }, 2000);
+function netQuality() {   // the dot next to the game code: green fine, yellow slow, red bad or cut
+  if (NET.mode === 'single' || !G || !G.teams) return null;
+  const now = performance.now(), lvl = ms => ms == null ? 2 : ms < 160 ? 0 : ms < 400 ? 1 : 2;
+  if (NET.mode === 'client') {
+    if (NET.rejoin) return { l: 2, t: 'getrennt', tip: 'Verbindung zum Host unterbrochen – es wird neu verbunden.' };
+    const age = now - (NET.lastRx || now);
+    if (age > 2500) return { l: 2, t: 'stockt', tip: 'Seit ' + (age / 1000).toFixed(0) + ' s keine Daten vom Host.' };
+    const ms = NET.rttAt && now - NET.rttAt < 8000 ? Math.round(NET.rtt) : null;
+    return { l: lvl(ms), t: ms == null ? '…' : ms + ' ms', tip: 'Verbindung zum Host: ' + (ms == null ? 'wird gemessen' : ms + ' ms Antwortzeit') + (NET.bkAt ? ' · Sicherungskopie von vor ' + Math.round((Date.now() - NET.bkAt) / 1000) + ' s' : '') };
+  }
+  const rows = NET.players.map((p, i) => { if (i === NET.me) return null; const c = NET.conns.find(c => c.open && c.peer === p.id); if (!c) return { n: p.name, l: 2, t: 'weg' }; const ms = c.rttAt && now - c.rttAt < 8000 ? Math.round(c.rtt) : null; return { n: p.name, l: lvl(ms) - (ms == null ? 1 : 0), t: ms == null ? '…' : ms + ' ms' }; }).filter(Boolean);
+  if (!rows.length) return null;
+  const worst = rows.reduce((a, r) => r.l > a.l ? r : a, rows[0]);
+  return { l: worst.l, t: rows.length === 1 ? worst.t : worst.l ? worst.n + ' ' + worst.t : 'alle gut', tip: rows.map(r => r.n + ': ' + r.t).join(' · ') };
+}
+setInterval(() => {
+  const el = $('#netQ'); if (!el) return; const q = netQuality();
+  el.style.display = q ? '' : 'none'; if (!q) return;
+  el.innerHTML = '<i style="background:' + ['#4fc24a', '#e8c23a', '#e0402e'][q.l] + '"></i>' + escH(q.t); el.dataset.tip = q.tip;
+}, 1000);
+setInterval(() => netCareTick(), 2000);
+function netCareTick() {   // a player without a line: after 20 s his soldiers defend the castle on their own until he is back
+  if (NET.mode !== 'host' || !G || !G.teams || G.over) return;
+  NET.players.forEach((p, i) => {
+    if (i === NET.me) return; const tm = G.teams[i]; if (!tm || !tm.alive || !tm.human) return;
+    if (NET.conns.some(c => c.open && c.peer === p.id)) { p.goneAt = 0; if (tm.away) { tm.away = false; msg(p.name + ' führt seine Burg wieder selbst.'); } return; }
+    p.goneAt = p.goneAt || performance.now(); if (performance.now() - p.goneAt < 20000) return;
+    if (!tm.away) { tm.away = true; msg(p.name + ' ist nicht da – seine Truppen verteidigen die Burg selbstständig, bis er zurückkommt.'); }
+    standIn(tm);
+  });
+}
+function standIn(tm) {
+  if (!tm.keep) return; const kc = bCenter(tm.keep), intr = G.units.filter(v => hostile(v.team, tm.id) && !v.dead && !v.under && dist(v.x, v.y, kc.x, kc.y) < 26); if (!intr.length) return;
+  for (const g of G.units) if (g.team === tm.id && !g.dead && g.st === 'idle' && !g.target && g.type !== 'peasant' && g.type !== 'lord' && !U[g.type].crew && dist(g.x, g.y, kc.x, kc.y) < 22) { let best = null, bd = 16; for (const v of intr) { const dv = dist(g.x, g.y, v.x, v.y); if (dv < bd) { bd = dv; best = v; } } if (best && canHit(g, best)) g.target = best; }
 }
 setInterval(() => {   // no news from the host for a while: the line is dead even if nobody said so
   if (NET.mode === 'client' && G && G.teams && !G.over && !NET.rejoin && NET.lastRx && performance.now() - NET.lastRx > 10000) startRejoin();
@@ -3862,17 +3986,54 @@ function onClientData(d) { NET.lastRx = performance.now(); try { onClientData0(d
 function onClientData0(d) {
   if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { return; } }
   if (!d || typeof d !== 'object') return;
-  if (d.t === 'reject') { netStatus(d.why); if (NET.rejoin) { NET.rejoin = false; netBanner(d.why); } return; }
+  if (d.t === 'reject') {
+    const newer = d.proto > PROTO, why = d.proto && d.proto !== PROTO ? (newer ? 'Der Host hat eine neuere Spielversion – bitte diese Seite neu laden.' : 'Der Host hat eine ältere Spielversion – er muss seine Seite neu laden (Ihr seid schon aktuell).') : d.why;
+    netStatus(why); if (newer) $('#netStatus').insertAdjacentHTML('beforeend', ' <button class="btn" onclick="kfReload()">Neu laden</button>');
+    if (NET.rejoin || (G && G.teams)) { NET.rejoin = false; netBanner(why, newer); } return;
+  }
+  if (d.t === 'bk') return bkTake(d);
+  if (d.t === 'pg') { try { NET.host && NET.host.send({ t: 'po', a: d.a }); } catch (e) { } return; }
+  if (d.t === 'po') { NET.rtt = Math.max(0, performance.now() - d.a); NET.rttAt = performance.now(); return; }
   if (d.t === 'lobby') { NET.players = d.players; NET.me = d.you; Object.assign(CFG, d.cfg); if (isCustom()) setMapSize(CFG.custom.n); syncLobbyUI(); renderPlist(); return; }
-  if (d.t === 'start') { if (d.proto !== PROTO) { netStatus('Der Host nutzt eine andere Spielversion – bitte dieselbe Version verwenden.'); return; } NET.matchId = d.matchId; NET.lastSeq = -1; NET.pend = []; if (NET.rejoin) msg('Wieder verbunden!'); NET.rejoin = false; netBanner(null); netSessSave(); startClient(d); return; }
-  if (d.t === 's') {
+  if (d.t === 'start') { if (d.proto !== PROTO) { netStatus('Der Host nutzt eine andere Spielversion – bitte dieselbe Version verwenden.'); return; } NET.matchId = d.matchId; NET.lastSeq = -1; NET.pend = []; NET.cB = null; NET.me = d.you; NET.hostIdx = d.host ?? 0; if (d.players) NET.players = d.players; if (NET.rejoin) msg('Wieder verbunden!'); NET.rejoin = false; netBanner(null); netSessSave(); startClient(d); return; }
+  if (d.t === 's' || d.k || d.dl) {
     if (d.mid && NET.matchId && d.mid !== NET.matchId) return;            // snapshot of an older match
+    if (d.ack != null && NET.outQ) { const i = NET.outQ.findIndex(e => e.cid === d.ack); if (i >= 0) NET.outQ.splice(0, i + 1); }
+    if (!netUndelta(d)) { if (performance.now() - (NET.keyAskT || 0) > 1000) { NET.keyAskT = performance.now(); try { NET.host.send({ t: 'key' }); } catch (e) { } } return; }
     if (!G || !G.umap || !G.ready) { NET.pend = NET.pend || []; NET.pend.push(d); if (NET.pend.length > 60) NET.pend.splice(0, NET.pend.length - 60); return; }
     takeSnapshot(d);
   }
 }
 const PK = ['arrow', 'stone', 'fire', 'oil', 'cow'];
-const PROTO = 15;
+const NLIST = { u: [0, 3], an: [0, 1], ox: [0, 3], je: [0, 2], b: [0, -1], tr: [2, -1] };   // lists sent as changes: [index of the id, index of x (y follows) or −1]
+const nsame = (a, b) => a === b || (typeof a === 'object' && a !== null && b !== null && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b));
+function deltaList(base, key, rows) {   // rows that changed since this player's last picture; a row that only moved shrinks to id, dx, dy in one flat list
+  const [ii, pi] = NLIST[key], seen = new Set(), c = [], m = [];
+  for (const r of rows) {
+    const id = r[ii], o = base.get(id); seen.add(id); base.set(id, r);
+    if (!o || o.length !== r.length) { c.push(r); continue; }
+    let pos = false, other = false;
+    for (let k = 0; k < r.length; k++) if (!nsame(o[k], r[k])) { if (pi >= 0 && (k === pi || k === pi + 1)) pos = true; else { other = true; break; } }
+    if (other) c.push(r); else if (pos) m.push(id, r[pi] - o[pi], r[pi + 1] - o[pi + 1]);
+  }
+  const x = []; for (const id of base.keys()) if (!seen.has(id)) x.push(id);
+  for (const id of x) base.delete(id);
+  const out = { c }; if (m.length) out.m = m; if (x.length) out.x = x; return out;
+}
+function deltaTm(base, tm) { const out = []; (tm || []).forEach((t, i) => { if (!t) return; const b = base[i] || (base[i] = {}), ch = {}; let any = false; for (const k in t) { const v = JSON.stringify(t[k]); if (b[k] !== v) { b[k] = v; ch[k] = t[k]; any = true; } } if (any) out.push([i, ch]); }); return out; }
+function snapFor(c, s) {   // the first picture complete, afterwards only the changes since the last one this player received
+  if (!c.dB || c.needKey) {
+    c.dB = {}; c.dTm = []; c.needKey = false;
+    for (const k in NLIST) if (s[k]) deltaList(c.dB[k] = new Map(), k, s[k]);
+    deltaTm(c.dTm, s.tm);
+    return JSON.stringify(Object.assign({ k: 1 }, s)).slice(1);
+  }
+  const d = {}; for (const k in s) if (!NLIST[k] && k !== 'tm') d[k] = s[k];
+  d.dl = {}; for (const k in NLIST) if (s[k]) d.dl[k] = deltaList(c.dB[k] || (c.dB[k] = new Map()), k, s[k]);
+  d.tmd = deltaTm(c.dTm, s.tm);
+  return JSON.stringify(d).slice(1);
+}
+const PROTO = 16;
 function takeSnapshot(d) {
   if (d.seq != null && d.seq <= (NET.lastSeq ?? -1)) return;               // stale or duplicate
   if (!G.gotFull && !(d.b && d.tr)) return;                                // wait for the first complete snapshot
@@ -3911,9 +4072,9 @@ function hostNetTick(dt) {
   const all = NET.lastB === -1, full = NET.bSnapT <= 0 || G.bver !== NET.lastB, trees = all || G.tver !== NET.lastT || NET.trT <= 0;
   if (full) { NET.bSnapT = 1; NET.lastB = G.bver; }
   if (trees) { NET.trT = 6; NET.lastT = G.tver; }
-  // one JSON text for everybody (fast to pack and to read), only the event list differs per player
-  const body = JSON.stringify(encodeSnap(all || full, all || trees)).slice(1);
-  const evs = NET.events.splice(0);
+  const s = encodeSnap(all || full, all || trees), evs = NET.events.splice(0);
+  NET.bkT = (NET.bkT ?? 20) - .1; if (NET.bkT <= 0) { NET.bkT = 60; makeBackup(); }
+  NET.pgT = (NET.pgT || 0) - .1; const ping = NET.pgT <= 0; if (ping) NET.pgT = 2;
   for (const c of NET.conns) {
     if (!c.open) continue;
     const team = NET.players.findIndex(p => p.id === c.peer);
@@ -3921,14 +4082,16 @@ function hostNetTick(dt) {
     const busy = netBusy(c);
     if (busy && !all && (c.skipN = (c.skipN || 0) + 1) < 20) continue;   // the line is clogged: skip this picture (at most 2 s), keep its events for the next
     c.skipN = 0;
-    try { c.send('{"ev":' + JSON.stringify(c.pendEv) + ',' + body); c.pendEv = []; } catch (e) { reportErr('send', e); }
+    const P = NET.players[team], ack = P && P.ack != null ? ',"ack":' + JSON.stringify(P.ack) : '';
+    try { c.send('{"ev":' + JSON.stringify(c.pendEv) + ack + ',' + snapFor(c, s)); c.pendEv = []; } catch (e) { c.needKey = true; reportErr('send', e); }
+    try { if (ping) c.send({ t: 'pg', a: performance.now() }); if (c.bkQ && c.bkQ.length && (NET.seq & 1) && !netBusy(c)) c.send(c.bkQ.shift()); } catch (e) { }
   }
 }
 function startAsHost() {
   NET.matchId = code5() + Date.now().toString(36); NET.ready = new Set(); NET.seq = 0;
   const open = NET.conns.filter(c => c.open);
   if (open.length) { G.netWait = true; G.netWaitT = 45; msg('Warte, bis alle Mitspieler geladen haben …'); }
-  const init = { t: 'start', proto: PROTO, matchId: NET.matchId, cfg: CFG, Ts: Array.from(G.T).join(''), Hs: Array.from(G.H, v => Math.round(v * 100)).join(','), players: NET.players.map(p => ({ name: p.name })) };
+  const init = { t: 'start', proto: PROTO, matchId: NET.matchId, cfg: CFG, Ts: Array.from(G.T).join(''), Hs: Array.from(G.H, v => Math.round(v * 100)).join(','), players: NET.players.map(p => ({ name: p.name })), host: NET.me }; NET.bkT = 30;
   NET.conns.forEach(c => { if (c.open) c.send({ ...init, you: NET.players.findIndex(p => p.id === c.peer) }); });
   NET.bSnapT = 0; NET.lastB = -1; netSessSave(); setTimeout(netSaveNow, 3000);
 }
@@ -3939,7 +4102,12 @@ async function startClient(d) {
   G = { t: 0, speed: 1, over: false, T: Uint8Array.from(d.Ts.split(''), Number), H: Float32Array.from(d.Hs.split(','), v => v / 100), occ: new Array(NN).fill(null), buildings: [], units: [], trees: [], proj: [], fx: [], fires: [], clouds: [], ladders: [], teams: [], selUnits: [], selB: null, build: null, tab: 0, groups: {}, umap: new Map() };
   bootUI();
   G.ready = true;
-  if (NET.host && NET.host.open) NET.host.send({ t: 'ready', matchId: NET.matchId, proto: PROTO });
+  if (NET.host && NET.host.open) {
+    NET.host.send({ t: 'ready', matchId: NET.matchId, proto: PROTO });
+    const now = performance.now(); NET.outQ = (NET.outQ || []).filter(e => now - e.at < 45000);   // orders given while the line was down
+    for (const e of NET.outQ) try { NET.host.send({ t: 'cmd', c: e.c, cid: e.cid }); } catch (er) { }
+    if (NET.outQ.length) msg(NET.outQ.length === 1 ? '1 Befehl nachgereicht.' : NET.outQ.length + ' Befehle nachgereicht.');
+  }
   netStatus('Bereit – warte auf den Host …');
   const pend = NET.pend || []; NET.pend = [];
   let i = -1; for (let k = pend.length - 1; k >= 0; k--) if (pend[k].b && pend[k].tr) { i = k; break; }
@@ -5457,11 +5625,11 @@ function buildCats() {
     <div class="tool tex-wood ${G.speed === 2 ? 'on' : ''} ${client ? 'dis' : ''}" data-speed="2">2×</div>
     <div class="tool tex-wood ${G.speed === 3 ? 'on' : ''} ${client ? 'dis' : ''}" data-speed="3">3×</div>
     <div class="tool tex-wood" id="tSet" data-tip="Einstellungen: Lautstärke, Steuerung">⚙</div>
-    <div class="tool tex-wood" id="tHelp" data-tip="Steuerung">?</div>`;
+    <div class="tool tex-wood" id="tHelp" data-tip="Anleitung und Steuerung">?</div>`;
   c.appendChild(tools);
   $('#tKeep').onclick = openHall;
   $('#tDem').onclick = () => { input.mode = input.mode === 'demolish' ? null : 'demolish'; G.build = null; buildCats(); };
-  $('#tHelp').onclick = () => $('#help').classList.remove('hidden');
+  $('#tHelp').onclick = () => openGuide(4);
   $('#tSet').onclick = () => $('#settings').classList.remove('hidden');
   tools.querySelectorAll('[data-speed]').forEach(b => b.onclick = () => setSpeed(+b.dataset.speed));
   bindTips(tools);
@@ -6554,6 +6722,90 @@ window.leaveToMenu = () => { netSessClear(); try { localStorage.removeItem('wf_s
     $('#jcode').value = code; joinGame();
   };
 })();
+// ---- save files: carry a match (also a multiplayer one) to another browser or computer
+window.exportSave = async () => {
+  let S;
+  if (NET.mode === 'client') { S = await netLoadSave().catch(() => null); if (!S || !S.net || S.net.code !== NET.code) return msg('Noch keine Kopie vom Host angekommen – bitte etwa eine Minute warten.', 1); }
+  else { if (!G || !G.teams) return; S = encodeGame(); if (NET.mode === 'host') S.net = netMeta(); }
+  const packed = await packSave(JSON.stringify(S)), blob = typeof packed === 'string' ? new Blob([packed], { type: 'application/json' }) : packed;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'Kreuzfeste-' + (S.net ? 'Mehrspieler-' + S.net.code : 'Spiel') + '-' + new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-') + '.kfsave';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  msg(S.net ? 'Spielstand gesichert. Auf einem anderen Rechner: Startseite → „Spielstand aus Datei“ – Ihr werdet Host mit demselben Code.' : 'Spielstand als Datei gesichert.');
+};
+window.importSave = async f => {
+  if (!f) return;
+  try {
+    const buf = new Uint8Array(await f.arrayBuffer());
+    const txt = buf[0] === 0x1f && buf[1] === 0x8b ? await unpackSave(new Blob([buf])) : new TextDecoder().decode(buf);
+    const S = JSON.parse(txt); if (!S || !S.G || !S.cfg) throw new Error('kein Spielstand');
+    await loadImages();
+    if (S.net && S.net.players && S.net.players.length > 1) {
+      if (typeof Peer === 'undefined') return netStatus('Mehrspieler-Bibliothek konnte nicht geladen werden (Internet nötig).');
+      let me = S.net.players.indexOf($('#pname').value); if (me < 0) me = S.net.host ?? 0;
+      hostFromSave(S, S.net.code, me, null, 'Spielstand aus Datei geladen – Ihr seid Host (Code ' + S.net.code + ').');
+    } else { NET.mode = 'single'; applySave(S); bootUI(); msg('Spielstand aus Datei geladen.'); }
+  } catch (e) { alert('Das ist keine gültige Kreuzfeste-Spielstand-Datei.'); }
+};
+// ---- the guide: controls and the main ideas of the game, compact, from the start page and the pause menu
+const GUIDE = [
+  ['Erste Schritte', `<p>Ihr beginnt mit Bergfried, Lager, Lagerfeuer und ein paar Bauern. Die ersten Minuten entscheiden, ob Eure Wirtschaft trägt:</p>
+<ol><li><b>Holzfäller</b> direkt an die Palmen, das <b>Lager</b> nicht weit davon – Holz braucht Ihr für fast alles.</li>
+<li><b>Nahrung:</b> Apfelhain (auf grünem Oasenboden) oder Jägerzelt (bei Gazellen), dazu einen <b>Kornspeicher</b> nahe dem Bergfried.</li>
+<li><b>Lehmhütten</b> für Wohnraum – nur mit freiem Wohnraum ziehen neue Bauern zu.</li>
+<li><b>Steinbruch</b> und <b>Eisenmine</b> auf die hellen bzw. rotbraunen Felsen, ein <b>Ochsengespann</b> fährt die Steine ins Lager.</li>
+<li>Steuern erst erhöhen, wenn genug Essen da ist. Haltet die <b>Beliebtheit über 50</b>.</li>
+<li>Bevor die ersten Feinde kommen: Mauer und Türme um den Kern, Bogenschützen auf die Mauer.</li></ol>
+<p class="m">Freie Bauern warten am Lagerfeuer. Jedes Gebäude mit Arbeitsplatz holt sich von dort einen – fehlt einer, dreht sich über dem Gebäude das rote Verbotsschild.</p>`],
+  ['Wirtschaft', `<p><b>Wege kosten Zeit.</b> Jeder Arbeiter trägt seine Ware zu Fuß ins Lager, in den Kornspeicher oder in die Waffenkammer und läuft dann zurück. Je kürzer der Weg, desto mehr schafft er im Monat. Darum:</p>
+<ul><li>Lager dorthin, wo Holz und Stein entstehen; weitere Lager <b>müssen direkt an ein bestehendes angrenzen</b> – sie bilden einen gemeinsamen Vorrat. Wählt den ersten Platz also mit Bedacht.</li>
+<li>Kornspeicher an Kornspeicher, Waffenkammer nahe den Werkstätten und der Kaserne.</li>
+<li>Werkstätten holen ihr Material selbst aus dem Lager – auch die sollen nah dran stehen.</li></ul>
+<h4>Ketten</h4>
+<table class="gt"><tr><td>Weizenfarm → Mühle → Bäckerei</td><td>Brot, die ergiebigste Nahrung</td></tr>
+<tr><td>Rinderfarm</td><td>Käse; Kühe für Gerber (Leder) und als Katapult-Munition</td></tr>
+<tr><td>Hopfenfarm → Brauerei → Schenke</td><td>Bier, bis +8 Beliebtheit</td></tr>
+<tr><td>Holz → Bogenmacher / Speermacher</td><td>Bögen, Armbrüste, Speere, Piken</td></tr>
+<tr><td>Eisen → Schmiede / Rüstungsschmied</td><td>Schwerter, Streitkolben, Rüstungen</td></tr>
+<tr><td>Pechfeld → Pechsieder</td><td>Pech für Pechgräben und Ölbomben</td></tr></table>
+<p class="m">Am <b>Markt</b> verkauft Ihr Überschuss und kauft, was fehlt (G zum Kornspeicher, M zum Markt).</p>`],
+  ['Volk & Beliebtheit', `<p>Die <b>Beliebtheit</b> (oben rechts, auch beim Schreiber) entscheidet über Euer Volk: <b>ab 50</b> ziehen Bauern zu, solange Wohnraum frei ist, <b>unter 40</b> laufen sie davon. Jeder Monat (24 Sekunden) rechnet neu ab.</p>
+<table class="gt"><tr><td>Rationen</td><td>Keine −8 … Doppelt +8; jede weitere Sorte Essen +2 (Vielfalt)</td></tr>
+<tr><td>Steuern</td><td>Almosen bis +7, Wucher bis −24 – Gold gegen Gunst</td></tr>
+<tr><td>Bier</td><td>bis +8, je nachdem wie viele Bauern versorgt sind</td></tr>
+<tr><td>Religion</td><td>Kapelle → Kirche → Kathedrale segnen immer mehr Bauern</td></tr>
+<tr><td>Furcht-Faktor</td><td>Gärten und Unterhaltung: +Beliebtheit, stärkere Truppen, langsamere Arbeit. Pranger: das Gegenteil.</td></tr>
+<tr><td>Ereignisse</td><td>Seuchen (Apotheke hilft), Brände (Brunnen löschen), Jahrmärkte</td></tr></table>
+<p class="m">Den genauen Monatsbericht seht Ihr im Bergfried (K oder auf den Schreiber klicken).</p>`],
+  ['Krieg & Burg', `<ul><li><b>Kaserne:</b> ein freier Bauer + eine Waffe aus der Waffenkammer + Gold ergibt einen Soldaten. Ohne Waffen keine Armee.</li>
+<li><b>Söldnerposten:</b> sofort, nur Gold und ein Bauer – teurer, aber ohne Waffenproduktion.</li>
+<li><b>Fernkämpfer</b> gehören auf Mauern und Türme (Linksklick auf die eigene Mauer). Speere und Piken halten Reiter, Schwertkämpfer und Ritter brechen Linien.</li>
+<li><b>Mauern</b> mit gedrückter Maus ziehen, Torhaus auf die Mauer setzen (R dreht). Geschlossene Mauern zählen als geschlossene Burg.</li>
+<li><b>Burggraben</b> nur abstecken – Truppen heben ihn mit der Schaufel aus. Pechgraben braucht Pech und wird mit Feuer entzündet.</li>
+<li><b>Belagerung:</b> Leiterträger an die Mauer, Rammbock ans Tor, Belagerungsturm an die Mauer, Katapulte gegen Türme, Tunnelgräber unter Mauern.</li>
+<li><b>Fällt Euer Burgherr, ist das Spiel verloren.</b> Lasst ihn nicht allein vor die Mauer.</li></ul>
+<p class="m">F (oder das rote ! an der Minikarte) zeigt jeden Feind in Eurem Gebiet. Meldungen mit ➜ anklicken springt zum Ort.</p>`],
+  ['Steuerung', `<table class="gt keys">
+<tr><td>Kamera</td><td>WASD / Pfeile · rechte oder mittlere Maustaste ziehen · Mausrad oder <kbd>+</kbd>/<kbd>−</kbd> zoomt · Trackpad: zwei Finger · <kbd>H</kbd> zur Burg · <kbd>C</kbd> zur Auswahl</td></tr>
+<tr><td>Bauen</td><td>Kategorie → Gebäude → Linksklick (bleibt aktiv) · Mauern ziehen, mit <kbd>Shift</kbd> als Rechteck · <kbd>R</kbd> dreht Tore · Rechtsklick / <kbd>Esc</kbd> beendet · <kbd>Entf</kbd> reißt ab</td></tr>
+<tr><td>Truppen</td><td>Linksklick oder Rahmen wählt · Linksklick Boden = marschieren, Feind = angreifen, eigene Mauer = besteigen · Rechtsklick hebt Auswahl auf · Doppelklick wählt alle dieses Typs</td></tr>
+<tr><td>Befehle</td><td><kbd>T</kbd> Angriffsbewegung · <kbd>X</kbd> Halt · <kbd>A</kbd> auf den Boden schießen · <kbd>U</kbd> auf die Mauer · <kbd>Strg</kbd>+<kbd>1–9</kbd> Gruppe speichern, <kbd>1–9</kbd> abrufen</td></tr>
+<tr><td>Schnellwahl</td><td><kbd>K</kbd> Bergfried · <kbd>B</kbd> Kaserne · <kbd>N</kbd> Söldnerposten · <kbd>M</kbd> Markt · <kbd>G</kbd> Kornspeicher · <kbd>J</kbd> Verbündete · <kbd>F</kbd> Feinde finden</td></tr>
+<tr><td>Ansicht</td><td><kbd>Leertaste</kbd> flache Ansicht · <kbd>V</kbd> halten = hinter Mauern schauen · <kbd>Tab</kbd> Leiste aus · <kbd>P</kbd> Pause · <kbd>Esc</kbd> Menü</td></tr>
+<tr><td>Verbündete</td><td><kbd>Alt</kbd>/<kbd>⌥</kbd> + Klick (auch auf die Minikarte) markiert eine Stelle für Eure Verbündeten</td></tr></table>`],
+  ['Mehrspieler', `<ul><li><b>Hosten:</b> Ihr bekommt einen 5-stelligen Code, Freunde wählen „Beitreten“ und geben ihn ein.</li>
+<li><b>Rausgeflogen?</b> Seite neu laden oder mit demselben Namen und Code beitreten – Ihr bekommt Eure Burg zurück. Befehle aus der Zwischenzeit werden nachgereicht.</li>
+<li><b>Host weg?</b> Jeder Mitspieler bekommt jede Minute eine Kopie des Spiels. Kommt der Host nicht zurück, übernimmt nach etwa 20 Sekunden ein Mitspieler mit derselben Nummer, die anderen verbinden sich von selbst.</li>
+<li><b>Abwesend:</b> Die Truppen eines fehlenden Spielers verteidigen seine Burg selbstständig.</li>
+<li><b>Punkt neben dem Code:</b> grün = gute Verbindung, gelb = langsam, rot = gestört. Darüberfahren zeigt jeden Spieler.</li>
+<li><b>Spielstand als Datei</b> (Pausenmenü) – auf einem anderen Rechner über die Startseite laden, dann geht es dort als Host weiter.</li>
+<li>Alle brauchen dieselbe Version. Sonst erscheint ein Knopf „Neu laden“.</li></ul>`],
+];
+window.openGuide = (tab = 0) => {
+  let el = $('#guide');
+  if (!el) { el = document.createElement('div'); el.id = 'guide'; el.className = 'modal'; el.innerHTML = `<div class="card tex-parch frame guidebox"><h2>Anleitung</h2><div class="gtabs">${GUIDE.map((g, i) => `<button class="btn" data-g="${i}">${g[0]}</button>`).join('')}</div><div class="gbody"></div><button class="big" onclick="document.querySelector('#guide').classList.add('hidden')">Schließen</button></div>`; document.body.appendChild(el); el.onclick = e => { if (e.target === el) el.classList.add('hidden'); }; el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => openGuide(+b.dataset.g)); }
+  el.classList.remove('hidden'); el.querySelectorAll('[data-g]').forEach(b => b.classList.toggle('on', +b.dataset.g === tab)); el.querySelector('.gbody').innerHTML = GUIDE[tab][1]; el.querySelector('.gbody').scrollTop = 0;
+};
 window.lobbyLoad = async i => { await loadImages(); NET.mode = 'single'; if (await loadGame(i)) { bootUI(); msg('Spielstand geladen.'); } };
 function showEnd(win) {
   netSessClear();

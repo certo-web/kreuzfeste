@@ -345,6 +345,14 @@ body.editing #top,body.editing #scribe,body.editing #log{display:none!important}
 #edTop.isoTop .edtitle{display:none}   /* the bar itself says where we are */@media (max-width:860px){#edTop.isoTop #edTpl,#edTop.isoTop #edSize,#edTop.isoTop #edNew{display:none}}
 #editor{position:fixed;inset:0;z-index:25;display:flex;flex-direction:column;background:#1b130b}
 #editor.hidden{display:none}
+#netQ i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:middle;box-shadow:0 0 5px rgba(0,0,0,.6)}
+#guide{z-index:60}#guide .guidebox{width:min(820px,94vw);max-height:90vh;display:flex;flex-direction:column;text-align:left}
+#guide .gtabs{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px}#guide .gtabs .btn.on{filter:brightness(1.25);box-shadow:inset 0 0 0 2px #fbe3a6}
+#guide .gbody{overflow:auto;flex:1;padding:2px 6px 8px;font:500 15px/1.45 "Alegreya Sans",sans-serif;color:#3a2010}
+#guide .gbody h4{margin:10px 0 4px}#guide .gbody li{margin:3px 0}#guide .gbody p{margin:4px 0 8px}
+#guide table.gt{border-collapse:collapse;width:100%;margin:4px 0}#guide table.gt td{border-bottom:1px solid rgba(90,50,20,.25);padding:4px 6px;vertical-align:top}#guide table.gt td:first-child{font-weight:700;white-space:nowrap;width:1%}
+#guide kbd{font:700 12px monospace;background:#f6e7c4;border:1px solid #8a6a3a;border-radius:3px;padding:0 4px}
+#guide .big{align-self:center;margin-top:8px}
 #edTop{display:flex;align-items:center;gap:6px;padding:6px 10px;flex-wrap:wrap}
 #edTop .edtitle{font:800 18px Cinzel,serif;color:#fbe3a6;margin-right:8px}
 #edTop input,#edTop select{font:600 13px "Alegreya Sans",sans-serif;padding:3px 6px;border-radius:4px;border:1px solid #1a0f06;background:#f6e7c4}
@@ -379,7 +387,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
   <span class="r" data-tip="Kühe"><img src="assets/ui/icon_cows.png" alt=""><span id="r-cows">0</span></span>
   <span class="r" data-tip="Bauern / Wohnraum"><img src="assets/ui/icon_people.png" alt=""><span id="r-pop">0</span></span>
   <span class="r" data-tip="Beliebtheit"><img src="assets/ui/icon_pop.png" alt=""><span id="pop">50</span></span>
-  <span class="r" id="netCode" style="display:none;cursor:pointer;margin-left:6px" onclick="copyNetLink()" data-tip="Spiel-Code: Fliegt jemand raus, kommt er mit diesem Code (oder einfach Seite neu laden) wieder ins Spiel. Klick kopiert den Link."></span>
+  <span class="r" id="netCode" style="display:none;cursor:pointer;margin-left:6px" onclick="copyNetLink()" data-tip="Spiel-Code: Fliegt jemand raus, kommt er mit diesem Code (oder einfach Seite neu laden) wieder ins Spiel. Klick kopiert den Link."></span><span class="r" id="netQ" style="display:none;margin-left:4px" data-tip="Verbindung"></span>
   <button class="btn" id="teamBtn" style="display:none;margin-left:6px" onclick="openTeam()" title="Verbündete: Waren teilen und anfragen (J)">Team</button>
   <span class="sp"></span>
   <span class="clock" id="month"></span>
@@ -408,9 +416,10 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
     <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
       <button class="big" onclick="closePause()">Fortsetzen</button>
       <button class="btn" onclick="document.querySelector('#settings').classList.remove('hidden')">Einstellungen</button>
-      <button class="btn" onclick="document.querySelector('#help').classList.remove('hidden')">Steuerung</button>
+      <button class="btn" onclick="openGuide(4)">Anleitung &amp; Steuerung</button>
       <div id="netInfo"></div>
       <div id="saveListGame"></div>
+      <button class="btn" onclick="exportSave()" title="Den laufenden Stand als Datei herunterladen – im Mehrspieler auch für Mitspieler, um auf einem anderen Rechner als Host weiterzumachen">Spielstand als Datei sichern</button>
       <button class="btn red" onclick="if(confirm('Wirklich aufgeben?')) surrender()">Aufgeben</button>
       <button class="btn" onclick="if(confirm('Zurück zum Hauptmenü? Der Spielstand geht verloren.')) leaveToMenu()">Zurück zum Hauptmenü</button>
     </div>
@@ -471,6 +480,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
       <div id="allySeg" style="display:none"></div><div id="lordList" style="display:none"></div>
       <h3 style="margin-top:12px">Spielstand laden</h3>
       <div id="saveListLobby"></div>
+      <button class="btn" style="margin-top:6px" onclick="document.querySelector('#saveFile').click()" title="Eine .kfsave-Datei laden – ein Mehrspieler-Stand macht Euch zum Host mit dem alten Code">Spielstand aus Datei …</button><input type="file" id="saveFile" accept=".kfsave,.json" style="display:none" onchange="importSave(this.files[0]);this.value=''">
     </div>
     <div class="lcol">
       <h2>Karte</h2>
@@ -494,7 +504,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
       </div>
     </div>
   </div>
-  <div style="display:flex;gap:10px;align-items:center"><button class="big" id="go">Spiel beginnen</button><button class="btn" id="editBtn" title="Eigene Karte bauen, speichern und spielen">✎ Karteneditor</button></div>
+  <div style="display:flex;gap:10px;align-items:center"><button class="big" id="go">Spiel beginnen</button><button class="btn" id="editBtn" title="Eigene Karte bauen, speichern und spielen">✎ Karteneditor</button><button class="btn" id="guideBtn" onclick="openGuide(0)" title="Steuerung und die wichtigsten Spielregeln – kurz zum Einlesen">📖 Anleitung</button></div>
 </div>
 
 <div class="modal hidden" id="help">
@@ -542,7 +552,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=112"></script>
-<script src="editor.js?v=112"></script>
+<script src="game.js?v=113"></script>
+<script src="editor.js?v=113"></script>
 </body>
 </html>

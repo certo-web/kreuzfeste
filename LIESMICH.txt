@@ -337,3 +337,19 @@ v112 – Karteneditor:
   - In der Spielansicht lässt sich bis zur ganzen Karte herauszoomen.
   - Die Spielansicht hat oben die Leiste mit Name, Vorlage, Größe, Laden, Speichern und Spielen.
   - Symbole in den Reitern unten sitzen sauber in den Kreisen.
+
+v113 – Mehrspieler robuster, Anleitung:
+  - Spielstand-Kopie: Der Host schickt jedem Mitspieler jede Minute eine Kopie der Partie. Ist der Host weg
+    und kommt nicht zurück, übernimmt nach etwa 20–30 Sekunden ein Mitspieler mit demselben Code; die
+    anderen verbinden sich von selbst. Kommt der alte Host zurück, steigt er als Mitspieler mit seiner Burg ein.
+  - Spielstand als Datei (Pausenmenü), auch im Mehrspieler – auf einem anderen Rechner über
+    „Spielstand aus Datei …“ auf der Startseite laden, dann geht es dort als Host weiter.
+  - Deutlich weniger Daten: Es werden nur noch Änderungen geschickt (in großen Schlachten etwa 7× weniger).
+    Damit sind auch Partien mit mehr Mitspielern und schwächeren Leitungen flüssig.
+  - Befehle, die während eines Verbindungsabbruchs gegeben werden, werden nachgereicht (und nur einmal ausgeführt).
+  - Verbindungsanzeige neben dem Spiel-Code: grün / gelb / rot, mit Antwortzeit jedes Spielers.
+  - Unterschiedliche Versionen: Hinweis, wer neu laden muss, mit „Neu laden“-Knopf.
+  - Fehlt ein Mitspieler länger als 20 Sekunden, verteidigen seine Truppen die Burg selbstständig.
+  - Neu: „📖 Anleitung“ auf der Startseite (auch im Pausenmenü und über „?“): Erste Schritte, Wirtschaft,
+    Volk & Beliebtheit, Krieg & Burg, Steuerung, Mehrspieler.
+  Mehrspieler: alle brauchen v113.
