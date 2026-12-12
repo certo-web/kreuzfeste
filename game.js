@@ -358,8 +358,9 @@ function lordVoice(team, key) {
 function maxHumans() { return (MAPS[CFG.map] || MAPS.oase).slots.length; }
 
 // ================================================================ images
-const SPRITES = ['stable', 'wheatfarm', 'mill', 'bakery', 'hopfarm', 'brewery', 'inn', 'garden', 'stocks', 'mercpost', 'ram', 'keep', 'stockpile', 'granary', 'armory', 'hovel', 'woodcutter', 'quarry', 'ironmine', 'orchard', 'hunter', 'market', 'fletcher', 'poleturner', 'blacksmith', 'church', 'barracks', 'wall', 'stairs', 'tower', 'gate', 'palm', 'rock', 'ironrock', 'shrub', 'dairy', 'siege', 'well', 'oilpot', 'catapult', 'cow', 'tunguild', 'siegetent', 'trebuchet', 'siegetower', 'mantlet', 'tanner', 'armourer', 'wheatfarm_0', 'wheatfarm_1', 'wheatfarm_2', 'hopfarm_0', 'hopfarm_1', 'hopfarm_2', 'orchard_0', 'orchard_1', 'orchard_2', 'gazelle_dead', 'cliff1', 'cliff2', 'cliff3', 'cliff4', 'gate_open', 'biggate', 'biggate_open', 'drawbridge', 'lowwall', 'lookout', 'greattower', 'brazier', 'apothecary', 'church2', 'cathedral', 'oxtether', 'mangonel', 'ballista', 'pitchrig', 'kennel', 'outpost', 'wall_stone', 'wall_top', 'rubble', 'tower_dmg', 'gate_dmg', 'greattower_dmg', 'dog_walk', 'dog_attack', 'kennel_empty', 'biggate_dmg', 'ui/ping_flag', 'ui/noworker', 'maypole', 'bearplace', 'stage', 'tilt', 'wood_planks', 'cage', 'cage_open', 'wardog_run', 'wardog_attack', 'bear_dance', 'juggler_juggle', 'child_run', 'jester_walk', 'jester_trick'];
+const SPRITES = ['stable', 'wheatfarm', 'mill', 'bakery', 'hopfarm', 'brewery', 'inn', 'garden', 'stocks', 'mercpost', 'ram', 'keep', 'stockpile', 'granary', 'armory', 'hovel', 'woodcutter', 'quarry', 'ironmine', 'orchard', 'hunter', 'market', 'fletcher', 'poleturner', 'blacksmith', 'church', 'barracks', 'wall', 'stairs', 'tower', 'gate', 'palm', 'rock', 'ironrock', 'shrub', 'dairy', 'siege', 'well', 'oilpot', 'catapult', 'cow', 'tunguild', 'siegetent', 'trebuchet', 'siegetower', 'mantlet', 'tanner', 'armourer', 'wheatfarm_0', 'wheatfarm_1', 'wheatfarm_2', 'hopfarm_0', 'hopfarm_1', 'hopfarm_2', 'orchard_0', 'orchard_1', 'orchard_2', 'gazelle_dead', 'cliff1', 'cliff2', 'cliff3', 'cliff4', 'gate_open', 'biggate', 'biggate_open', 'drawbridge', 'lowwall', 'lookout', 'greattower', 'brazier', 'apothecary', 'church2', 'cathedral', 'oxtether', 'mangonel', 'ballista', 'pitchrig', 'kennel', 'outpost', 'wall_stone', 'wall_top', 'rubble', 'tower_dmg', 'gate_dmg', 'greattower_dmg', 'dog_walk', 'dog_attack', 'kennel_empty', 'biggate_dmg', 'ui/ping_flag', 'ui/noworker', 'ram_up', 'siegetower_up', 'mantlet_up', 'catapult_up', 'maypole', 'bearplace', 'stage', 'tilt', 'wood_planks', 'cage', 'cage_open', 'wardog_run', 'wardog_attack', 'bear_dance', 'juggler_juggle', 'child_run', 'jester_walk', 'jester_trick'];
 const ENGINES = ['catapult', 'trebuchet', 'ram', 'siegetower', 'mantlet'];
+const ENGINE_UP = u => !!IMG[u.type + '_up'];   // engines with a rear view: driving away from the viewer shows their back
 const ANIMS = { engineer: ['walk_se', 'walk_ne', 'work_se'], tunneler: ['walk_se', 'walk_ne', 'work_se'], knight: ['walk_se', 'walk_ne', 'attack_se'], templar: ['walk_se', 'walk_ne', 'attack_se'], monk: ['walk_se', 'walk_ne', 'attack_se'], arabarcher: ['walk_se', 'walk_ne', 'attack_se'], slinger: ['walk_se', 'walk_ne', 'attack_se'], horsearcher: ['walk_se', 'walk_ne', 'attack_se'], saracen: ['walk_se', 'walk_ne', 'attack_se'], firethrower: ['walk_se', 'walk_ne', 'attack_se'], crossbowman: ['walk_se', 'walk_ne', 'attack_se', 'reload_se'], pikeman: ['walk_se', 'walk_ne', 'attack_se'], maceman: ['walk_se', 'walk_ne', 'attack_se'], desertwarrior: ['walk_se', 'walk_ne', 'attack_se'], firestarter: ['walk_se', 'walk_ne', 'attack_se'], assassin: ['walk_se', 'walk_ne', 'attack_se'], ladderman: ['walk_se', 'walk_ne'], peasant: ['walk_se', 'walk_ne', 'work_se'], archer: ['walk_se', 'walk_ne', 'attack_se'], spearman: ['walk_se', 'walk_ne', 'attack_se'], swordsman: ['walk_se', 'walk_ne', 'attack_se'], lord: ['walk_se', 'walk_ne', 'attack_se'] };
 const IMG = {}, SHEET = {}, FLATSRC = {};
 function flatIcon(kind) {
@@ -1320,7 +1321,7 @@ function attack(u, tgt) {
   if (u.cd > 0) return;
   u.cd = d.cd * rnd(.9, 1.1);
   const tc = tgt.kind === 'b' ? bCenter(tgt) : tgt.kind === 'g' ? { x: tgt.x + rnd(-.7, .7), y: tgt.y + rnd(-.7, .7) } : tgt;   // shooting at a spot scatters a little
-  u.face = (tc.x - tc.y) - (u.x - u.y) > 0 ? 1 : -1; u.up = false;
+  u.face = (tc.x - tc.y) - (u.x - u.y) > 0 ? 1 : -1; u.up = ENGINE_UP(u) ? (tc.x + tc.y) - (u.x + u.y) < -.05 : false;   // engines turn their front to the target
   u.atkT = ATK_DUR;
   const dd = tgt.kind === 'b' ? distToB(u.x, u.y, tgt) : dist(u.x, u.y, tgt.x, tgt.y), mul = dmgMul(u.team);
   if (d.ladder) { if (tgt.kind === 'b' && WALK_Z[tgt.type] != null) placeLadder(u, tgt); return; }
@@ -1587,7 +1588,7 @@ function towerTick(u, dt) {
     const fx = Math.floor(u.x), fy = Math.floor(u.y); let best = null, bd = 9;
     for (let j = 0; j < w.s; j++) for (let i = 0; i < w.s; i++) { const d = Math.abs(w.x + i - fx) + Math.abs(w.y + j - fy); if (d < bd) { bd = d; best = [w.x + i, w.y + j]; } }
     if (best && walkCost(fx, fy, 0, u.team, false) > 0) {
-      G.ladders.push({ x: fx, y: fy, wx: best[0], wy: best[1], team: u.team, tower: u.id }); u.docked = true; u.path = null;
+      G.ladders.push({ x: fx, y: fy, wx: best[0], wy: best[1], team: u.team, tower: u.id }); u.docked = true; u.path = null; { const wx = best[0] + .5, wy = best[1] + .5; u.face = (wx - wy) - (u.x - u.y) > 0 ? 1 : -1; u.up = (wx + wy) - (u.x + u.y) < 0; }
       for (const v of G.units) if (v.team === u.team && (v.st === 'wave' || v.st === 'amove' || v.ordered)) v.repath = 0;
       fxAdd({ type: 'snd', name: 'gatecrash', x: fx, y: fy, v: .5 });
       if (G.teams[w.team] && G.teams[w.team].human) notify(w.team, 'Ein Belagerungsturm hat an der Mauer angelegt!', 1, 'sg_enemytower', 30, { x: fx, y: fy });
@@ -4802,7 +4803,8 @@ function drawUnit(u) {
   if (d.crew) {
     const ph = u.atkT > 0 ? Math.sin((1 - u.atkT / ATK_DUR) * Math.PI) : 0, kick = ph * 4 * z, push = d.ram ? ph * 6 * z * u.face : 0;
     const rock = u.moving ? Math.sin(G.t * 9 + u.id) * 1.2 * z : 0;
-    drawImg(u.type, p.x + push, p.y + 4 * z - (d.siege ? kick : 0) + rock, d.w * z, 1, 1, u.face < 0);
+    { const bk = u.up && IMG[u.type + '_up'] && IMG[u.type], nm = bk ? u.type + '_up' : u.type, wk = bk ? (IMG[nm].width / IMG[nm].height) / (IMG[u.type].width / IMG[u.type].height) : 1;   // rear view at the same height
+      drawImg(nm, p.x + push, p.y + 4 * z - (d.siege ? kick : 0) + rock - (d.ram && u.up ? ph * 3 * z : 0), d.w * z * wk, 1, 1, u.face < 0); }
     ctx.fillStyle = myTeamCol(u.team); ctx.fillRect(p.x - 4 * z, p.y - hgt + 6 * z, 8 * z, 5 * z);
     const cr = u.crew ?? d.crew;
     if (cr < d.crew && !hostile(u.team, ME)) bubble(p.x, p.y - hgt - 10 * z, 'Unbemannt ' + cr + ' / ' + d.crew);
