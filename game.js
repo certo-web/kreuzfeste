@@ -267,10 +267,22 @@ const pactOf = (a, b) => G && G.pacts && G.pacts.find(p => ((p.a === a && p.b ==
 const peaceBetween = (a, b) => inPeace() || !!pactOf(a, b);
 const CFG = { ...PRESETS.classic, aiSmart: 3, aiCustom: false, aiP: null, peace: 0, mode: 'conquest', ecoGoal: 25000, ai: true, ally: 'coop', lords: ['kadar'], size: 160 };
 const LORDS = {
-  kadar: { name: 'Emir Kadar', voice: 'emir', desc: 'Ausgewogen. Mittlere Steuern, gemischte Heere, gelegentliche Überfälle, später Katapulte, Türme und Leitern.', waves: 3 },
-  malik: { name: 'Wesir Malik', voice: 'malik', desc: 'Gierig und Belagerungsmeister. Hohe Steuern, viel Eisen, früh Katapulte, Rammböcke und Feuer. Greift den Reichsten an.', waves: 2 },
-  tarik: { name: 'Scheich Tarik', voice: 'tarik', desc: 'Volksfreund und Plünderer. Hält sein Volk mit Bier und Brot bei Laune, schickt ständig Plünderer auf deine Höfe. Greift den Schwächsten an.', waves: 2 },
-  zahra: { name: 'Fürstin Zahra', voice: 'zahra', desc: 'Sparsame Festungsherrin. Niedrige Steuern, volle Kornspeicher, schwer bewachte Burg mit Graben, seltene, riesige Angriffe.', waves: 2 },
+  kadar: { r: [4, 2, 4, 5, 3], first: [6, 6], name: 'Emir Kadar', voice: 'emir', desc: 'Ausgewogen. Mittlere Steuern, gemischte Heere, gelegentliche Überfälle, später Katapulte, Türme und Leitern.', waves: 3 },
+  malik: { r: [4, 5, 4, 3, 4], first: [6, 7], name: 'Wesir Malik', voice: 'malik', desc: 'Gierig und Belagerungsmeister. Hohe Steuern, viel Eisen, früh Katapulte, Rammböcke und Feuer. Greift den Reichsten an.', waves: 2 },
+  tarik: { r: [2, 4, 3, 2, 2], first: [3, 4], name: 'Scheich Tarik', voice: 'tarik', desc: 'Volksfreund und Plünderer. Hält sein Volk mit Bier und Brot bei Laune, schickt ständig Plünderer auf deine Höfe. Greift den Schwächsten an.', waves: 2 },
+  zahra: { r: [5, 2, 5, 5, 5], first: [8, 8], name: 'Fürstin Zahra', voice: 'zahra', desc: 'Sparsame Festungsherrin. Niedrige Steuern, volle Kornspeicher, schwer bewachte Burg mit Graben, seltene, riesige Angriffe.', waves: 2 },
+  tilo: { r: [1, 2, 1, 1, 1], first: [3, 5], name: 'Tilo vom Bruch', voice: 'tilo', desc: 'Ängstlicher Vogt. Zieht früh mit kleinen Trupps aus billigen Lanzenträgern und Bogenschützen los, baut eng und billig – und verliert im langen Spiel den Anschluss.', waves: 2 },
+  ragna: { r: [4, 4, 3, 3, 4], first: [5, 7], name: 'Ragna Eisenhof', voice: 'ragna', desc: 'Werkstattherrin. Streitkolben vorn, Armbrüste dahinter – wiederholte wuchtige Vorstöße aus einer kompakten, zähen Burg mit großen Ecktürmen.', waves: 2 },
+  farid: { r: [2, 1, 2, 2, 2], first: [7, 10], name: 'Farid vom Brunnenhof', voice: 'farid', desc: 'Poetischer Gartenherr. Runde kleine Burg, eine kleine schwere Garde, kaum Belagerung. Teilt Nahrung mit Verbündeten.', waves: 2 },
+  nahla: { r: [3, 5, 3, 3, 3], first: [3, 5], name: 'Nahla vom Kupfermarkt', voice: 'nahla', desc: 'Händlerin mit Feuer. Sehr früher Druck: berittene Schützen und Brandstifter, solange der Markt Geld bringt. Schmale Burg mit hohen Wachtürmen.', waves: 2 },
+  samira: { r: [5, 3, 5, 5, 5], first: [6, 9], name: 'Samira von den Sieben Höfen', voice: 'samira', desc: 'Meisterin der Wirtschaft. Runde Doppelburg, vielseitiges arabisches Heer mit Katapulten – hält lange Druck und passt sich an.', waves: 2 },
+  bero: { r: [4, 4, 3, 3, 4], first: [5, 7], name: 'Bero vom Roten Kai', voice: 'bero', desc: 'Draufgänger. Schwere Fußtruppen, ständig Rammböcke, Katapulte und Belagerungstürme. Die eigene Burg ist ihm weniger wichtig.', waves: 2 },
+  alwin: { r: [3, 2, 3, 5, 4], first: [8, 12], name: 'Alwin vom Maßhof', voice: 'alwin', desc: 'Pedant. Symmetrische Burg mit vier Toren, große geordnete Verbände mit Rittern – kommt spät, aber vollzählig.', waves: 2 },
+  jorin: { r: [2, 4, 2, 1, 2], first: [3, 5], name: 'Jorin vom Windhain', voice: 'jorin', desc: 'Ungeduldiger Reiter. Frühe Ritterüberfälle auf Eure Höfe, später nur billiges Fußvolk. Kleine Burg.', waves: 2 },
+  vesta: { r: [4, 3, 4, 3, 3], first: [5, 8], name: 'Vesta vom Zolltor', voice: 'vesta', desc: 'Zöllnerin. Prunkvolles großes Tor, Streitkolben, Armbrüste und Meuchelmörder. Die Rückseite ihrer Burg ist schwach.', waves: 2 },
+  sorin: { r: [4, 3, 4, 2, 3], first: [5, 8], name: 'Sorin vom Salzsee', voice: 'sorin', desc: 'Schweigsamer Inselherr. Burg ganz von Wasser umgeben, viele Schützen und vor allem Meuchelmörder, die über Mauern klettern.', waves: 2 },
+  hilde: { r: [3, 3, 3, 2, 3], first: [4, 7], name: 'Hilde vom Grenzstein', voice: 'hilde', desc: 'Grenzhüterin. Ritter als bewegliche Reserve, kleine befestigte Burg. Schwächelt ohne Eisen – hilft Verbündeten zuverlässig.', waves: 2 },
+  enno: { r: [3, 3, 2, 4, 3], first: [6, 9], name: 'Bruder Enno', voice: 'enno', desc: 'Abt. Sammelt lange und kommt mit Massen von Kampfmönchen, begleitet von Katapulten. Teilt Nahrung.', waves: 2 },
 };
 // ---------------------------------------------------------------- lord personalities (own values)
 // rule:  taxes stay between taxMin..taxMax (index into TAXES); below popLow they go down, above popHigh up; below popCrit
@@ -327,23 +339,183 @@ const PERSONA = {
     siege: { catapult: [4, 6], ram: [0, 0], siegetower: [4, 3], tunneler: [0, 0], ladders: [1, .2], ammo: ['stone', 'stone', 'fire', 'cow'] },
   },
 };
+function mkPersona(k, o) {   // ratings [strength, early, flex, economy, castle] → a full personality; o = the lord's own troops and habits
+  const [S, F, X, W, Bq] = LORDS[k].r, f = LORDS[k].first, K = PERSONA.kadar;
+  const p = {
+    trait: o.trait, wealth: [.75, .9, 1, 1.15, 1.3][W - 1], castle: o.castle || {},
+    rule: o.rule || { taxMin: 3 + (W > 3 ? 1 : 0), taxMax: 5 + (W > 2 ? 1 : 0), popCrit: 42, popLow: 55, popHigh: 72, ration: W >= 4 ? 3 : 2 },
+    econ: { ...K.econ, farms: o.farms || K.econ.farms, perFarm: [8, 8, 7, 6, 6][W - 1], perWood: 7, perQuarry: [24, 18, 16, 13, 11][Bq - 1], perIron: o.iron || [40, 26, 18, 14, 11][W - 1],
+      max: { woodcutter: 4 + W, quarry: 1 + Math.ceil(Bq / 2), ironmine: o.iron ? 3 : Math.max(1, W - 2), farm: 5 + W }, minFood: 40 + W * 25,
+      keep: { wood: 100 + Bq * 25, stone: 80 + Bq * 40, iron: 20 + W * 10, food: 60 + W * 45, ale: 20, weapons: 6 + W * 2 }, pious: o.pious || 0, shop: o.shop || K.econ.shop, build: o.build || K.econ.build },
+    def: { units: o.def, base: 2 + S, grow: .5 + S * .2, towers: 1 + Math.floor(Bq / 2), towerUnits: o.tower || [['archer', 2], ['crossbowman', 1]], start: o.start },
+    raid: o.raid || { every: 0 },
+    att: { first: (f[0] + f[1]) / 2 / 6, every: [1.25, 1.1, 1, .9, .8][F - 1], size: [.55, .72, .9, 1.15, 1.4][S - 1], target: o.target || 'nearest', stages: o.stages },
+    siege: { catapult: [0, 0], ram: [0, 0], siegetower: [0, 0], tunneler: [0, 0], ladders: [0, 0], ammo: ['stone'], ...(o.siege || {}) },
+    ally: o.ally ?? 1,
+  };
+  if (o.wealth) p.wealth = o.wealth;
+  return p;
+}
+Object.assign(PERSONA, {
+  tilo: mkPersona('tilo', { trait: 'ängstlich, früh und klein', castle: { style: 'small' }, farms: ['orchard', 'hunter', 'orchard'], ally: 0,
+    def: [['spearman', 2], ['archer', 1]], start: [['spearman', 3], ['archer', 2]], shop: { spears: 2, bows: 1.5, leather: .3 }, build: [['poleturner', 1], ['fletcher', 1], ['hovel', 5], ['hovel', 7]],
+    stages: [['spearman', 'spearman', 'archer'], ['spearman', 'archer', 'spearman'], ['spearman', 'archer', 'maceman', 'spearman']], siege: { ladders: [2, .25] } }),
+  ragna: mkPersona('ragna', { trait: 'Werkstattherrin, Kolben und Bolzen', castle: { style: 'compact' }, farms: ['dairy', 'orchard', 'hunter', 'dairy'],
+    def: [['maceman', 2], ['crossbowman', 2]], start: [['maceman', 3], ['crossbowman', 3]], shop: { maces: 2, crossbows: 1.8, leather: 1.6, armor: .6 }, build: [['tanner', 1], ['blacksmith', 1], ['fletcher', 1], ['tanner', 2], ['hovel', 6], ['blacksmith', 2], ['hovel', 8]],
+    stages: [['maceman', 'crossbowman', 'maceman'], ['maceman', 'crossbowman', 'maceman', 'spearman'], ['maceman', 'crossbowman', 'swordsman', 'maceman', 'crossbowman']], siege: { catapult: [3, 4], ram: [3, 2], ammo: ['stone', 'fire'] } }),
+  farid: mkPersona('farid', { trait: 'poetisch, Gartenherr', castle: { style: 'round' }, farms: ['orchard', 'dairy', 'wheatfarm', 'orchard'], ally: 1.8,
+    def: [['saracen', 1], ['arabarcher', 2]], start: [['saracen', 2], ['arabarcher', 3]], shop: { swords: 1.2, bows: 1, armor: 1 },
+    stages: [['saracen', 'arabarcher'], ['saracen', 'arabarcher', 'swordsman'], ['saracen', 'swordsman', 'knight', 'arabarcher']] }),
+  nahla: mkPersona('nahla', { trait: 'Händlerin mit Feuer', castle: { style: 'tall' }, target: 'richest',
+    def: [['arabarcher', 2], ['desertwarrior', 1]], start: [['arabarcher', 3], ['desertwarrior', 2]], tower: [['arabarcher', 2]],
+    raid: { every: 2, from: 3, size: 3, grow: .6, max: 10, units: ['horsearcher', 'firestarter', 'firestarter'] },
+    stages: [['horsearcher', 'firestarter', 'arabarcher'], ['horsearcher', 'firethrower', 'arabarcher', 'desertwarrior'], ['horsearcher', 'firethrower', 'saracen', 'arabarcher', 'horsearcher']], siege: { ammo: ['fire'] } }),
+  samira: mkPersona('samira', { trait: 'Meisterin der Wirtschaft', castle: { style: 'round', moatRing: 1 }, farms: ['wheatfarm', 'dairy', 'orchard', 'hopfarm', 'wheatfarm', 'orchard'], ally: 1.4,
+    def: [['saracen', 2], ['arabarcher', 2], ['slinger', 1]], start: [['saracen', 3], ['arabarcher', 4]], tower: [['arabarcher', 2], ['crossbowman', 1]],
+    raid: { every: 4, from: 8, size: 3, grow: .5, max: 8, units: ['horsearcher', 'desertwarrior'] },
+    stages: [['desertwarrior', 'arabarcher', 'slinger'], ['saracen', 'horsearcher', 'arabarcher', 'desertwarrior'], ['saracen', 'horsearcher', 'firethrower', 'arabarcher', 'assassin', 'saracen']], siege: { catapult: [3, 6], tunneler: [3, 6], ladders: [2, .15], ammo: ['stone', 'fire', 'oil'] } }),
+  bero: mkPersona('bero', { trait: 'Draufgänger, Belagerer', castle: { style: 'street' }, iron: 12,
+    def: [['swordsman', 1], ['crossbowman', 1]], start: [['swordsman', 3], ['crossbowman', 2]], shop: { swords: 2, armor: 1.8, crossbows: 1, pikes: .8 }, build: [['blacksmith', 1], ['armourer', 1], ['fletcher', 1], ['hovel', 6], ['blacksmith', 2], ['armourer', 2], ['hovel', 8]],
+    stages: [['spearman', 'swordsman', 'archer', 'swordsman'], ['swordsman', 'pikeman', 'crossbowman', 'swordsman'], ['swordsman', 'templar', 'knight', 'crossbowman', 'pikeman']], siege: { catapult: [2, 6], ram: [2, 3], siegetower: [3, 2], ammo: ['stone', 'stone', 'fire'] } }),
+  alwin: mkPersona('alwin', { trait: 'Pedant, Ordnung und Ritter', castle: { style: 'symmetric' }, iron: 10,
+    def: [['pikeman', 2], ['crossbowman', 2], ['knight', 1]], start: [['pikeman', 3], ['crossbowman', 3], ['knight', 1]], shop: { pikes: 1.5, crossbows: 1.5, swords: 1.3, armor: 1.5 },
+    stages: [['spearman', 'archer', 'knight', 'spearman'], ['pikeman', 'crossbowman', 'knight', 'swordsman'], ['knight', 'templar', 'crossbowman', 'pikeman', 'swordsman', 'knight']], siege: { catapult: [4, 4], siegetower: [4, 2] } }),
+  jorin: mkPersona('jorin', { trait: 'ungeduldiger Reiter', castle: { style: 'small' }, farms: ['orchard', 'hunter', 'orchard'],
+    def: [['spearman', 2], ['archer', 1]], start: [['knight', 2], ['spearman', 2]], shop: { spears: 2, bows: 1.2, swords: .6 },
+    raid: { every: 2, from: 2.5, size: 2, grow: .3, max: 4, units: ['knight'] }, wealth: 1,
+    stages: [['spearman', 'archer', 'spearman'], ['spearman', 'spearman', 'archer', 'maceman'], ['spearman', 'archer', 'maceman', 'pikeman']], siege: { ladders: [2, .2] } }),
+  vesta: mkPersona('vesta', { trait: 'Zöllnerin, großes Tor', castle: { style: 'gate' }, target: 'richest',
+    def: [['maceman', 2], ['crossbowman', 2]], start: [['maceman', 3], ['crossbowman', 3]], shop: { maces: 2, crossbows: 1.8, leather: 1.2 },
+    stages: [['maceman', 'crossbowman', 'maceman'], ['maceman', 'crossbowman', 'assassin', 'maceman'], ['maceman', 'crossbowman', 'assassin', 'swordsman', 'crossbowman']], siege: { ram: [3, 2] } }),
+  sorin: mkPersona('sorin', { trait: 'schweigsam, Meuchelmörder', castle: { style: 'square', moatRing: 1 }, target: 'nearest',
+    def: [['archer', 2], ['arabarcher', 1], ['assassin', 1]], start: [['archer', 4], ['assassin', 2]], tower: [['archer', 2], ['arabarcher', 1]],
+    stages: [['assassin', 'archer', 'arabarcher'], ['assassin', 'assassin', 'arabarcher', 'crossbowman'], ['assassin', 'assassin', 'crossbowman', 'saracen', 'assassin']] }),
+  hilde: mkPersona('hilde', { trait: 'Grenzhüterin, Ritterreserve', castle: { style: 'small', wall: 'wall' }, ally: 1.3,
+    def: [['knight', 1], ['spearman', 2]], start: [['knight', 2], ['spearman', 3]], shop: { swords: 1.4, spears: 1.2, armor: 1.4 },
+    raid: { every: 5, from: 8, size: 2, grow: .3, max: 4, units: ['knight'] },
+    stages: [['spearman', 'knight', 'spearman'], ['knight', 'pikeman', 'archer', 'spearman'], ['knight', 'knight', 'swordsman', 'crossbowman', 'pikeman']] }),
+  enno: mkPersona('enno', { trait: 'Abt, Massen von Mönchen', castle: { style: 'cloister' }, farms: ['wheatfarm', 'orchard', 'dairy', 'wheatfarm'], pious: 1, ally: 1.5,
+    def: [['monk', 2], ['archer', 1]], start: [['monk', 4], ['archer', 2]], shop: { bows: 1, crossbows: 1, pikes: .5 }, build: [['fletcher', 1], ['hovel', 6], ['hovel', 8], ['fletcher', 2], ['hovel', 10]],
+    stages: [['monk', 'monk', 'archer'], ['monk', 'monk', 'monk', 'crossbowman'], ['monk', 'monk', 'monk', 'templar', 'crossbowman']], siege: { catapult: [2, 5], tunneler: [4, 4], ammo: ['stone', 'stone', 'cow'] } }),
+});
+PERSONA.malik.castle = { ...PERSONA.malik.castle, style: 'star' };
+PERSONA.kadar.ally = 1.3; PERSONA.tarik.ally = .8; PERSONA.zahra.ally = .7;
 const PS = tm => PERSONA[tm && tm.lk] || PERSONA.kadar;
 const wpick = list => { let tot = 0; for (const [, w] of list) tot += w; let r = Math.random() * tot; for (const [t, w] of list) if ((r -= w) <= 0) return t; return list[0][0]; };
 const stageOf = (P, w) => P.att.stages[w < 2 ? 0 : w < 4 ? 1 : 2];
 const LORD_LINES = {
+  tilo_intro: "Tilo vom Bruch, Vogt am Bruchland. Ich … ich hatte mit einem ruhigeren Frühjahr gerechnet.",
+  tilo_hit: "Halt, halt! Das ist mein Hof!",
+  tilo_hurt: "Zurück! Alle zurück zu mir!",
+  tilo_lose: "Ich wusste, dass es so kommt …",
+  tilo_mock: "Na? Habt Ihr Euch erschreckt? Ich auch!",
+  tilo_win: "Ha! Ich … ich hab gewonnen? Ich hab gewonnen!",
+  tilo_wave1: "Los, Leute, schnell, bevor die da drüben fertig sind!",
+  tilo_wave2: "Noch ein Trupp! Lauft einfach!",
+  ragna_intro: "Ragna Eisenhof. Meine Werkstätten laufen Tag und Nacht. Eure auch?",
+  ragna_hit: "Wer meine Mauern anfasst, bekommt meine Kolben zu spüren.",
+  ragna_hurt: "Schließt die Reihen! Kolben nach vorn!",
+  ragna_lose: "Der Hof … ist leer.",
+  ragna_mock: "Zu weich. Alles an Euch ist zu weich.",
+  ragna_win: "Gute Arbeit. Jetzt räumen wir auf.",
+  ragna_wave1: "Der Hof ist voll. Jetzt machen wir Platz.",
+  ragna_wave2: "Kolben vorn, Bolzen dahinter. Marsch!",
+  farid_intro: "Ich bin Farid vom Brunnenhof. Setzt Euch, trinkt – bevor wir streiten.",
+  farid_hit: "Ihr trübt mein Wasser. Das verzeihe ich nicht.",
+  farid_hurt: "Garde! Zum Brunnen!",
+  farid_lose: "Der Brunnen ist versiegt …",
+  farid_mock: "Ein voller Brunnen macht noch keinen guten Sommer.",
+  farid_win: "Die Gärten blühen wieder.",
+  farid_wave1: "Meine Garde reitet. Möge es schnell vorbei sein.",
+  farid_wave2: "Noch einmal, meine Freunde. Für den Hof.",
+  nahla_intro: "Nahla vom Kupfermarkt. Ich handle schnell – und ich verbrenne, was nicht zahlt.",
+  nahla_hit: "Ihr stört mein Geschäft!",
+  nahla_hurt: "Reiter zurück! Schützt den Markt!",
+  nahla_lose: "Der Markt … ist abgebrannt.",
+  nahla_mock: "Der Markt schließt heute früher. Für Euch.",
+  nahla_win: "Ausverkauft. Alles.",
+  nahla_wave1: "Feuer und Pferde – los, solange die Kasse klingelt!",
+  nahla_wave2: "Noch eine Fuhre. Brennt ihre Felder nieder!",
+  samira_intro: "Samira von den Sieben Höfen. Ich habe Zeit – und sieben Speicher voll Geduld.",
+  samira_hit: "Ein Hof fällt. Sechs bleiben.",
+  samira_hurt: "Ordnung halten. Wir weichen nicht.",
+  samira_lose: "Sieben Höfe … und keiner hat gereicht.",
+  samira_mock: "Ihr kämpft gegen einen Hof. Ich habe sieben.",
+  samira_win: "Wie geplant. Wie immer.",
+  samira_wave1: "Wir können zwei Höfe verlieren. Den Handel halten wir offen.",
+  samira_wave2: "Die nächste Welle steht bereit. Und die übernächste.",
+  bero_intro: "Bero vom Roten Kai! Ich bin nicht zum Reden gekommen.",
+  bero_hit: "Gut gezielt! Jetzt bin ich dran.",
+  bero_hurt: "Nur ein Kratzer! Weiter!",
+  bero_lose: "Verdammt … der Kai ist verloren.",
+  bero_mock: "Ist das alles? Meine zweite Schicht lacht schon.",
+  bero_win: "Ha! Das nenn ich einen Feierabend!",
+  bero_wave1: "Die zweite Schicht steht schon am Tor!",
+  bero_wave2: "Rammen, stürmen, nachrücken! Keine Pause!",
+  alwin_intro: "Alwin vom Maßhof. Alles hat sein Maß – auch Eure Niederlage.",
+  alwin_hit: "Das war nicht vorgesehen.",
+  alwin_hurt: "Formation halten! Genau nach Plan!",
+  alwin_lose: "Die Rechnung … ging nicht auf.",
+  alwin_mock: "Eure Burg ist schief. Das sieht man von hier.",
+  alwin_win: "Planmäßig erledigt.",
+  alwin_wave1: "Die Liste ist vollständig. Öffnet die Tore.",
+  alwin_wave2: "Ritter vorn, Schützen zweite Reihe. Exakt so.",
+  jorin_intro: "Jorin vom Windhain! Ich bin schon unterwegs – fragt mich später.",
+  jorin_hit: "He! Meine Pferde!",
+  jorin_hurt: "Zurück in den Stall, schnell!",
+  jorin_lose: "Zu früh … viel zu früh.",
+  jorin_mock: "Ich bin zurück, bevor der Rat getagt hat.",
+  jorin_win: "Schneller als der Wind!",
+  jorin_wave1: "Aufsitzen! Wer zuletzt ankommt, zahlt!",
+  jorin_wave2: "Alle Mann, zu Fuß jetzt! Hauptsache schnell!",
+  vesta_intro: "Vesta vom Zolltor. Wer durch mein Tor will, zahlt.",
+  vesta_hit: "Das kommt auf Eure Rechnung.",
+  vesta_hurt: "Wachen ans Tor! Sofort!",
+  vesta_lose: "Das Tor … steht offen.",
+  vesta_mock: "Ich schreibe Euch die Lieferung an.",
+  vesta_win: "Abgerechnet.",
+  vesta_wave1: "Kolben und Bolzen – kassiert ein!",
+  vesta_wave2: "Und die Schatten gehen voraus. Ihr seht sie nicht.",
+  sorin_intro: "Sorin vom Salzsee. … Mehr müsst Ihr nicht wissen.",
+  sorin_hit: "Ihr habt mich gefunden. Bemerkenswert.",
+  sorin_hurt: "Ins Wasser. Verschwindet.",
+  sorin_lose: "Der See … wird still.",
+  sorin_mock: "Der See war heute Morgen ganz still.",
+  sorin_win: "Niemand hat sie kommen sehen.",
+  sorin_wave1: "Geht. Leise.",
+  sorin_wave2: "Ich weiß, wo Ihr schlaft.",
+  hilde_intro: "Hilde vom Grenzstein. Ich halte die Grenze – und meine Leute zusammen.",
+  hilde_hit: "Nicht meine Leute!",
+  hilde_hurt: "Reiter! Holt die Bauern rein!",
+  hilde_lose: "Ich konnte sie nicht alle schützen …",
+  hilde_mock: "Lasst die Leute nicht allein draußen. Ihr schon.",
+  hilde_win: "Die Grenze hält.",
+  hilde_wave1: "Reiter, aufsitzen! Wir reiten gemeinsam.",
+  hilde_wave2: "Noch einmal über die Grenze. Bleibt zusammen!",
+  enno_intro: "Ich bin Bruder Enno. Jeder bekommt seinen Platz am Tisch. Auch Ihr – am Ende.",
+  enno_hit: "Ihr störet den Frieden des Hauses.",
+  enno_hurt: "Brüder, zu mir! Betet und kämpft!",
+  enno_lose: "Der Herr … hat anders entschieden.",
+  enno_mock: "Jeder bekommt seinen Platz am Tisch.",
+  enno_win: "Friede sei mit Euch. Endlich.",
+  enno_wave1: "Brüder, wir gehen gemeinsam. Niemand bleibt zurück.",
+  enno_wave2: "Mehr Brüder, mehr Segen. Vorwärts!",
   emir_hit: 'Ihr wagt es, meine Mauern anzugreifen? Das werdet Ihr bereuen!', emir_hunger: 'Euer Volk hungert, und Ihr baut Mauern? Lächerlich!', emir_hurt: 'Wachen! Zu mir! Schützt Euren Emir!', emir_intro: 'Ich bin Kadar, Emir von Qasr al-Nar. Diese Wüste gehört mir, Fremdling!', emir_lose: 'Nein … meine Burg … das kann nicht sein!', emir_mock: 'Ha! Ist das alles, was Ihr aufbieten könnt?', emir_wave1: 'Meine Krieger kommen! Lauft, solange Ihr noch könnt!', emir_wave2: 'Eure Mauern sind aus Sand gebaut. Sie werden fallen!', emir_wave3: 'Hört Ihr die Trommeln? Das ist Euer Ende!', emir_win: 'Die Wüste verschlingt jeden, der sich mir widersetzt.',
   malik_hit: 'Ihr wagt es, Hand an mein Werk zu legen?', malik_hurt: 'Schützt mich! Haltet sie fern!', malik_intro: 'Ich bin Wesir Malik. Eure Mauern werden unter meinen Steinen zerbrechen.', malik_lose: 'Meine Maschinen … sie schweigen …', malik_mock: 'Wie Sand zerrinnt Euer Heer.', malik_wave1: 'Meine Katapulte sind gespannt. Es gibt keinen Schutz vor mir!', malik_wave2: 'Brennt! Brennt alles nieder!', malik_win: 'Von Eurer Burg ist nur Schutt und Asche geblieben.',
   tarik_hit: 'Ihr seid schneller, als ich dachte.', tarik_hurt: 'Rückzug! Alle zu mir!', tarik_intro: 'Scheich Tarik grüßt Euch. Ihr werdet mich nicht kommen sehen.', tarik_lose: 'Der Wind hat sich gedreht …', tarik_mock: 'Zu langsam, zu schwerfällig!', tarik_wave1: 'Schnell wie der Wüstenwind! Greift an!', tarik_wave2: 'Plündert ihre Felder! Zündet ihre Speicher an!', tarik_win: 'Ich nehme, was ich will. Und ich will alles.',
   zahra_hit: 'Niemand rührt meine Mauern an!', zahra_hurt: 'Bogenschützen! Auf die Mauern!', zahra_intro: 'Ich bin Fürstin Zahra. Meine Mauern hat noch kein Eindringling überwunden.', zahra_lose: 'Meine Mauern … gefallen …', zahra_mock: 'War das etwa Euer bester Angriff?', zahra_wave1: 'Meine Armee marschiert. Ergebt Euch, solange Ihr noch könnt.', zahra_wave2: 'Leitern an die Mauern! Erstürmt ihre Burg!', zahra_win: 'So endet jeder, der mich herausfordert.',
 };
-const VOICE_LORD = { emir: 'kadar', malik: 'malik', tarik: 'tarik', zahra: 'zahra' };
+const VOICE_LORD = { emir: 'kadar', malik: 'malik', tarik: 'tarik', zahra: 'zahra', tilo: 'tilo', ragna: 'ragna', farid: 'farid', nahla: 'nahla', samira: 'samira', bero: 'bero', alwin: 'alwin', jorin: 'jorin', vesta: 'vesta', sorin: 'sorin', hilde: 'hilde', enno: 'enno' };
+const LORD_RX = new RegExp('^(' + Object.keys(VOICE_LORD).join('|') + ')_([a-z0-9]+)(?:@(.*))?$');
+const LV_CLIPS = new Set(['kadar', 'malik', 'tarik', 'zahra']);   // lords with a speaking video; the others show their portrait
+const POR_VAR = line => /hurt|hit/.test(line) ? 'warning' : /lose/.test(line) ? 'defeat' : /win|mock/.test(line) ? 'victory' : /ally|gift|help/.test(line) ? 'alliance' : '';
 const personaOf = t => t && (t.ai ? t.lk : t.per);
 function showLordMsg(id) {   // a small framed portrait that speaks: video (lips) if there is one, otherwise the still with a gentle motion
-  const m = /^(emir|malik|tarik|zahra)_([a-z0-9]+)(?:@(.*))?$/.exec(id); if (!m) return;
+  const m = LORD_RX.exec(id); if (!m) return;
   const el = $('#lordMsg'); if (!el) return;
   const lk = VOICE_LORD[m[1]], line = m[2], from = m[3], clip = /lose|hurt/.test(line) ? 'lose' : 'wave1';
-  el.innerHTML = `<div class="lm-face"><img src="assets/ui/por_${lk}.jpg" alt=""><video src="assets/video/lv_${lk}_${clip}.mp4" muted playsinline loop autoplay></video></div><div class="lm-txt"><b>${from ? escH(from) + ' <small>als ' + LORDS[lk].name + '</small>' : LORDS[lk].name}</b><span>„${LORD_LINES[m[1] + '_' + m[2]] || ''}“</span></div>`;
-  const v = el.querySelector('video'); v.onerror = () => { if (clip !== 'wave1' && !v.dataset.f) { v.dataset.f = 1; v.src = `assets/video/lv_${lk}_wave1.mp4`; v.play && v.play().catch(() => { }); } else v.remove(); }; v.play && v.play().catch(() => { });
+  const pv = POR_VAR(line); el.innerHTML = `<div class="lm-face"><img src="assets/ui/por_${lk}${pv ? '_' + pv : ''}.jpg" alt="" onerror="if(!this.dataset.f){this.dataset.f=1;this.src='assets/ui/por_${lk}.jpg'}">${LV_CLIPS.has(lk) ? `<video src="assets/video/lv_${lk}_${clip}.mp4" muted playsinline loop autoplay></video>` : ''}</div><div class="lm-txt"><b>${from ? escH(from) + ' <small>als ' + LORDS[lk].name + '</small>' : LORDS[lk].name}</b><span>„${LORD_LINES[m[1] + '_' + m[2]] || ''}“</span></div>`;
+  const v = el.querySelector('video'); if (v) { v.onerror = () => { if (clip !== 'wave1' && !v.dataset.f) { v.dataset.f = 1; v.src = `assets/video/lv_${lk}_wave1.mp4`; v.play && v.play().catch(() => { }); } else v.remove(); }; v.play && v.play().catch(() => { }); }
   el.classList.remove('hidden', 'out'); void el.offsetWidth; el.classList.add('in');
   clearTimeout(showLordMsg.t);
   showLordMsg.t = setTimeout(() => { el.classList.add('out'); setTimeout(() => el.classList.add('hidden'), 400); }, 6000);
@@ -808,15 +980,36 @@ function setupEmir(tm) {
   tm.layout = [];
   const reserved = new Set();
   const P = (t, x, y) => { const X = x + ox, Y = y + oy, s = B[t].s;
-    if ((WALK_Z[t] != null && t !== 'keep') || t === 'moat') { if (reserved.has(Y * N + X)) return null; for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) reserved.add((Y + j) * N + X + i); tm.layout.push([t, X, Y]); return null; }
+    if ((WALK_Z[t] != null && t !== 'keep') || t === 'moat') { if (!inb(X, Y) || !inb(X + s - 1, Y + s - 1) || reserved.has(Y * N + X)) return null; for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) reserved.add((Y + j) * N + X + i); tm.layout.push([t, X, Y]); return null; }
     return place(t, X, Y, tm.id, true); };
   tm.keep = P('keep', 54, 12);
   const x0 = 48, y0 = 6, x1 = 63, y1 = 21;
-  for (const [x, y] of [[x0, y0], [x1 - 1, y0], [x0, y1 - 1], [x1 - 1, y1 - 1], [55, y0]]) P('tower', x, y);
-  P('gate', 54, y1 - 1); P('gate', x0, 13);
+  // the lord's own castle plan (V16): square, small, round, star, compact, symmetric, tall, gate, street, cloister – optional outer ring and full moat
+  const C = PS(tm).castle || {}, st = C.style || 'square', Wt = C.wall || (st === 'small' ? 'lowwall' : 'wall'), cxm = 55.5, cym = 13.5, bev = st === 'round' ? 12.5 : 99;
+  const corners = [[x0, y0], [x1 - 1, y0], [x0, y1 - 1], [x1 - 1, y1 - 1]];
+  const TW = { square: [...corners, [55, y0]], cloister: [...corners, [55, y0]], small: [[x0, y0], [x1 - 1, y1 - 1]], street: [[x0, y1 - 1], [x1 - 1, y1 - 1]], round: [[55, y0], [x1 - 1, 9], [x1 - 1, 16], [x0, 17]], symmetric: corners, gate: corners }[st];
+  if (TW) for (const [x, y] of TW) P('tower', x, y);
+  if (st === 'star' || st === 'compact') for (const [x, y] of [[x0 - 1, y0 - 1], [x1 - 1, y0 - 1], [x0 - 1, y1 - 1], [x1 - 1, y1 - 1]]) P('greattower', x, y);
+  if (st === 'star') for (const [x, y] of [[55, y0 - 1], [x1, 9], [x1, 16]]) P('lookout', x, y);
+  if (st === 'compact') P('tower', 55, y0);
+  if (st === 'tall') for (const [x, y] of [...corners, [55, y0], [x1 - 1, 9], [x1 - 1, 16]]) P('lookout', x, y);
+  if (st === 'small') for (const [x, y] of [[x1 - 1, y0], [x0, y1 - 1]]) P('lookout', x, y);
+  if (st === 'gate') P('biggate', 53, y1 - 1); else P('gate', 54, y1 - 1);
+  P('gate', x0, 13);
+  if (st === 'symmetric') { P('gate', 54, y0); P('gate', x1 - 1, 13); }
   for (const [x, y] of [[51, y0 + 1], [60, y0 + 1], [51, y1 - 1], [60, y1 - 1]]) P('stairs', x, y);
-  for (let x = x0; x <= x1; x++) for (const y of [y0, y1]) P('wall', x, y);
-  for (let y = y0; y <= y1; y++) for (const x of [x0, x1]) P('wall', x, y);
+  const inR = (x, y) => x >= x0 && x <= x1 && y >= y0 && y <= y1 && Math.abs(x - cxm) + Math.abs(y - cym) <= bev;
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (inR(x, y) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => !inR(x + dx, y + dy))) P(st === 'gate' && y === y0 ? 'lowwall' : Wt, x, y);
+  if (C.outer) {   // a second, lower ring four fields further out, gates in line with the inner ones
+    const m = 4; P('gate', 54, y1 + m - 1); P('gate', x0 - m, 13);
+    for (const [x, y] of [[x0 - m, y0 - m], [x1 + m - 1, y0 - m], [x0 - m, y1 + m - 1], [x1 + m - 1, y1 + m - 1]]) P('lookout', x, y);
+    for (let x = x0 - m; x <= x1 + m; x++) for (const y of [y0 - m, y1 + m]) P('lowwall', x, y);
+    for (let y = y0 - m; y <= y1 + m; y++) for (const x of [x0 - m, x1 + m]) P('lowwall', x, y);
+  }
+  if (C.moatRing) { const m = C.outer ? 6 : 2;   // water all round, open only in front of the gates
+    for (let x = x0 - m; x <= x1 + m; x++) for (const y of [y0 - m, y1 + m]) if (!(y === y1 + m && x >= 53 && x <= 56)) P('moat', x, y);
+    for (let y = y0 - m; y <= y1 + m; y++) for (const x of [x0 - m, x1 + m]) if (!(x === x0 - m && y >= 12 && y <= 15)) P('moat', x, y);
+  }
   P('barracks', 50, 8); P('granary', 59, 8); P('armory', 59, 16); P('stockpile', 50, 16); P('hovel', 54, 8); P('church', 50, 12); P('siege', 59, 12);
   if (PS(tm).castle.moat) for (let x = x0 - 2; x <= x1 + 2; x++) for (const y of [y0 - 2, y1 + 2]) if (inb(x + ox, y + oy)) P('moat', x, y);
   if (PS(tm).castle.merc) P('mercpost', 50, 19 - 4);
@@ -1448,7 +1641,7 @@ function updateUnit(u, dt) {
     else if (d.siege) { if (!u.ordered) u.target = buildingNear(u, d.range) || enemiesNear(u, d.range) || null; }
     else if (d.ram) { if (!u.ordered) u.target = structNear(u, 3) || null; }
     else if (d.arson) { if (!u.ordered || !u.target) u.target = buildingNear(u, sight, true) || enemiesNear(u, 2) || u.target; }
-    else if (!u.target || (u.target.kind === 'b' && !u.ordered)) { const e = u.st === 'wave' && tm && tm.ai && aiTac().focus ? smartFoe(u, sight) : enemiesNear(u, sight); if (e && (u.ordered || u.st === 'wave' || u.st === 'amove' || !u.home || dist(e.x, e.y, u.home.x, u.home.y) <= leash + rangeOf(u))) u.target = e; }
+    else if (!u.target || (u.target.kind === 'b' && !u.ordered)) { const e = u.st === 'wave' && tm && tm.ai && aiTac(tm).focus ? smartFoe(u, sight) : enemiesNear(u, sight); if (e && (u.ordered || u.st === 'wave' || u.st === 'amove' || !u.home || dist(e.x, e.y, u.home.x, u.home.y) <= leash + rangeOf(u))) u.target = e; }
   }
   if (u.target && !u.ordered && u.home && u.st === 'idle' && u.target.kind === 'u' && dist(u.target.x, u.target.y, u.home.x, u.home.y) > leash + rangeOf(u) + 2) { u.target = null; u.retreat = true; pathTo(u, goalNear(u.home.x, u.home.y, 1, u.home.L || 0), u.home.x, u.home.y); return; }
   if (u.target) {
@@ -2888,6 +3081,7 @@ function aiFindSpot(tm, type) {
     let score = d;
     if (type === 'woodcutter') { let nt = 0; for (const t of G.trees) if (Math.abs(t.x - x) < 7 && Math.abs(t.y - y) < 7) nt++; if (nt < 4) continue; score -= nt * 1.2; }
     if (type === 'hovel') score = Math.abs(d - 13);
+    { let touch = 0; for (let j = -1; j <= s; j++) for (let i = -1; i <= s; i++) { if (i >= 0 && i < s && j >= 0 && j < s) continue; const o = inb(x + i, y + j) && G.occ[(y + j) * N + x + i]; if (o && o.kind === 'b' && !B[o.type].flat && WALK_Z[o.type] == null) touch++; } score += touch * 1.5; }   // a gap between buildings, so big pictures do not cover each other
     if (score < bd) { bd = score; best = { x, y }; }
   }
   return best;
@@ -3025,7 +3219,7 @@ function aiTeamTick(tm, dt) {
       const lad = w >= from('ladders') ? Math.max(2, Math.round(n * S.ladders[1])) : 0;
       for (let i = 0; i < lad; i++) mk('ladderman');
       if (lad) extra.push(lad + ' Leiterträger');
-      { const TP = aiTac(), id = (G.waveSeq = (G.waveSeq || 0) + 1);   // gathering point and retreat watch for this wave
+      { const TP = aiTac(tm), id = (G.waveSeq = (G.waveSeq || 0) + 1);   // gathering point and retreat watch for this wave
         const st = (TP.muster || TP.side || TP.siege) && wu.length ? stagePoint(tm, target, TP.side) : null;
         if (st) { const travel = dist(sp.x, sp.y, st.x, st.y) / .9; A.mw = { id, x: st.x, y: st.y, t0: G.t, max: travel + (TP.muster === 2 ? 60 : TP.muster === 1 ? 20 : 0), hold: TP.muster > 0, full: TP.muster === 2, siege: !!(TP.siege && tents) }; for (const u of wu) u.mw = id; }
         else A.mw = null;
@@ -3038,8 +3232,8 @@ function aiTeamTick(tm, dt) {
   A.towerT -= dt;
   if (A.towerT <= 0) {
     A.towerT = 30 / pw;
-    for (const b of G.buildings) if (b.team === tm.id && b.type === 'tower') {
-      const on = G.units.filter(u => u.team === tm.id && u.L === 1 && u.x >= b.x && u.x < b.x + 2 && u.y >= b.y && u.y < b.y + 2).length;
+    for (const b of G.buildings) if (b.team === tm.id && INWALL.includes(b.type) && b.built >= 1) {   // towers, great towers and lookouts get their archers
+      const on = G.units.filter(u => u.team === tm.id && u.L === 1 && u.x >= b.x && u.x < b.x + b.s && u.y >= b.y && u.y < b.y + b.s).length;
       const tt = wpick(P.def.towerUnits);
       if (on < P.def.towers && tm.res.gold >= unitGold(tt) + 100 && peasants(tm.id).length > 4) {
         const tx = b.x + (Math.random() * 2 | 0), ty = b.y + (Math.random() * 2 | 0), sp = tm.spawn || bCenter(tm.keep);
@@ -3089,7 +3283,7 @@ const AI_LEVELS = [null,
   { name: 'Klug', desc: 'Wie Normal – dazu suchen sie die Seite mit den wenigsten Türmen und Schützen und ziehen sich bei hohen Verlusten zurück, um Truppen für die nächste Welle zu retten.', p: { muster: 2, side: 1, focus: 1, retreat: 1, siege: 0 } },
   { name: 'Meisterhaft', desc: 'Wie Klug – dazu gehen Belagerungsgeräte und Schützen zuerst vor; das Fußvolk stürmt erst, wenn Eure Mauern unter Beschuss stehen. Rückzug schon bei der Hälfte.', p: { muster: 2, side: 1, focus: 1, retreat: 2, siege: 1 } },
 ];
-function aiTac() { const L = AI_LEVELS[clamp(Math.round(CFG.aiSmart ?? 3), 1, 5)] || AI_LEVELS[3]; return CFG.aiCustom && CFG.aiP ? { ...L.p, ...CFG.aiP } : L.p; }
+function aiTac(tm) { const fx = tm && LORDS[tm.lk] && LORDS[tm.lk].r ? Math.trunc((LORDS[tm.lk].r[2] - 3) / 2) : 0, L = AI_LEVELS[clamp(Math.round(CFG.aiSmart ?? 3) + fx, 1, 5)] || AI_LEVELS[3]; return CFG.aiCustom && CFG.aiP ? { ...L.p, ...CFG.aiP } : L.p; }   // a rigid lord plays one level simpler, a very flexible one a level cleverer
 function stagePoint(tm, target, side) {   // where a wave gathers: ~19 fields out from the victim's keep, on the chosen side
   const tg = G.teams[target], k = tg && (tg.keep || tg.lord); if (!k) return null;
   const kc = k.s ? bCenter(k) : k, sp = tm.spawn || (tm.keep && bCenter(tm.keep)); if (!sp) return null;
@@ -3340,7 +3534,7 @@ function reqTick() {
     if (!to || !fr || !to.alive || !fr.alive || G.t - q.t > 90) { G.reqs.splice(G.reqs.indexOf(q), 1); if (fr && fr.alive && to) notify(q.from, 'Keine Antwort von ' + to.name + ' – Anfrage verfallen.', 0, null, 0); continue; }
     if (!to.ai || q.aiT == null || G.t < q.aiT) continue;
     G.reqs.splice(G.reqs.indexOf(q), 1);
-    const keep = q.r === 'gold' ? 200 : FOODS.includes(q.r) ? peasants(to.id).length * 2 + 10 : 6;
+    const gen = PS(to).ally ?? 1, keep = gen <= 0 ? 1e9 : (q.r === 'gold' ? 200 : FOODS.includes(q.r) ? peasants(to.id).length * 2 + 10 : 6) / gen;   // some lords share gladly, some never
     const give = Math.min(q.n, Math.floor((to.res[q.r] || 0) - keep), Math.floor(storeFree(q.from, q.r)));
     if (give >= Math.max(1, Math.ceil(q.n / 2))) allyXfer(q.to, q.from, q.r, give);
     else notify(q.from, to.name + ': „' + RES_NAMES[q.r] + ' kann ich gerade nicht entbehren.“', 1, null, 0);
@@ -3491,12 +3685,12 @@ function renderSlots() {
   const pl = lobbyPlayers(), lock = NET.mode === 'client';
   const opts = o => `<option value="off" ${o.k === 'off' ? 'selected' : ''}>– geschlossen –</option>`
     + pl.map((p, i) => `<option value="h${i}" ${o.k === 'human' && o.p === i ? 'selected' : ''}>Spieler: ${escH(p.name)}${i === NET.me && NET.mode !== 'single' ? ' (du)' : ''}</option>`).join('')
-    + Object.entries(LORDS).map(([k, L]) => `<option value="a${k}" title="${escH(L.desc)}" ${o.k === 'ai' && o.lk === k ? 'selected' : ''}>KI: ${L.name}</option>`).join('');
+    + Object.entries(LORDS).map(([k, L]) => `<option value="a${k}" title="${escH(L.desc)}" ${o.k === 'ai' && o.lk === k ? 'selected' : ''}>KI: ${L.name}${L.r ? ' ' + '★'.repeat(L.r[0]) + '☆'.repeat(5 - L.r[0]) : ''}</option>`).join('');
   const act = CFG.slots.filter(o => o.k !== 'off'), teams = new Set(act.map(o => o.team)), ais = act.filter(o => o.k === 'ai');
   box.innerHTML = CFG.slots.map((o, i) => `<div class="slot"><b class="sn">${i + 1}</b><i class="col" data-i="${i}" style="background:${o.k === 'off' ? '#8a7a60' : TEAMC[o.col].col}" title="Farbe wechseln"></i>`
     + `<select class="who" data-i="${i}" ${lock ? 'disabled' : ''}>${opts(o)}</select>`
     + `<select class="tm" data-i="${i}" ${lock || o.k === 'off' ? 'disabled' : ''} title="Team – gleiche Nummer = verbündet">${[1, 2, 3, 4].map(t => `<option value="${t}" ${o.team === t ? 'selected' : ''}>Team ${t}</option>`).join('')}</select></div>`
-    + (o.k === 'ai' && LORDS[o.lk] ? `<div class="lordrow"><img src="assets/ui/por_${o.lk}.jpg" alt=""><div><b>${LORDS[o.lk].name}</b><small>${LORDS[o.lk].desc}</small></div></div>` : '')).join('')
+    + (o.k === 'ai' && LORDS[o.lk] ? `<div class="lordrow"><img src="assets/ui/por_${o.lk}.jpg" alt=""><div><b>${LORDS[o.lk].name}</b><small>${LORDS[o.lk].desc}</small>${LORDS[o.lk].r ? `<small class="lstat">${lordStats(LORDS[o.lk])}</small>` : ''}</div></div>` : '')).join('')
     + `<div class="m" style="margin-top:4px">${act.length < 2 || teams.size < 2 ? 'Sandkasten: keine Gegner – frei bauen, keine Angriffe.' : ais.length ? `${act.length} Burgen, ${teams.size} Teams. Gleiche Teamnummer = verbündet.` : 'Nur menschliche Spieler – Gefecht gegeneinander.'}</div>`;
   box.querySelectorAll('select.who').forEach(sel => sel.onchange = () => {
     const o = CFG.slots[+sel.dataset.i], v = sel.value;
@@ -3519,6 +3713,7 @@ function renderPlist() {
   $('#plist').innerHTML = pl.map((p, i) => `<div><i style="background:${TEAMC[i].col}"></i>${escH(p.name)}${i === 0 && NET.mode !== 'single' ? ' (Host)' : ''}${i === NET.me && NET.mode !== 'single' ? ' – du' : ''}</div>`).join('');
   renderSlots(); renderMaps();
 }
+function lordStats(L) { const st = n => '★'.repeat(n) + '☆'.repeat(5 - n), f = L.first[0] === L.first[1] ? L.first[0] : L.first[0] + '–' + L.first[1]; return [['Stärke', L.r[0]], ['Früh', L.r[1]], ['Anpassung', L.r[2]], ['Wirtschaft', L.r[3]], ['Burg', L.r[4]]].map(([a, n]) => `<i>${a}</i><em>${st(n)}</em>`).join('') + `<i>1. Angriff</i><em>~${f} Min.</em>`; }
 function renderLords() {
   const box = $('#lordList'); if (!box) return;
   box.innerHTML = Object.entries(LORDS).map(([k, L]) => `<label class="chk lord"><input type="checkbox" data-lord="${k}" ${(CFG.lords || []).includes(k) ? 'checked' : ''}><span><b>${L.name}</b><br><small>${L.desc}</small></span></label>`).join('');
@@ -4091,7 +4286,7 @@ function drawStockpilePad(b, ghost, alpha = 1) {
 const STACK = {
   wood: { gx: 4, gy: 1, L: 5, size: .62, lh: 4.2, alt: 1 }, stone: { gx: 3, gy: 3, L: 4, size: .34, lh: 6.5 }, iron: { gx: 4, gy: 2, L: 3, size: .42, lh: 4, alt: 1 },
   wheat: { gx: 3, gy: 3, L: 2, size: .36, lh: 11 }, flour: { gx: 3, gy: 3, L: 3, size: .34, lh: 7 }, hops: { gx: 3, gy: 3, L: 2, size: .34, lh: 8 }, ale: { gx: 3, gy: 2, L: 3, size: .36, lh: 7, alt: 1 },
-  apples: { gx: 2, gy: 2, L: 3, size: .42, lh: 8 }, meat: { gx: 3, gy: 3, L: 2, size: .34, lh: 6 }, cheese: { gx: 3, gy: 3, L: 4, size: .32, lh: 4.5 }, bread: { gx: 3, gy: 3, L: 3, size: .3, lh: 4.5 },
+  apples: { gx: 2, gy: 2, L: 3, size: .34, lh: 6.4 }, meat: { gx: 3, gy: 3, L: 2, size: .27, lh: 4.8 }, cheese: { gx: 3, gy: 3, L: 4, size: .26, lh: 3.6 }, bread: { gx: 3, gy: 3, L: 3, size: .24, lh: 3.6 },   // food 20 % smaller than v107 – closer to real size
   pitch: { gx: 3, gy: 3, L: 3, size: .3, lh: 7 }, bows: { gx: 4, gy: 1, L: 4, size: .8, lh: 2.6, alt: 1 }, crossbows: { gx: 2, gy: 2, L: 4, size: .46, lh: 4 }, spears: { gx: 5, gy: 1, L: 3, size: 1, lh: 2.2, alt: 1 }, pikes: { gx: 5, gy: 1, L: 3, size: 1.1, lh: 2.2, alt: 1 },
   swords: { gx: 4, gy: 1, L: 4, size: .7, lh: 2.2, alt: 1 }, maces: { gx: 3, gy: 3, L: 2, size: .34, lh: 4.5 }, leather: { gx: 2, gy: 2, L: 4, size: .46, lh: 5 }, armor: { gx: 2, gy: 2, L: 4, size: .46, lh: 6 },
 };
@@ -5229,7 +5424,7 @@ function buildCats() {
   const c = $('#cats'); c.innerHTML = '';
   CATS.forEach(([name, ic], i) => {
     const b = document.createElement('div'); b.className = 'cat' + (i === G.tab ? ' on' : '');
-    b.innerHTML = `<img src="assets/${ic}.png" alt=""><span>${name}</span>`;
+    b.innerHTML = `<img src="assets/${ic}.png" alt=""><span>${name}</span>`; b.title = name;
     b.onclick = () => { G.tab = i; click(440); buildCats(); };
     c.appendChild(b);
   });

@@ -305,3 +305,23 @@ v107 – Neues Zeichen „Kein Arbeiter“: ein rotes 3D-Verbotsschild mit Bauer
 
 v108 – Rammbock, Belagerungsturm, Schutzschild und Katapult haben jetzt eine Rückansicht: Fahren sie vom Betrachter
   weg (oder greifen eine Mauer weiter hinten an), zeigen Rammkopf, Brücke und Wurfrichtung zur Burg statt nach vorn.
+
+v109 – 16 Gegner
+Zwölf neue Computer-Herren, zusammen mit Kadar, Malik, Tarik und Zahra jetzt 16 – jeder mit eigenem Gesicht,
+eigener Stimme, eigener Burg und eigener Spielweise (eigene Figuren für Kreuzfeste):
+  Tilo vom Bruch ★ · Scheich Tarik ★★ · Ragna Eisenhof ★★★★ · Fürstin Zahra ★★★★★ · Farid vom Brunnenhof ★★ ·
+  Nahla vom Kupfermarkt ★★★ · Samira von den Sieben Höfen ★★★★★ · Bero vom Roten Kai ★★★★ · Alwin vom Maßhof ★★★ ·
+  Jorin vom Windhain ★★ · Vesta vom Zolltor ★★★★ · Emir Kadar ★★★★ · Wesir Malik ★★★★ · Sorin vom Salzsee ★★★★ ·
+  Hilde vom Grenzstein ★★★ · Bruder Enno ★★★
+  - Lobby: Sterne für Stärke, Früh, Anpassung, Wirtschaft, Burg und wann der erste Angriff etwa kommt.
+  - Eigene Burgpläne: rund, Stern mit großen Ecktürmen, symmetrisch mit vier Toren, Prunktor, Wassergraben rundum,
+    kleine Zinnenburg, hohe Wachtürme … Die Gegner besetzen jetzt auch große Türme und Wachtürme mit Schützen.
+  - Eigenheiten: Tilo zieht früh und klein los, Jorin reitet frühe Ritterüberfälle, Nahla brennt mit Reitern und Sklaven,
+    Ragna kommt mit Streitkolben und Armbrüsten, Sorin mit Meuchelmördern, Bruder Enno mit Massen von Mönchen,
+    Bero mit ständiger Belagerung. Starre Herren spielen eine Stufe einfältiger, wendige eine klüger.
+  - Verbündete: manche teilen gern (Farid, Enno, Samira, Hilde), Tilo nie.
+  - Porträts mit Stimmung: bei Treffern warnend, bei Niederlage müde, beim Spott zufrieden.
+Grafik:
+  - Brot, Käse, Äpfel und Fleisch im Kornspeicher 20 % kleiner.
+  - Die Namen der Bau-Kategorien unten überlappen nicht mehr (nur die offene zeigt ihren Namen).
+  - Die Gegner bauen große Gebäude (Steinbrüche, Minen) mit Abstand, damit sie sich nicht verdecken.

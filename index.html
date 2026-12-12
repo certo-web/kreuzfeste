@@ -47,7 +47,8 @@ canvas#view{position:fixed;inset:0;display:block}
 .cat img{width:44px;height:44px;object-fit:contain;filter:drop-shadow(0 2px 2px #000)}
 .cat:hover{transform:translateY(-2px)}
 .cat.on{box-shadow:0 0 0 2px #1a0f06,0 0 0 4px #ffd36a,0 0 14px #ffcf5a}
-.cat span{position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);font:700 10px Cinzel,serif;color:#fbe9c0;text-shadow:0 1px 2px #000,0 0 3px #000;white-space:nowrap}
+.cat span{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);font:700 10px Cinzel,serif;color:#fbe9c0;text-shadow:0 1px 2px #000,0 0 3px #000;white-space:nowrap;opacity:0;transition:opacity .12s;pointer-events:none;z-index:3;background:rgba(26,15,6,.82);padding:1px 5px;border-radius:4px}
+.cat.on span,.cat:hover span{opacity:1}   /* only the open or pointed-at category shows its name – no more crowding */
 #tools{margin-left:auto;display:flex;gap:6px}
 .tool{height:38px;min-width:38px;padding:0 10px;border-radius:6px;cursor:url(assets/ui/cur_ptr.png) 1 1,pointer;font:700 12px Cinzel,serif;color:#fbe9c0;border:1px solid #1a0f06;
   box-shadow:inset 0 1px 0 rgba(255,220,150,.25),0 2px 4px rgba(0,0,0,.5);display:flex;align-items:center;gap:5px;text-shadow:0 1px 1px #000}
@@ -246,6 +247,7 @@ canvas#view{position:fixed;inset:0;display:block}
 .srow{display:grid;grid-template-columns:160px 1fr;align-items:center;margin:8px 0;font-weight:700}
 #zoomBtns{position:absolute;right:6px;bottom:6px;display:flex;flex-direction:column;gap:4px;z-index:2}
 #zoomBtns #zFoe{color:#ffd0c0;background:linear-gradient(#a3321f,#5a160c)}
+.lstat{display:grid!important;grid-template-columns:auto auto auto auto;gap:0 6px;margin-top:3px;font-size:11px}.lstat i{font-style:normal;opacity:.8}.lstat em{font-style:normal;color:#8a3a10;letter-spacing:-1px}
 .aiseg{display:flex;gap:4px;align-items:center}.aiseg .btn{min-width:30px;padding:3px 0}
 .aidet .srow{display:flex;justify-content:space-between;gap:8px;margin:3px 0}.aidet select{max-width:58%}
 #zoomBtns button{width:28px;height:28px;border-radius:50%;border:1px solid #1a0f06;font:800 17px "Alegreya Sans";color:#fbe9c0;background:linear-gradient(#6b4524,#3e2612);cursor:url(assets/ui/cur_ptr.png) 1 1,pointer;line-height:1}
@@ -535,7 +537,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=108"></script>
-<script src="editor.js?v=108"></script>
+<script src="game.js?v=109"></script>
+<script src="editor.js?v=109"></script>
 </body>
 </html>
