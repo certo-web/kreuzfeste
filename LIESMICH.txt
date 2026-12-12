@@ -241,3 +241,6 @@ Kuh-Geschoss: das Muhen ist leise und kommt höchstens alle 12 Sekunden statt be
 Extreme-Aufgebot (Stadtwache, Bautrupp, Burggefolge, Reiterreserve): erscheint sofort an der Stelle, die Ihr anklickt –
   überall auf der Karte mit freiem Boden, nur nicht in einer feindlichen Burg. Keine Fahne, kein Radius um den Bergfried.
   Dauerhafte Sammelfahnen gibt es nur bei Kaserne, Söldnerlager und den anderen Ausbildungsstätten.
+Torhäuser: Krieger laufen jetzt sauber mittig durch den Torbogen – nicht mehr schräg durch die Seitentürme. Hinten
+  verschwinden sie im Tordurchgang, im Bogen sieht man sie hindurchgehen, vorne treten sie heraus (vorher wurden sie
+  über die Fassade gemalt). Gilt für kleines und großes Torhaus in beiden Richtungen.
