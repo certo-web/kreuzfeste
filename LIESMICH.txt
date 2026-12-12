@@ -185,3 +185,9 @@ Sammelfahnen (Kaserne, Söldnerlager und alle anderen Ausbildungsstätten):
   Reiter und Geräte können nicht auf Mauern – sie gehen dann zur nächsten Fahne. Rechtsklick/Esc bricht das Setzen ab.
 Feuerwerfer werfen kleine Feuertöpfe in flachem Bogen (vorher so groß wie Katapultkugeln).
 Armbrustschützen knien nach jedem Schuss nieder und spannen die Armbrust mit der Kurbel – mit Ratsch-Geräusch.
+Mauern (V12, erster Schritt): Schlagschatten auf dem Boden und Kontaktschatten am Fuß, gröbere Sockelreihe,
+  Licht von oben, helle Oberkante. Zinnen mit Sonnen- und Schattenseite im durchgehenden Rhythmus,
+  an Außenecken ein gemeinsamer Eckstein. Beim Ziehen zeigt die Vorschau schon die fertige Mauer (Ecken, Enden,
+  Höhe), ungültige Felder rot umrandet.
+Torhaus: Figuren in der Durchfahrt verschwinden hinter dem Bogen und tauchen auf der anderen Seite wieder auf.
+Treppen: aus Stufen gebaut (helle Trittfläche, dunkle Stirnseite), steigen zur Mauer hin an; oberste Stufe auf Wehrganghöhe.

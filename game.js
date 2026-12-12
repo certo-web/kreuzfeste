@@ -3821,51 +3821,62 @@ function drawTether(b, ghost, alpha = 1) {   // a tethering post with rope and i
   ctx.globalAlpha = 1;
   if (!ghost && (b.hp < b.maxhp || G.selB === b || G.hoverObj === b)) hpBar(c.x, c.y - 34 * z, 30, b.hp / b.maxhp, b.team);
 }
-const WALL_NB = (X, Y) => { const o = inb(X, Y) && G.occ[Y * N + X]; return o && o.kind === 'b' && WALK_Z[o.type] != null && o.type !== 'stairs' ? o : null; };
+const WALL_NB = (X, Y) => { const o = inb(X, Y) && G.occ[Y * N + X]; if (o && o.kind === 'b' && WALK_Z[o.type] != null && o.type !== 'stairs') return o; const gw = G.ghostW && G.ghostW.get(X + ',' + Y); return gw || null; };
 const IS_WALL = o => o && (o.type === 'wall' || o.type === 'lowwall');
 function texQuad(im, sx, sy, sw, sh, P0, P1, P3) {   // map an image rectangle onto the parallelogram P0 (top-left), P1 (top-right), P3 (bottom-left)
   ctx.save(); ctx.transform(P1.x - P0.x, P1.y - P0.y, P3.x - P0.x, P3.y - P0.y, P0.x, P0.y); ctx.drawImage(im, sx, sy, sw, sh, 0, 0, 1.004, 1.004); ctx.restore();
 }
 function polyFill(pts, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y); ctx.closePath(); ctx.fill(); }
-function drawWallBlock(b, alpha) {   // one tile of wall as a solid block: a side is closed unless an equal wall continues there; towers and gates get a short joining piece
+function drawWallBlock(b, alpha) {   // one tile of wall as part of a solid body: closed where no equal wall continues; towers and gates get a short joining piece
   const x = b.x, y = b.y, hz = WALK_Z[b.type] || 2, low = b.type === 'lowwall', S0 = IMG.wall_stone, S1 = IMG.wall_top;
-  const P = (a, c, z) => toScreen(a, c, z), dmg = b.maxhp ? 1 - b.hp / b.maxhp : 0, hsh = (k) => hs(x * 3.1 + k, y * 1.7 - k), done = b.built >= 1;
+  const P = (a, c, z) => toScreen(a, c, z), dmg = b.maxhp ? 1 - b.hp / b.maxhp : 0, hsh = (k) => hs(x * 3.1 + k, y * 1.7 - k), done = b.built >= 1, zf = cam.z;
   ctx.save(); ctx.globalAlpha *= alpha;
   const nb = [WALL_NB(x, y - 1), WALL_NB(x + 1, y), WALL_NB(x, y + 1), WALL_NB(x - 1, y)];   // N E S W
-  const flush = nb.map(o => IS_WALL(o) && (WALK_Z[o.type] || 2) >= hz - .01 && (o.built >= 1) === done);   // an equal wall continues: no face, no battlements
-  const join = nb.map(o => o && !IS_WALL(o) ? .26 : 0);   // tower, gate, keep: reach into it so no gap shows beside the round body
+  const flush = nb.map(o => IS_WALL(o) && (WALK_Z[o.type] || 2) >= hz - .01 && (o.built >= 1) === done);
+  const join = nb.map(o => o && !IS_WALL(o) ? .26 : 0);
   const x0 = x - join[3], x1 = x + 1 + join[1], y0 = y - join[0], y1 = y + 1 + join[2];
-  const b10 = P(x1, y0, 0), b01 = P(x0, y1, 0), t00 = P(x0, y0, hz), t10 = P(x1, y0, hz), t11 = P(x1, y1, hz), t01 = P(x0, y1, hz);
-  const face = (T0, T1, B0, par, shade) => {
+  const b10 = P(x1, y0, 0), b11 = P(x1, y1, 0), b01 = P(x0, y1, 0), t00 = P(x0, y0, hz), t10 = P(x1, y0, hz), t11 = P(x1, y1, hz), t01 = P(x0, y1, hz);
+  // ground: cast shadow to the lower right (same sun as the houses) and a narrow contact shadow on the lit side
+  if (FLK < .5) {
+    if (!flush[1] && !join[1]) { const L = low ? .6 : 1.15, s0 = P(x1, y0, 0), s1 = P(x1 + L, y0 + L * .35, 0), s2 = P(x1 + L, y1 + L * .35, 0), s3 = P(x1, y1, 0); polyFill([s0, s1, s2, s3], 'rgba(55,28,6,.30)'); }
+    if (!flush[2] && !join[2]) { const c0 = P(x0, y1, 0), c1 = P(x1, y1, 0), c2 = P(x1 + .1, y1 + .16, 0), c3 = P(x0 + .1, y1 + .16, 0); polyFill([c0, c1, c2, c3], 'rgba(55,28,6,.24)'); }
+  }
+  const face = (T0, T1, B0, u0, shade) => {   // stone courses follow the world position, so long walls read as one surface
     const B1 = { x: T1.x + B0.x - T0.x, y: T1.y + B0.y - T0.y };
-    if (S0) { const sw = S0.width / 2, sh = Math.min(S0.height, sw * hz * .9); texQuad(S0, par * sw, (S0.height - sh) * (low ? .3 : 0), sw, sh, T0, T1, B0); }
+    if (S0) { const sw = S0.width / 2, sh = Math.min(S0.height, sw * hz * .9); texQuad(S0, (u0 & 1) * sw, (S0.height - sh) * (low ? .3 : 0), sw, sh, T0, T1, B0); }
     else polyFill([T0, T1, B1, B0], '#c9a46a');
     polyFill([T0, T1, B1, B0], shade);
-    const k = .16, M0 = { x: B0.x + (T0.x - B0.x) * k, y: B0.y + (T0.y - B0.y) * k }, M1 = { x: B1.x + (T1.x - B1.x) * k, y: B1.y + (T1.y - B1.y) * k };
-    polyFill([M0, M1, B1, B0], 'rgba(50,30,10,.18)');   // darker footing
-    ctx.strokeStyle = 'rgba(60,40,20,.4)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(T0.x, T0.y); ctx.lineTo(T1.x, T1.y); ctx.stroke();
+    const gr = ctx.createLinearGradient(0, T0.y, 0, B0.y); gr.addColorStop(0, 'rgba(255,236,200,.14)'); gr.addColorStop(.5, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(55,30,8,.38)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.moveTo(T0.x, T0.y); ctx.lineTo(T1.x, T1.y); ctx.lineTo(B1.x, B1.y); ctx.lineTo(B0.x, B0.y); ctx.closePath(); ctx.fill();
+    const k = .12, M0 = { x: B0.x + (T0.x - B0.x) * k, y: B0.y + (T0.y - B0.y) * k }, M1 = { x: B1.x + (T1.x - B1.x) * k, y: B1.y + (T1.y - B1.y) * k };
+    polyFill([M0, M1, B1, B0], 'rgba(70,42,14,.22)');   // coarser footing course
+    ctx.strokeStyle = 'rgba(70,42,14,.28)'; ctx.lineWidth = Math.max(.6, .8 * zf); ctx.beginPath(); ctx.moveTo(M0.x, M0.y); ctx.lineTo(M1.x, M1.y); ctx.stroke();
     if (dmg > .4) {   // cracks
-      ctx.strokeStyle = 'rgba(40,25,12,.75)'; ctx.lineWidth = Math.max(1, 1.4 * cam.z); ctx.beginPath();
-      for (let k = 0; k < (dmg > .7 ? 3 : 1); k++) { const u = .2 + hsh(k + par) * .6; let px = T0.x + (T1.x - T0.x) * u, py = T0.y + (T1.y - T0.y) * u; ctx.moveTo(px, py); for (let s = 0; s < 4; s++) { px += (hsh(k * 7 + s) - .5) * 8 * cam.z; py += (B0.y - T0.y) * .22; ctx.lineTo(px, py); } }
+      ctx.strokeStyle = 'rgba(40,25,12,.75)'; ctx.lineWidth = Math.max(1, 1.4 * zf); ctx.beginPath();
+      for (let k = 0; k < (dmg > .7 ? 3 : 1); k++) { const u = .2 + hsh(k + u0) * .6; let px = T0.x + (T1.x - T0.x) * u, py = T0.y + (T1.y - T0.y) * u; ctx.moveTo(px, py); for (let s = 0; s < 4; s++) { px += (hsh(k * 7 + s) - .5) * 8 * zf; py += (B0.y - T0.y) * .22; ctx.lineTo(px, py); } }
       ctx.stroke();
     }
   };
-  if (!flush[2]) face(t01, t11, b01, x & 1, 'rgba(40,20,0,.10)');
-  if (!flush[1]) face(t10, t11, b10, y & 1, 'rgba(30,15,0,.30)');
+  if (!flush[2]) face(t01, t11, b01, x, 'rgba(40,20,0,.04)');   // sunny side
+  if (!flush[1]) face(t10, t11, b10, y, 'rgba(35,16,0,.40)');   // shadow side
   if (S1) { const sw = S1.width / 2; texQuad(S1, (x & 1) * sw, (y & 1) * sw, sw, sw, t00, t10, t01); } else polyFill([t00, t10, t11, t01], '#d8b77c');
-  polyFill([t00, t10, t11, t01], 'rgba(255,240,210,.06)');
-  ctx.strokeStyle = 'rgba(70,45,20,.35)'; ctx.lineWidth = 1; ctx.beginPath();   // crisp outline of the walkway on the open sides
-  if (!flush[2] && !join[2]) { ctx.moveTo(t01.x, t01.y); ctx.lineTo(t11.x, t11.y); } if (!flush[1] && !join[1]) { ctx.moveTo(t10.x, t10.y); ctx.lineTo(t11.x, t11.y); } ctx.stroke();
-  // battlements only on the outer side (away from the own keep) and on wall ends; the inner side keeps a low parapet
-  const merlon = (ax, ay, dx, dy, nx, ny, mh) => {   // centre on the edge, along (dx,dy), pushed inside along (nx,ny)
-    const w = .17, dep = .14, cx = ax + nx * .08, cy = ay + ny * .08;
+  polyFill([t00, t10, t11, t01], 'rgba(255,240,210,.08)');
+  ctx.lineWidth = Math.max(1, 1.3 * zf); ctx.beginPath(); ctx.strokeStyle = 'rgba(255,244,214,.55)';   // a clear light edge on top where the wall ends
+  if (!flush[2] && !join[2]) { ctx.moveTo(t01.x, t01.y); ctx.lineTo(t11.x, t11.y); } if (!flush[1] && !join[1]) { ctx.moveTo(t10.x, t10.y + .5); ctx.lineTo(t11.x, t11.y + .5); } ctx.stroke();
+  // battlements on the outer side (away from the own keep) and on wall ends; inside a low parapet
+  const tone = (c, k) => { const v = 1 + (hsh(k) - .5) * .09; return `rgb(${Math.round(c[0] * v)},${Math.round(c[1] * v)},${Math.round(c[2] * v)})`; };
+  const merlon = (cx, cy, dx, dy, nx, ny, mh, w, dep, kk) => {   // block standing on (cx,cy), long along (dx,dy), deep along (nx,ny)
     const c = [[cx - dx * w, cy - dy * w], [cx + dx * w, cy + dy * w], [cx + dx * w + nx * dep, cy + dy * w + ny * dep], [cx - dx * w + nx * dep, cy - dy * w + ny * dep]];
-    const top = c.map(([a, e]) => P(a, e, hz + mh)), bot = c.map(([a, e]) => P(a, e, hz));
-    const order = [[0, 1], [1, 2], [2, 3], [3, 0]].filter(([i, j]) => { const mx = (c[i][0] + c[j][0]) / 2 - (cx + nx * dep / 2), my = (c[i][1] + c[j][1]) / 2 - (cy + ny * dep / 2); return mx + my > 0; });
-    for (const [i, j] of order) { const ex = c[j][0] - c[i][0], ey = c[j][1] - c[i][1], east = Math.abs(ey) > Math.abs(ex); polyFill([top[i], top[j], bot[j], bot[i]], east ? '#9a7748' : '#b48d58'); }
-    polyFill(top, '#d6b47a'); ctx.strokeStyle = 'rgba(60,40,20,.35)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(top[0].x, top[0].y); for (const q of top.slice(1)) ctx.lineTo(q.x, q.y); ctx.closePath(); ctx.stroke();
+    const top = c.map(([a, e]) => P(a, e, hz + mh)), bot = c.map(([a, e]) => P(a, e, hz)), mx0 = (c[0][0] + c[2][0]) / 2, my0 = (c[0][1] + c[2][1]) / 2;
+    for (const [i, j] of [[0, 1], [1, 2], [2, 3], [3, 0]]) {
+      const ex = (c[i][0] + c[j][0]) / 2 - mx0, ey = (c[i][1] + c[j][1]) / 2 - my0; if (ex + ey <= 0) continue;   // only faces turned to the viewer
+      const sunny = ey > ex;   // faces looking along +y get the sun
+      polyFill([top[i], top[j], bot[j], bot[i]], sunny ? tone([190, 152, 98], kk) : tone([150, 116, 72], kk));
+    }
+    polyFill(top, tone([222, 190, 132], kk + 3));
+    ctx.strokeStyle = 'rgba(70,45,20,.35)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(top[0].x, top[0].y); for (const q of top.slice(1)) ctx.lineTo(q.x, q.y); ctx.closePath(); ctx.stroke();
   };
-  const parapet = (ax, ay, dx, dy, nx, ny, L) => {   // a low continuous lip along the inner edge
+  const parapet = (ax, ay, dx, dy, nx, ny, L) => {
     const dep = .1, hh = .16, c = [[ax, ay], [ax + dx * L, ay + dy * L], [ax + dx * L + nx * dep, ay + dy * L + ny * dep], [ax + nx * dep, ay + ny * dep]];
     const top = c.map(([a, e]) => P(a, e, hz + hh)), bot = c.map(([a, e]) => P(a, e, hz));
     if (nx + ny < 0) polyFill([top[0], top[1], bot[1], bot[0]], Math.abs(dy) > Math.abs(dx) ? '#9a7748' : '#b48d58');
@@ -3873,21 +3884,55 @@ function drawWallBlock(b, alpha) {   // one tile of wall as a solid block: a sid
     polyFill(top, '#d2ae74');
   };
   const tm = G.teams[b.team], kc = tm && tm.keep ? bCenter(tm.keep) : null, vx = kc ? x + .5 - kc.x : 0, vy = kc ? y + .5 - kc.y : 0, vl = Math.hypot(vx, vy) || 1;
-  const edges = [   // start, direction, inward normal, length, front?
-    [x0, y0, 1, 0, 0, 1, x1 - x0, 0], [x0, y0, 0, 1, 1, 0, y1 - y0, 0],
-    [x1, y0, 0, 1, -1, 0, y1 - y0, 1], [x0, y1, 1, 0, 0, -1, x1 - x0, 1]];
-  const side = [0, 3, 1, 2];   // edges[i] lies on side N, W, E, S
-  const mh = low ? .35 : .5, out = [];
+  const edges = [[x0, y0, 1, 0, 0, 1, x1 - x0, 0], [x0, y0, 0, 1, 1, 0, y1 - y0, 0], [x1, y0, 0, 1, -1, 0, y1 - y0, 1], [x0, y1, 1, 0, 0, -1, x1 - x0, 1]];
+  const side = [0, 3, 1, 2], mh = low ? .35 : .5, out = [], isOut = [];
+  for (let i = 0; i < 4; i++) { const sd = side[i], [, , , , nx, ny] = edges[i]; isOut[i] = !flush[sd] && !join[sd] && (!kc || (-nx * vx - ny * vy) > -.3 * vl); }
+  // shared corner stones where two battlement edges meet; the merlons next to the corner step back
+  const corners = [[0, 1, x0, y0], [0, 2, x1, y0], [3, 1, x0, y1], [3, 2, x1, y1]].filter(([a, c]) => isOut[a] && isOut[c]);
+  const nearCorner = (i, u, L) => corners.some(([a, c, cx, cy]) => (a === i || c === i) && (() => { const [ex, ey, dx, dy] = edges[i], px = ex + dx * u * L, py = ey + dy * u * L; return Math.abs(px - cx) + Math.abs(py - cy) < .3; })());
   for (let i = 0; i < 4; i++) {
     const sd = side[i]; if (flush[sd] || join[sd]) continue;
-    const [ex, ey, dx, dy, nx, ny, L, front] = edges[i], outer = !kc || (-nx * vx - ny * vy) > -.3 * vl;
+    const [ex, ey, dx, dy, nx, ny, L, front] = edges[i];
     out.push([front, () => {
-      if (!outer) return parapet(ex, ey, dx, dy, nx, ny, L);
-      for (const u of L > 1.2 ? [.2, .5, .8] : [.25, .75]) { if (dmg > .55 && hsh(u * 9 + ex + ey) < dmg - .4) continue; merlon(ex + dx * u * L, ey + dy * u * L, dx, dy, nx, ny, mh); }
+      if (!isOut[i]) return parapet(ex, ey, dx, dy, nx, ny, L);
+      const xs = []; for (let u = (Math.round((dx ? ex : ey) * 2) % 2 ? .25 : .25); u < L; u += .5) xs.push(u);   // the same rhythm along the whole section (every half tile)
+      for (const u of xs) { if (nearCorner(i, u / L, L)) continue; if (dmg > .55 && hsh(u * 9 + ex + ey) < dmg - .4) continue; merlon(ex + dx * u + nx * .08, ey + dy * u + ny * .08, dx, dy, nx, ny, mh, .16, .14, ex * 7 + ey * 3 + u * 11); }
     }]);
+  }
+  for (const [ai, ci, cx, cy] of corners) {   // corner stone sits on the outer corner
+    const front = ai === 3 || ci === 2 ? 1 : 0, ix = cx === x0 ? 1 : -1, iy = cy === y0 ? 1 : -1;
+    out.push([front + .5, () => { if (dmg > .55 && hsh(cx * 5 + cy) < dmg - .4) return; merlon(cx + ix * .2, cy + iy * .06, 1, 0, 0, iy, mh * 1.08, .16, .18, cx * 13 + cy); }]);
   }
   for (const [, f] of out.sort((a, c) => a[0] - c[0])) f();
   ctx.restore();
+}
+function stoneBox(x0, y0, x1, y1, h, k, riser) {   // one step block: light tread on top, darker riser toward the climber, side in shadow
+  const P = (a, c, z) => toScreen(a, c, z), v = 1 + (hs(k * 3.7, k) - .5) * .06, c = (r, g, b) => `rgb(${Math.round(r * v)},${Math.round(g * v)},${Math.round(b * v)})`;
+  const t00 = P(x0, y0, h), t10 = P(x1, y0, h), t01 = P(x0, y1, h), t11 = P(x1, y1, h), b10 = P(x1, y0, 0), b01 = P(x0, y1, 0), b11 = P(x1, y1, 0);
+  polyFill([t01, t11, b11, b01], riser === 's' ? c(150, 112, 70) : c(196, 160, 108));   // south face
+  polyFill([t10, t11, b11, b10], riser === 'e' ? c(128, 94, 58) : c(150, 116, 74));    // east face
+  polyFill([t00, t10, t11, t01], c(232, 204, 150));                                     // tread
+  ctx.strokeStyle = 'rgba(255,246,220,.75)'; ctx.lineWidth = Math.max(.8, cam.z * .9); ctx.beginPath();
+  if (riser === 's') { ctx.moveTo(t01.x, t01.y); ctx.lineTo(t11.x, t11.y); } else if (riser === 'e') { ctx.moveTo(t10.x, t10.y); ctx.lineTo(t11.x, t11.y); } else { ctx.moveTo(t00.x, t00.y); ctx.lineTo(t10.x, t10.y); ctx.moveTo(t00.x, t00.y); ctx.lineTo(t01.x, t01.y); }
+  ctx.stroke(); ctx.strokeStyle = 'rgba(60,36,12,.35)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(b01.x, b01.y); ctx.lineTo(b11.x, b11.y); ctx.lineTo(b10.x, b10.y); ctx.stroke();
+}
+function drawStairs(b, alpha) {   // steps of wall stone rising toward the wall they serve; the top step meets the walkway
+  const x = b.x, y = b.y, nb = [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) => { const o = inb(x + dx, y + dy) && G.occ[(y + dy) * N + x + dx]; return o && o.kind === 'b' && o.type !== 'stairs' && WALK_Z[o.type] != null ? { dx, dy, z: WALK_Z[o.type] } : null; }).filter(Boolean);
+  const to = nb.sort((a, c) => c.z - a.z)[0] || { dx: 0, dy: -1, z: 2 }, top = Math.min(to.z > 2.3 ? 2 : to.z, 2.4), n = 6;
+  ctx.save(); ctx.globalAlpha *= alpha;
+  if (FLK < .5) { const P = (a, c) => toScreen(a, c, 0); polyFill([P(x + 1, y), P(x + 1.7, y + .25), P(x + 1.7, y + 1.25), P(x + 1, y + 1)], 'rgba(55,28,6,.22)'); }
+  const steps = [];
+  for (let k = 0; k < n; k++) {   // step k: from the far edge toward the wall, each one higher
+    const a0 = k / n, a1 = (k + 1) / n, h = top * (k + 1) / n;
+    let x0 = x, x1 = x + 1, y0 = y, y1 = y + 1;
+    if (to.dx === 1) { x0 = x + a0 * 0; x1 = x + a1; x0 = x + a0; } else if (to.dx === -1) { x1 = x + 1 - a0; x0 = x + 1 - a1; } else if (to.dy === 1) { y0 = y + a0; y1 = y + a1; } else { y1 = y + 1 - a0; y0 = y + 1 - a1; }
+    // each step is a full block down to the ground (the stair body), so no gaps show underneath
+    steps.push([x0, y0, x1, y1, h, k]);
+  }
+  steps.sort((p, q) => (p[0] + p[1] + p[2] + p[3]) - (q[0] + q[1] + q[2] + q[3]));
+  for (const [x0, y0, x1, y1, h, k] of steps) stoneBox(x0, y0, x1, y1, h, x + y + k, to.dy === -1 ? 's' : to.dx === -1 ? 'e' : null);
+  ctx.restore();
+  if (b.hp < b.maxhp || G.selB === b || G.hoverObj === b) { const c = toScreen(x + .5, y + .5, top); hpBar(c.x, c.y - 10 * cam.z, 26, b.hp / b.maxhp, b.team); }
 }
 function drawPlateRect(name, b, alpha, flip) {   // a building picture spread over a (possibly long) footprint
   const [bw, bh] = bWH(b), L = toScreen(b.x, b.y + bh), R = toScreen(b.x + bw, b.y), F = toScreen(b.x + bw, b.y + bh);
@@ -3955,6 +4000,7 @@ function drawShow(b) {   // what happens on the place during a performance – d
 function drawBuilding(b, ghost, alpha) {
   const d = B[b.type];
   if (d.show) { if (FLK > .5) return drawGroundPlan(b, FLK); const nm = b.type === 'bearpit' ? 'bearplace' : b.type; if (!IMG[nm]) { /* fall back to a plain sign */ } drawPlateRect(nm, b, (alpha ?? 1) * (ghost ? .65 : b.built < 1 ? .35 + b.built * .65 : 1), d.ext && b.rot); if (!ghost && b.built >= 1) drawShow(b); return; }
+  if (b.type === 'stairs' && FLK < .5 && IMG.wall_stone) { if (!ghost && FLK > .02) drawGroundPlan(b, FLK); drawStairs(b, (alpha ?? 1) * (ghost ? .65 : b.built < 1 ? .35 + b.built * .65 : 1)); return; }
   if ((b.type === 'wall' || b.type === 'lowwall') && FLK < .5 && (IMG.wall_stone || true)) { if (!ghost && FLK > .02) drawGroundPlan(b, FLK); drawWallBlock(b, (alpha ?? 1) * (ghost ? .65 : b.built < 1 ? .35 + b.built * .65 : 1)); return; }
   if (d.flat) return drawFlat(b, ghost, alpha);
   if (b.type === 'stockpile') return drawStockpilePad(b, ghost, alpha);
@@ -4480,7 +4526,13 @@ function render() {
     const d = B[G.build];
     if (LINE_TYPES.includes(G.build) && input.wallStart) {
       const pts = thickLine(wallLine(input.wallStart.x, input.wallStart.y, hv.x, hv.y, input.keys.shift), G.build);
-      let ok = 0; for (const [x, y] of pts) { const good = !canPlace(G.build, x, y, ME); if (good) ok++; tileDiamond(x, y, 1, good ? 'rgba(90,220,90,.35)' : 'rgba(220,50,30,.35)'); }
+      let ok = 0; for (const [x, y] of pts) { const good = !canPlace(G.build, x, y, ME); if (good) ok++; tileDiamond(x, y, 1, good ? 'rgba(90,220,90,.35)' : 'rgba(220,50,30,.55)', good ? null : '#ff5a3c'); }
+      if ((G.build === 'wall' || G.build === 'lowwall') && FLK < .5) {   // the finished silhouette: corners, ends, height
+        const gs = pts.filter(([x, y]) => !canPlace(G.build, x, y, ME)).map(([x, y]) => ({ kind: 'b', type: G.build, x, y, s: 1, team: ME, built: 1, hp: 1, maxhp: 1 }));
+        G.ghostW = new Map(gs.map(g => [g.x + ',' + g.y, g])); gs.sort((a, c) => a.x + a.y - c.x - c.y);
+        for (const g of gs) drawWallBlock(g, .6);
+        G.ghostW = null;
+      }
       cursorInfo = [ok + ' × ' + d.name + ' · ' + costStr(Object.fromEntries(Object.entries(d.cost).map(([k, v]) => [k, v * ok]))) + (!affordable(d.cost, me.res, ok) ? ' – zu wenig!' : ''), '#fbe9c0'];
     } else {
       const bo = buildOrigin(G.build);
@@ -4522,7 +4574,7 @@ function render() {
     if (!vis(Math.floor(u.x), Math.floor(u.y))) continue;
     let dep = u.x + u.y;
     if (u.L === 1 || u.z > .3) { const ob = G.occ[Math.floor(u.y) * N + Math.floor(u.x)]; if (ob && ob.kind === 'b') dep = Math.max(dep, ob.x + ob.y + 2 * ob.s - 1.15 + (u.x + u.y) * .001); }
-    else { const ob = G.occ[Math.floor(u.y) * N + Math.floor(u.x)]; if (ob && ob.kind === 'b' && GATES.includes(ob.type)) { u.inGate = ob; dep = ob.x + ob.y + 2 * ob.s - 1.15 + (u.x + u.y) * .001; } else u.inGate = null; }
+    else { const ob = G.occ[Math.floor(u.y) * N + Math.floor(u.x)]; if (ob && ob.kind === 'b' && GATES.includes(ob.type)) { u.inGate = null; dep = ob.x + ob.y + 2 * ob.s - 1.25 + (u.x + u.y) * .001; } else u.inGate = null; }   // in the passage: drawn before the gatehouse, so the arch hides it and it reappears on the far side
     list.push([dep, 3, u]);
   }
   for (const f of G.fx) if (f.type === 'corpse') list.push([f.x + f.y - .5, 4, f]);
