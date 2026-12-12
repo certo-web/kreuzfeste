@@ -297,3 +297,6 @@ Weiteres:
   - Frisch ausgebildete Truppen ohne Sammelfahne stellen sich auf eigene Plätze vor der Kaserne, statt alle auf einem
     Feld übereinander zu stehen (sah im Mehrspieler aus, als kämen nicht alle heraus).
   - Die Torhäuser der Computer-Gegner drehen sich mit ihrer Mauer.
+
+v106 – Die Schaufel (Graben ausheben) ist jetzt ein gemaltes, realistisches Bild statt Pixelgrafik und bleibt auf
+  Retina-Bildschirmen scharf.

@@ -5783,10 +5783,12 @@ function hoverTile() {
   const bad = G.build && input.hover && canPlace(G.build, buildOrigin(G.build).x, buildOrigin(G.build).y, ME);
   cv.style.cursor = CUR(input.pan ? 'grab' : input.mode === 'amove' ? 'target' : input.mode === 'demolish' ? 'demolish' : input.mode && input.mode.startsWith('tac:') ? 'target' : G.build ? (bad ? 'no' : 'build') :
     (haveSel && undug(G.hoverObj, ME) && G.selUnits.some(u => u.team === ME && digRate(u.type) > 0)) ? 'dig' : (G.hoverObj && hostile(G.hoverObj.team, ME) && haveSel) ? 'sword' : (haveSel && G.hoverObj && G.hoverObj.kind === 'b' && G.hoverObj.team === ME && WALK_Z[G.hoverObj.type] != null && G.hoverObj.built >= 1 && G.selUnits.some(u => u.team === ME && !U[u.type].mounted && !U[u.type].crew)) ? 'wall' : G.hoverObj ? 'ptr' : haveSel ? 'move' : 'ptr');
+  if (CUR_HI.dig && cv.style.cursor.includes('cur_dig.png')) cv.style.cursor = CUR_HI.dig;
 }
 // painted cursors (hotspot in px of the 32 px image); falls back to system cursors until the images exist
-const CUR_DEF = { dig: [3, 3, 'crosshair'], wall: [16, 2, 'n-resize'], ptr: [1, 1, 'default'], move: [1, 1, 'default'], sword: [1, 1, 'crosshair'], target: [16, 16, 'crosshair'], build: [7, 7, 'cell'], demolish: [7, 5, 'not-allowed'], no: [16, 16, 'not-allowed'], grab: [16, 16, 'grabbing'] };
+const CUR_DEF = { dig: [4, 4, 'crosshair'], wall: [16, 2, 'n-resize'], ptr: [1, 1, 'default'], move: [1, 1, 'default'], sword: [1, 1, 'crosshair'], target: [16, 16, 'crosshair'], build: [7, 7, 'cell'], demolish: [7, 5, 'not-allowed'], no: [16, 16, 'not-allowed'], grab: [16, 16, 'grabbing'] };
 const CUR = k => { const d = CUR_DEF[k] || CUR_DEF.ptr; return `url(assets/ui/cur_${k}.png) ${d[0]} ${d[1]}, ${d[2]}`; };
+const CUR_HI = { dig: 'image-set(url(assets/ui/cur_dig.png) 1x, url(assets/ui/cur_dig2x.png) 2x) 4 4, crosshair' };   // sharp on Retina where supported (else the plain one stays)
 function sendOrder(sx, sy, amove) {
   const sel = G.selUnits.filter(u => !u.dead && u.team === ME);
   if (!sel.length) return false;
