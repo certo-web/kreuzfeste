@@ -238,3 +238,6 @@ Pfeile: dünner Schaft, Metallspitze, helle Federn und ein feiner Luftstreifen; 
 Feuer: Feuertöpfe und Brandpfeile mit kleiner Flamme, kleine Brände am Boden deutlich kleiner.
 Stein brennt nicht: Mauern, Türme und Torhäuser fangen kein Feuer mehr (vorher zeigte die Leertasten-Ansicht Flammen an der Mauer).
 Kuh-Geschoss: das Muhen ist leise und kommt höchstens alle 12 Sekunden statt bei jedem Wurf.
+Extreme-Aufgebot (Stadtwache, Bautrupp, Burggefolge, Reiterreserve): erscheint sofort an der Stelle, die Ihr anklickt –
+  überall auf der Karte mit freiem Boden, nur nicht in einer feindlichen Burg. Keine Fahne, kein Radius um den Bergfried.
+  Dauerhafte Sammelfahnen gibt es nur bei Kaserne, Söldnerlager und den anderen Ausbildungsstätten.

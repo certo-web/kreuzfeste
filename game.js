@@ -2976,16 +2976,16 @@ const TACTICS = [
   { id: 'volley', g: 'field', name: 'Pfeilhagel', cost: 15, r: 3, target: 1, desc: 'Nach 1,5 Sekunden: Pfeile auf alle Feinde im Umkreis von 3 Feldern (auf Mauern weniger, gegen Rüstung schwächer).' },
   { id: 'rocks', g: 'field', name: 'Steinhagel', cost: 100, r: 3.4, target: 1, desc: 'Nach 1,5 Sekunden: Felsbrocken vernichten Truppen im Kern und schlagen Breschen in feindliche Mauern und Türme.' },
 ];
-for (const t of TACTICS) if (t.unit) t.desc = t.n + ' ' + (U[t.unit] ? U[t.unit].name : t.unit) + ' – auf einen freien Platz bis 8 Felder um den Bergfried.';
+for (const t of TACTICS) if (t.unit) t.desc = t.n + ' ' + (U[t.unit] ? U[t.unit].name : t.unit) + ' – erscheinen sofort an der Stelle, die Ihr anklickt.';
 const TAC_MAX = 100, TAC_RANGE = 8, UNIT_CAP = 10000;
 const tacOn = () => !!CFG.extreme && CFG.tac !== false;
 const outpostsOn = () => !!CFG.extreme && CFG.outposts !== false;
 function tacInjured(team, x, y, r) { return G.units.filter(u => u.team === team && !u.dead && u.type !== 'peasant' && u.type !== 'lord' && !U[u.type].crew && !U[u.type].siege && u.hp < u.maxhp - .5 && dist(u.x, u.y, x, y) < r); }
-function tacSpots(team, x, y, n) {   // free ground places for a whole group, within reach of the keep
-  const k = G.teams[team] && G.teams[team].keep; if (!k) return { why: 'Kein Bergfried' };
+function tacSpots(team, x, y, n) {   // free ground places for a whole group – anywhere on the map, just not inside an enemy castle
   const tx = Math.floor(x), ty = Math.floor(y);
-  if (!inb(tx, ty) || distToB(tx + .5, ty + .5, k) > TAC_RANGE) return { why: 'Zu weit vom Bergfried' };
-  const ok = (X, Y) => { const o = G.occ[Y * N + X]; return walkCost(X, Y, 0, team, false) > 0 && !(o && o.kind === 'b') && distToB(X + .5, Y + .5, k) <= TAC_RANGE; };
+  if (!inb(tx, ty)) return { why: 'Außerhalb der Karte' };
+  for (const t of G.teams) if (t && t.keep && hostile(t.id, team) && distToB(tx + .5, ty + .5, t.keep) < 7) return { why: 'Zu nah an einer feindlichen Burg' };
+  const ok = (X, Y) => { const o = G.occ[Y * N + X]; return walkCost(X, Y, 0, team, false) > 0 && !(o && o.kind === 'b'); };
   if (!ok(tx, ty)) return { why: 'Dort ist kein freier Boden' };
   const spots = tilesAround(tx, ty, 0, n * 4, team).filter(([X, Y]) => ok(X, Y)).slice(0, n);
   if (spots.length < n) return { why: 'Nur ' + spots.length + ' von ' + n + ' Plätzen frei' };
@@ -3014,11 +3014,9 @@ function useTactic(team, c) {
   if (T_.id === 'heal') { for (const u of chk.units) u.hp = Math.min(u.maxhp, u.hp + u.maxhp * .35); fxAdd({ type: 'heal', x, y, r: T_.r, life: 1.2 }); fxAdd({ type: 'snd', name: 'tac_heal', x, y }); }
   if (T_.id === 'gold') { const g = [300, 450, 600][Math.floor(Math.random() * 3)]; tm.res.gold += g; fxAdd({ type: 'snd', name: 'tac_gold', team }); notify(team, 'Schatzkammer: +' + g + ' Gold.', 0, null, 0); }
   if (T_.unit) {
-    const flagF = c.flag ? (tm.rass || []).map(a => a.bid == null && a.type == null ? flagById(tm, a.fid) : null).find(Boolean) : null;
     const us = chk.spots.map(([X, Y]) => guard(spawnUnit(T_.unit, team, X + .5, Y + .5)));
-    if (flagF) { const sp = rallySpots(flagF, team); us.forEach((u, i) => { if (flagF.L === 1 && !canWallType(u.type)) return; const [gx, gy] = sp[i % sp.length] || [Math.floor(flagF.x), Math.floor(flagF.y)]; u.home = null; u.st = 'move'; if (!pathTo(u, goalTile(gx, gy, flagF.L), gx + .5, gy + .5)) { u.st = 'idle'; guard(u); } }); }
     fxAdd({ type: 'snd', name: T_.id === 'knights' ? 'tac_knights' : 'tac_reinforce', x, y, team });
-    notify(team, T_.name + ': ' + T_.n + ' ' + U[T_.unit].name + ' sind da' + (flagF ? ' und ziehen zur Sammelfahne.' : '.'), 0, 'adv_reinforce', 5, { x, y });
+    notify(team, T_.name + ': ' + T_.n + ' ' + U[T_.unit].name + ' sind da.', 0, 'adv_reinforce', 5, { x, y });
   }
 }
 function delayedTick(dt = 1 / 30) {
@@ -3069,7 +3067,7 @@ function tacClick(mx, my) {   // a map click while an action is chosen: check fi
   const t = TACTICS.find(q => 'tac:' + q.id === input.mode); if (!t) return;
   const w = toWorld(mx, my), chk = tacCheck(ME, t, w.x, w.y);
   if (chk.why) { msg(t.name + ': ' + chk.why + '.', 1); uiSnd('ui_error'); return; }
-  issue({ k: 'tactic', id: t.id, x: w.x, y: w.y, nonce: ++tacNonce, ...(t.unit && G.tacFlag ? { flag: true } : {}) });
+  issue({ k: 'tactic', id: t.id, x: w.x, y: w.y, nonce: ++tacNonce });
   input.mode = null; refreshInfo(); renderTactics();
 }
 function drawTacPreview() {   // circle, affected units, allowed area and the group's places – nothing about hidden enemies
@@ -3078,11 +3076,8 @@ function drawTacPreview() {   // circle, affected units, allowed area and the gr
   if (t.r) { const p = toScreen(w.x, w.y); ctx.save(); ctx.setLineDash([7, 5]); ctx.strokeStyle = chk.why ? '#ff8a6a' : t.g === 'supply' ? '#9fe07d' : '#ffcf5a'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.ellipse(p.x, p.y, t.r * TW / 2 * z * 1.41, t.r * TH / 2 * z * 1.41, 0, 0, 7); ctx.stroke(); ctx.restore(); }
   if (t.id === 'heal' && chk.units) for (const u of chk.units) { const p = toScreen(u.x, u.y, u.z * FL()); selRing(p.x, p.y, 10 * z * US * 1.5, 5 * z * US * 1.5, '#9fe07d', 'rgba(10,40,10,.6)'); }
   if (t.unit && me.keep) {
-    const k = me.keep, R = TAC_RANGE; ctx.save(); ctx.setLineDash([6, 6]); tileRect(k.x - R, k.y - R, k.s + 2 * R, k.s + 2 * R, 'rgba(255,224,140,.8)'); ctx.restore();
     if (chk.spots) { const S2 = z * US, ci = colIdx(ME), S = SHEET[t.unit], im = S && S.walk_se && (S.walk_se[ci] || S.walk_se[AI_TEAM]);
       for (const [X, Y] of chk.spots) { const p = toScreen(X + .5, Y + .5); ctx.save(); ctx.globalAlpha = RALLY_A; if (im) { const fw = im.width / 8, hgt = U[t.unit].h * S2, ww = hgt * fw / im.height; ctx.drawImage(im, 0, 0, fw, im.height, p.x - ww / 2, p.y + 2 * S2 - hgt, ww, hgt); } else { ctx.fillStyle = myTeamCol(ME); ctx.beginPath(); ctx.arc(p.x, p.y - 8 * z, 5 * z, 0, 7); ctx.fill(); } ctx.restore(); }
-      const fl = G.tacFlag && (me.rass || []).map(a => a.bid == null && a.type == null ? flagById(me, a.fid) : null).find(Boolean);
-      if (fl) { const a = toScreen(w.x, w.y), b = toScreen(fl.x, fl.y, flagZ(fl)); ctx.save(); ctx.setLineDash([4, 6]); ctx.strokeStyle = 'rgba(255,240,200,.85)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.restore(); }
     }
   }
   label(input.mx, input.my - 20, chk.why ? t.name + ': ' + chk.why : t.name + ' – Klick: auslösen (' + t.cost + ' Punkte)', chk.why ? '#ffb0a0' : '#ffe08a');
@@ -5034,11 +5029,10 @@ function updateInfo() {
   if (G.selFlag && !(me.flags || []).some(f => f.id === G.selFlag.id)) G.selFlag = null;
   const tacT = input.mode && input.mode.startsWith('tac:') ? TACTICS.find(q => 'tac:' + q.id === input.mode) : null;
   if (tacT && me.alive) {
-    const c0 = Math.floor(me.charge || 0), fl = (me.rass || []).some(a => a.bid == null && a.type == null);
-    key = 'tac' + tacT.id + c0 + (G.tacFlag ? 1 : 0) + fl;
+    const c0 = Math.floor(me.charge || 0);
+    key = 'tac' + tacT.id + c0;
     html = `<h3>${tacT.name} <span class="m" style="font:600 13px 'Alegreya Sans'">${TAC_GROUPS.find(g => g[0] === tacT.g)[1]}</span></h3><div>${tacT.desc}</div>
       <div class="m" style="margin-top:4px">Kosten <b>${tacT.cost}</b> · Guthaben <b>${c0}</b> → <b>${Math.max(0, c0 - tacT.cost)}</b></div>
-      ${tacT.unit ? `<label class="chk" style="margin-top:4px"><input type="checkbox" ${G.tacFlag ? 'checked' : ''} ${fl ? '' : 'disabled'} onchange="G.tacFlag=this.checked;refreshInfo()"> Zur Sammelfahne schicken${fl ? '' : ' <span class="m">(keine Fahne „Alle Truppen“ gesetzt)</span>'}</label>` : ''}
       <div class="m" style="margin-top:4px">Ziel auf der Karte anklicken · andere Aktion wählen wechselt kostenlos · Rechtsklick/Esc bricht ab${sel.length ? ' · Eure Truppenauswahl bleibt erhalten' : ''}</div>`;
   }
   else if (!me.alive) { key = 'dead'; html = '<h3>Besiegt</h3><div class="m">Du schaust dem Spiel zu.</div>'; }
