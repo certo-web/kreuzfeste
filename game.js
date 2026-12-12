@@ -445,7 +445,7 @@ function sfx(name, x, y, vol = 1) {
 }
 let actx = null;
 // ---- UI sounds: real wooden clicks, coins, parchment – decoded once for instant, latency-free playback
-const UI_SND = ['ui_click', 'ui_select', 'ui_coins', 'ui_page', 'ui_error', 'ui_place'], UIS = {};
+const UI_SND = ['ui_click', 'ui_select', 'ui_coins', 'ui_page', 'ui_error', 'ui_place', 'ui_tac_heal', 'ui_tac_gold', 'ui_tac_spears', 'ui_tac_eng', 'ui_tac_maces', 'ui_tac_knights', 'ui_tac_volley', 'ui_tac_rocks'], UIS = {};
 let uiLoaded = false, uiLast = 0;
 function uiLoad() {
   if (uiLoaded || typeof fetch !== 'function') return; uiLoaded = true;
@@ -661,7 +661,7 @@ function genMap() {
   G.T = r.T; G.H = r.H; G.miniBg = null; G.waterList = null;
   for (const [x, y] of r.trees) addTree(x, y);
   for (const tm of G.teams) if (tm) { if (tm.human) setupHumanBase(tm); else setupEmir(tm); }
-  if (CFG.extreme) for (const tm of G.teams) if (tm && tm.ai && tm.keep) setupOutpost(tm);
+  if (outpostsOn()) for (const tm of G.teams) if (tm && tm.ai && tm.keep) setupOutpost(tm);
 }
 function setupHumanBase(tm) {
   const [kx, ky] = SLOT_KEEP[tm.slot], [sx, sy] = SLOT_SIGN[tm.slot];
@@ -767,7 +767,7 @@ function setupOutpost(tm) {   // a war camp out in the open, between the lord's 
   return null;
 }
 function outpostTick(dt) {
-  if (!CFG.extreme || inPeace()) return;
+  if (!outpostsOn() || inPeace()) return;
   for (const b of G.buildings) {
     if (b.type !== 'outpost' || b.built < 1) continue;
     const tm = G.teams[b.team]; if (!tm || !tm.alive || !tm.keep) continue;
@@ -2276,7 +2276,7 @@ const CMD_SCHEMA = {
   build: { type: 'btype', x: 'tile', y: 'tile', rot: 'int?' }, line: { type: 'btype', pts: 'pts' }, demolish: { id: 'int' },
   ration: { v: 'int' }, tax: { v: 'int' }, trade: { r: 'good', n: 'qty?', dir: 'dir' }, rally: { x: 'num', y: 'num' }, flag: { x: 'num', y: 'num', fid: 'int?', bid: 'int?', type: 'utype?', keep: 'bool?' }, flagMove: { fid: 'int', x: 'num', y: 'num' }, unflag: { fid: 'int', bid: 'int?', type: 'utype?' },
   product: { id: 'int', v: 'str' }, stance: { ids: 'ids', v: 'str' }, recruit: { type: 'utype', bid: 'int', n: 'qty?' },
-  reload: { ids: 'ids' }, surrender: {}, tactic: { id: 'str', x: 'num', y: 'num' }, stop: { ids: 'ids' }, ammo: { ids: 'ids', ammo: 'str' },
+  reload: { ids: 'ids' }, surrender: {}, tactic: { id: 'str', x: 'num', y: 'num', nonce: 'int?', flag: 'bool?' }, stop: { ids: 'ids' }, ammo: { ids: 'ids', ammo: 'str' },
   order: { ids: 'ids', x: 'num', y: 'num', tu: 'int?', tb: 'int?', amove: 'bool?', form: 'str?' },
   demolishMany: { ids: 'ids' }, show: { id: 'int' }, ping: { x: 'num', y: 'num' }, tribute: { to: 'int', r: 'res', n: 'amt' }, pact: { to: 'int', min: 'int' },
   repair: { id: 'int' }, disband: { ids: 'ids' }, towall: { ids: 'ids' },
@@ -2856,48 +2856,126 @@ function aiTeamTick(tm, dt) {
     }
   }
 }
+// V13 tactical help: one charge (0–100), three groups. Values are Kreuzfeste's own test profile (configurable).
+const TAC_GROUPS = [['supply', 'Versorgung'], ['levy', 'Aufgebot'], ['field', 'Feldhilfe']];
 const TACTICS = [
-  { id: 'volley', name: 'Pfeilhagel', cost: 20, r: 3, target: 1, desc: 'Ein dichter Pfeilhagel: schwerer Schaden an Truppen im Gebiet (auf Mauern weniger).' },
-  { id: 'heal', name: 'Heilung', cost: 25, r: 4, target: 1, desc: 'Heilt eigene Truppen im Gebiet vollständig.' },
-  { id: 'spears', name: 'Speerträger', cost: 30, target: 0, desc: '10 Speerträger erscheinen am Bergfried.' },
-  { id: 'gold', name: 'Goldsegen', cost: 40, target: 0, desc: '+800 Gold in die Schatzkammer.' },
-  { id: 'knights', name: 'Ritter', cost: 60, target: 0, desc: '5 Ritter erscheinen am Bergfried.' },
-  { id: 'rocks', name: 'Steinhagel', cost: 75, r: 3.4, target: 1, desc: 'Felsbrocken fallen vom Himmel: vernichtet fast alle Truppen im Gebiet und schlägt Breschen in Mauern und Türme.' },
+  { id: 'heal', g: 'supply', name: 'Feldpflege', cost: 20, r: 4, target: 1, desc: 'Eigene verletzte Fuß- und Reitertruppen im Umkreis von 4 Feldern bekommen bis zu 35 % ihrer Lebenspunkte zurück.' },
+  { id: 'gold', g: 'supply', name: 'Schatzkammer', cost: 55, target: 0, desc: 'Sofort 300, 450 oder 600 Gold (Zufall).' },
+  { id: 'spears', g: 'levy', name: 'Stadtwache', cost: 25, target: 2, unit: 'spearman', n: 8 },
+  { id: 'eng', g: 'levy', name: 'Bautrupp', cost: 35, target: 2, unit: 'engineer', n: 4 },
+  { id: 'maces', g: 'levy', name: 'Burggefolge', cost: 45, target: 2, unit: 'maceman', n: 6 },
+  { id: 'knights', g: 'levy', name: 'Reiterreserve', cost: 75, target: 2, unit: 'knight', n: 4 },
+  { id: 'volley', g: 'field', name: 'Pfeilhagel', cost: 15, r: 3, target: 1, desc: 'Nach 1,5 Sekunden: Pfeile auf alle Feinde im Umkreis von 3 Feldern (auf Mauern weniger, gegen Rüstung schwächer).' },
+  { id: 'rocks', g: 'field', name: 'Steinhagel', cost: 100, r: 3.4, target: 1, desc: 'Nach 1,5 Sekunden: Felsbrocken vernichten Truppen im Kern und schlagen Breschen in feindliche Mauern und Türme.' },
 ];
+for (const t of TACTICS) if (t.unit) t.desc = t.n + ' ' + (U[t.unit] ? U[t.unit].name : t.unit) + ' – auf einen freien Platz bis 8 Felder um den Bergfried.';
+const TAC_MAX = 100, TAC_RANGE = 8, UNIT_CAP = 10000;
+const tacOn = () => !!CFG.extreme && CFG.tac !== false;
+const outpostsOn = () => !!CFG.extreme && CFG.outposts !== false;
+function tacInjured(team, x, y, r) { return G.units.filter(u => u.team === team && !u.dead && u.type !== 'peasant' && u.type !== 'lord' && !U[u.type].crew && !U[u.type].siege && u.hp < u.maxhp - .5 && dist(u.x, u.y, x, y) < r); }
+function tacSpots(team, x, y, n) {   // free ground places for a whole group, within reach of the keep
+  const k = G.teams[team] && G.teams[team].keep; if (!k) return { why: 'Kein Bergfried' };
+  const tx = Math.floor(x), ty = Math.floor(y);
+  if (!inb(tx, ty) || distToB(tx + .5, ty + .5, k) > TAC_RANGE) return { why: 'Zu weit vom Bergfried' };
+  const ok = (X, Y) => { const o = G.occ[Y * N + X]; return walkCost(X, Y, 0, team, false) > 0 && !(o && o.kind === 'b') && distToB(X + .5, Y + .5, k) <= TAC_RANGE; };
+  if (!ok(tx, ty)) return { why: 'Dort ist kein freier Boden' };
+  const spots = tilesAround(tx, ty, 0, n * 4, team).filter(([X, Y]) => ok(X, Y)).slice(0, n);
+  if (spots.length < n) return { why: 'Nur ' + spots.length + ' von ' + n + ' Plätzen frei' };
+  if (G.units.length + n > UNIT_CAP) return { why: 'Kartenlimit erreicht' };
+  return { spots };
+}
+function tacCheck(team, T_, x, y) {   // the one rule set used by the preview and by the simulation
+  const tm = G.teams[team];
+  if (!tacOn() || !T_ || !tm || !tm.human) return { why: 'Taktische Hilfe ist aus' };
+  if ((tm.charge || 0) < T_.cost) return { why: 'Es fehlen ' + Math.ceil(T_.cost - (tm.charge || 0)) + ' Punkte' };
+  if (inPeace() && T_.g !== 'supply') return { why: 'Friedenszeit – erst danach' };
+  if (T_.id === 'heal') { const h = tacInjured(team, x, y, T_.r); return h.length ? { units: h } : { why: 'Keine verletzten Truppen' }; }
+  if (T_.unit) return tacSpots(team, x, y, T_.n);
+  if (T_.target === 1 && !inb(Math.floor(x), Math.floor(y))) return { why: 'Außerhalb der Karte' };
+  return {};
+}
 function useTactic(team, c) {
   LCAUSE = 'Taktik';
-  const tm = G.teams[team], T_ = TACTICS.find(t => t.id === c.id);
-  if (!CFG.extreme || !T_ || !tm || tm.charge < T_.cost) return;
-  tm.charge -= T_.cost;
-  const x = +c.x, y = +c.y, k = tm.keep, front = k ? freeNear(k.x + 5, k.y + 5, team) : { x, y };
-  if (T_.id === 'volley') { G.delayed.push({ t: G.t + 1.1, f: 'volley', x, y, team }); fxAdd({ type: 'rain', x, y, r: T_.r, life: 1.3 }); fxAdd({ type: 'snd', name: 'tac_volley', x, y }); }
-  if (T_.id === 'rocks') { G.delayed.push({ t: G.t + 1.4, f: 'rocks', x, y, team }); fxAdd({ type: 'rockrain', x, y, r: T_.r, life: 1.6 }); fxAdd({ type: 'snd', name: 'tac_rocks', x, y }); }
-  if (T_.id === 'heal') { for (const u of G.units) if (u.team === team && dist(u.x, u.y, x, y) < T_.r) { u.hp = u.maxhp; u.sick = 0; } fxAdd({ type: 'heal', x, y, r: T_.r, life: 1.2 }); fxAdd({ type: 'snd', name: 'tac_heal', x, y }); }
-  if (T_.id === 'gold') { LCAUSE = 'Taktik'; tm.res.gold += 800; fxAdd({ type: 'snd', name: 'tac_gold', team }); notify(team, 'Goldsegen: +800 Gold in der Schatzkammer.', 0, null, 0); }
-  if (T_.id === 'spears' || T_.id === 'knights') fxAdd({ type: 'snd', name: T_.id === 'knights' ? 'tac_knights' : 'tac_reinforce', x: front.x, y: front.y, team });
-  if (T_.id === 'spears' || T_.id === 'knights') { for (let i = 0; i < (T_.id === 'spears' ? 10 : 5); i++) guard(spawnUnit(T_.id === 'spears' ? 'spearman' : 'knight', team, front.x + rnd(-1.5, 1.5), front.y + rnd(-1.5, 1.5))); notify(team, 'Verstärkung ist eingetroffen!', 0, 'adv_reinforce', 5, front); }
+  const tm = G.teams[team], T_ = TACTICS.find(t => t.id === c.id); if (!tm || !T_) return;
+  tm.tacN = tm.tacN || [];
+  if (c.nonce != null && tm.tacN.includes(c.nonce)) return;   // the same order delivered twice books once
+  const x = +c.x, y = +c.y, chk = tacCheck(team, T_, x, y);
+  if (chk.why) return reject(team, T_.name + ': ' + chk.why + '.', 1);
+  tm.charge -= T_.cost; if (c.nonce != null) { tm.tacN.push(c.nonce); if (tm.tacN.length > 40) tm.tacN.shift(); }
+  if (T_.id === 'volley' || T_.id === 'rocks') { G.delayed.push({ t: G.t + 1.5, f: T_.id, x, y, team }); fxAdd({ type: T_.id === 'volley' ? 'rain' : 'rockrain', x, y, r: T_.r, life: 1.7 }); fxAdd({ type: 'snd', name: 'tac_' + T_.id, x, y }); }
+  if (T_.id === 'heal') { for (const u of chk.units) u.hp = Math.min(u.maxhp, u.hp + u.maxhp * .35); fxAdd({ type: 'heal', x, y, r: T_.r, life: 1.2 }); fxAdd({ type: 'snd', name: 'tac_heal', x, y }); }
+  if (T_.id === 'gold') { const g = [300, 450, 600][Math.floor(Math.random() * 3)]; tm.res.gold += g; fxAdd({ type: 'snd', name: 'tac_gold', team }); notify(team, 'Schatzkammer: +' + g + ' Gold.', 0, null, 0); }
+  if (T_.unit) {
+    const flagF = c.flag ? (tm.rass || []).map(a => a.bid == null && a.type == null ? flagById(tm, a.fid) : null).find(Boolean) : null;
+    const us = chk.spots.map(([X, Y]) => guard(spawnUnit(T_.unit, team, X + .5, Y + .5)));
+    if (flagF) { const sp = rallySpots(flagF, team); us.forEach((u, i) => { if (flagF.L === 1 && !canWallType(u.type)) return; const [gx, gy] = sp[i % sp.length] || [Math.floor(flagF.x), Math.floor(flagF.y)]; u.home = null; u.st = 'move'; if (!pathTo(u, goalTile(gx, gy, flagF.L), gx + .5, gy + .5)) { u.st = 'idle'; guard(u); } }); }
+    fxAdd({ type: 'snd', name: T_.id === 'knights' ? 'tac_knights' : 'tac_reinforce', x, y, team });
+    notify(team, T_.name + ': ' + T_.n + ' ' + U[T_.unit].name + ' sind da' + (flagF ? ' und ziehen zur Sammelfahne.' : '.'), 0, 'adv_reinforce', 5, { x, y });
+  }
 }
-function delayedTick() {
+function delayedTick(dt = 1 / 30) {
   for (let i = G.delayed.length - 1; i >= 0; i--) {
     const e = G.delayed[i]; if (G.t < e.t) continue; G.delayed.splice(i, 1);
     const r = e.f === 'volley' ? 3 : 3.4;
-    for (const u of G.units.slice()) if (hostile(u.team, e.team) && dist(u.x, u.y, e.x, e.y) < r) {   // close to the centre hits hardest
+    for (const u of G.units.slice()) if (hostile(u.team, e.team) && u.type !== 'lord' && dist(u.x, u.y, e.x, e.y) < r) {   // targets are chosen at impact; lords are spared; close to the centre hits hardest
       const k = 1 - .35 * dist(u.x, u.y, e.x, e.y) / r;
-      damage(u, (e.f === 'volley' ? (u.L === 1 ? 35 : 85) * (armorClass(u) >= 2 ? .55 : 1) : 320) * k, { team: e.team, kind: 'p' });
+      damage(u, (e.f === 'volley' ? (u.L === 1 ? 25 : 60) * (armorClass(u) >= 2 ? .55 : 1) : 320) * k, { team: e.team, kind: 'p' });
     }
     if (e.f === 'rocks') { for (const b of G.buildings.slice()) if (hostile(b.team, e.team) && b.type !== 'keep' && distToB(e.x, e.y, b) < r) damage(b, WALK_Z[b.type] != null ? 480 : 300, { team: e.team }); for (let j = 0; j < 8; j++) fxAdd({ type: 'dust', x: e.x + rnd(-2, 2), y: e.y + rnd(-2, 2), z: 0, life: 1.2, r: 12 }); fxAdd({ type: 'snd', name: 'collapse', x: e.x, y: e.y }); }
   }
-  if (CFG.extreme) for (const t of G.teams) if (t && t.alive && t.human) t.charge = Math.min(100, (t.charge || 0) + 1 / 30 * .45);
+  if (tacOn()) for (const t of G.teams) if (t && t.alive && t.human) t.charge = Math.min(TAC_MAX, (t.charge || 0) + dt * (CFG.tacRate || .5));   // 1 point per 2 s; nothing is saved up beyond full
 }
 function renderTactics() {
   const box = $('#tactics'); if (!box) return;
-  const me = T(); if (!CFG.extreme || !me) { box.classList.add('hidden'); return; }
+  const me = T(); if (!tacOn() || !me) { box.classList.add('hidden'); return; }
   box.classList.remove('hidden');
-  const ch = Math.floor(me.charge || 0), key = ch + '|' + input.mode;
+  const chf = me.charge || 0, ch = Math.floor(chf), rate = CFG.tacRate || .5, peace = inPeace();
+  const key = ch + '|' + input.mode + '|' + peace;
   if (box.dataset.k === key) return; box.dataset.k = key;
-  box.innerHTML = `<div class="thead"><b>Taktik</b><span>${ch} / 100</span></div><div class="tbar"><i style="width:${ch}%"></i></div>` + TACTICS.map(t => `<button class="btn tac ${input.mode === 'tac:' + t.id ? 'on' : ''} ${ch >= t.cost ? 'ready' : ''}" ${ch >= t.cost ? '' : 'disabled'} title="${t.desc}" onclick="tacticUI('${t.id}')" style="--p:${Math.min(100, Math.round(ch / t.cost * 100))}%"><span>${t.name}</span><small>${ch >= t.cost ? '✓' : t.cost}</small></button>`).join('');
+  const was = box._ready || new Set(), now = new Set(TACTICS.filter(t => chf >= t.cost && !(peace && t.g !== 'supply')).map(t => t.id)); box._ready = now;
+  const btn = t => {
+    const ready = now.has(t.id), lockP = peace && t.g !== 'supply', miss = Math.ceil(t.cost - chf), secs = Math.ceil(Math.max(0, t.cost - chf) / rate);
+    const right = ready ? `<b class="cost">${t.cost}</b>` : lockP ? `<small>Frieden</small>` : `<small>−${miss} · ${secs < 60 ? secs + ' s' : Math.ceil(secs / 60) + ' min'}</small>`;
+    return `<button class="tac ${ready ? 'ready' : 'locked'} ${ready && !was.has(t.id) && was.size + (box._init ? 1 : 0) ? 'flash' : ''} ${input.mode === 'tac:' + t.id ? 'on' : ''}" onclick="tacticUI('${t.id}')" title="${t.desc} – ${t.cost} Punkte" style="--p:${Math.min(100, Math.round(chf / t.cost * 100))}%"><span>${t.name}</span>${right}</button>`;
+  };
+  box._init = 1;
+  box.innerHTML = `<div class="thead"><b>Taktik</b><span>${ch} / ${TAC_MAX}</span></div><div class="tcols"><div class="vbar" title="Lädt 1 Punkt je ${Math.round(1 / rate)} Sekunden"><i style="height:${chf / TAC_MAX * 100}%"></i>${TACTICS.filter(t => t.cost < TAC_MAX).map(t => `<em style="bottom:${t.cost}%"></em>`).join('')}</div><div class="tlist">`
+    + TAC_GROUPS.map(([g, n]) => `<div class="tg">${n}</div>` + TACTICS.filter(t => t.g === g).map(btn).join('')).join('') + `</div></div>`
+    + (peace ? `<div class="tnote">Friedenszeit: Punkte sammeln sich, Aufgebot und Feldhilfe erst danach.</div>` : '');
 }
-window.tacticUI = id => { const t = TACTICS.find(q => q.id === id); if (!t) return; if (t.target) { input.mode = 'tac:' + id; click(600); } else { issue({ k: 'tactic', id, x: 0, y: 0 }); click(700); } };
+let tacNonce = Math.floor(Math.random() * 1e6) * 10;
+window.tacticUI = id => {
+  const t = TACTICS.find(q => q.id === id), me = T(); if (!t || !me) return;
+  const lock = (me.charge || 0) < t.cost ? 'Es fehlen ' + Math.ceil(t.cost - (me.charge || 0)) + ' Punkte (noch ' + Math.ceil((t.cost - (me.charge || 0)) / (CFG.tacRate || .5)) + ' s)' : inPeace() && t.g !== 'supply' ? 'Friedenszeit – erst danach' : null;
+  if (lock) { msg(t.name + ': ' + lock + '.', 1); uiSnd('ui_error'); return; }
+  uiSnd('ui_tac_' + id) || click(600);
+  if (t.target) { input.mode = input.mode === 'tac:' + id ? null : 'tac:' + id; G.build = null; refreshInfo(); renderTactics(); return; }   // switching actions is free
+  const chk = tacCheck(ME, t, 0, 0); if (chk.why) { msg(t.name + ': ' + chk.why + '.', 1); uiSnd('ui_error'); return; }
+  if (G.tacBusy && performance.now() - G.tacBusy < 700) return; G.tacBusy = performance.now();
+  issue({ k: 'tactic', id, x: 0, y: 0, nonce: ++tacNonce });
+};
+function tacClick(mx, my) {   // a map click while an action is chosen: check first, then one order with its own number
+  const t = TACTICS.find(q => 'tac:' + q.id === input.mode); if (!t) return;
+  const w = toWorld(mx, my), chk = tacCheck(ME, t, w.x, w.y);
+  if (chk.why) { msg(t.name + ': ' + chk.why + '.', 1); uiSnd('ui_error'); return; }
+  issue({ k: 'tactic', id: t.id, x: w.x, y: w.y, nonce: ++tacNonce, ...(t.unit && G.tacFlag ? { flag: true } : {}) });
+  input.mode = null; refreshInfo(); renderTactics();
+}
+function drawTacPreview() {   // circle, affected units, allowed area and the group's places – nothing about hidden enemies
+  const t = TACTICS.find(q => 'tac:' + q.id === input.mode), me = T(); if (!t || !me) return;
+  const w = toWorld(input.mx, input.my), chk = tacCheck(ME, t, w.x, w.y), z = cam.z;
+  if (t.r) { const p = toScreen(w.x, w.y); ctx.save(); ctx.setLineDash([7, 5]); ctx.strokeStyle = chk.why ? '#ff8a6a' : t.g === 'supply' ? '#9fe07d' : '#ffcf5a'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.ellipse(p.x, p.y, t.r * TW / 2 * z * 1.41, t.r * TH / 2 * z * 1.41, 0, 0, 7); ctx.stroke(); ctx.restore(); }
+  if (t.id === 'heal' && chk.units) for (const u of chk.units) { const p = toScreen(u.x, u.y, u.z * FL()); selRing(p.x, p.y, 10 * z * US * 1.5, 5 * z * US * 1.5, '#9fe07d', 'rgba(10,40,10,.6)'); }
+  if (t.unit && me.keep) {
+    const k = me.keep, R = TAC_RANGE; ctx.save(); ctx.setLineDash([6, 6]); tileRect(k.x - R, k.y - R, k.s + 2 * R, k.s + 2 * R, 'rgba(255,224,140,.8)'); ctx.restore();
+    if (chk.spots) { const S2 = z * US, ci = colIdx(ME), S = SHEET[t.unit], im = S && S.walk_se && (S.walk_se[ci] || S.walk_se[AI_TEAM]);
+      for (const [X, Y] of chk.spots) { const p = toScreen(X + .5, Y + .5); ctx.save(); ctx.globalAlpha = RALLY_A; if (im) { const fw = im.width / 8, hgt = U[t.unit].h * S2, ww = hgt * fw / im.height; ctx.drawImage(im, 0, 0, fw, im.height, p.x - ww / 2, p.y + 2 * S2 - hgt, ww, hgt); } else { ctx.fillStyle = myTeamCol(ME); ctx.beginPath(); ctx.arc(p.x, p.y - 8 * z, 5 * z, 0, 7); ctx.fill(); } ctx.restore(); }
+      const fl = G.tacFlag && (me.rass || []).map(a => a.bid == null && a.type == null ? flagById(me, a.fid) : null).find(Boolean);
+      if (fl) { const a = toScreen(w.x, w.y), b = toScreen(fl.x, fl.y, flagZ(fl)); ctx.save(); ctx.setLineDash([4, 6]); ctx.strokeStyle = 'rgba(255,240,200,.85)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.restore(); }
+    }
+  }
+  label(input.mx, input.my - 20, chk.why ? t.name + ': ' + chk.why : t.name + ' – Klick: auslösen (' + t.cost + ' Punkte)', chk.why ? '#ffb0a0' : '#ffe08a');
+}
 function lordDied(team) {
   const tm = G.teams[team]; if (!tm || !tm.alive) return;
   tm.alive = false;
@@ -3018,7 +3096,7 @@ function update(dt) {
   animalTick(dt);
   separate(dt);
   hazardTick(dt);
-  delayedTick();
+  delayedTick(dt);
   for (let i = G.proj.length - 1; i >= 0; i--) {
     const p = G.proj[i];
     p.t += dt; if (p.t < 0) continue;
@@ -4522,7 +4600,7 @@ function render() {
   const vis = (x, y) => x >= minx && x <= maxx && y >= miny && y <= maxy; G.visFn = vis;
   const hv = input.hover, me = T();
   let cursorInfo = null;
-  if (G.build && me) {
+  if (G.build && me && (input.onCv !== false || input.wallStart)) {
     const d = B[G.build];
     if (LINE_TYPES.includes(G.build) && input.wallStart) {
       const pts = thickLine(wallLine(input.wallStart.x, input.wallStart.y, hv.x, hv.y, input.keys.shift), G.build);
@@ -4607,7 +4685,7 @@ function render() {
   for (const p of G.proj) drawProj(p);
   for (const f of G.fx) if (f.type !== 'corpse') drawFx(f);
   drawWindDust();   // birds/vultures removed on request; sand streaks only during a sandstorm
-  if (G.build && !(LINE_TYPES.includes(G.build) && input.wallStart)) {
+  if (G.build && input.onCv !== false && !(LINE_TYPES.includes(G.build) && input.wallStart)) {
     const d = B[G.build], bo = buildOrigin(G.build);
     const host = G.build === 'brazier' && G.occ[bo.y * N + bo.x], onW = host && host.kind === 'b' && host.team === ME && BRAZIER_ON.includes(host.type);
     drawBuilding({ type: G.build, x: bo.x, y: bo.y, s: d.s, team: ME, id: 0, built: 1, on: onW ? host.id : undefined, rot: GATES.includes(G.build) ? (G.buildRot ?? gateRot(bo.x, bo.y, d.s, ME)) : d.ext ? G.buildRot & 1 : 0 }, true, .65);
@@ -4623,9 +4701,9 @@ function render() {
     for (const [px, py, dx, dy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]) { ctx.moveTo(px + dx * c, py); ctx.lineTo(px, py); ctx.lineTo(px, py + dy * c); }
     ctx.stroke(); ctx.lineCap = 'butt';
   }
-  if (cursorInfo) label(input.mx, input.my - 20, cursorInfo[0], cursorInfo[1]);
+  if (cursorInfo && input.onCv !== false) label(input.mx, input.my - 20, cursorInfo[0], cursorInfo[1]);
   else if (input.mode === 'amove') label(input.mx, input.my - 18, 'Angriffsbewegung – Ziel anklicken', '#ffb38a');
-  else if (input.mode && input.mode.startsWith('tac:')) { const t = TACTICS.find(q => 'tac:' + q.id === input.mode), w = toWorld(input.mx, input.my); if (t.r) { ctx.strokeStyle = '#ffcf5a'; ctx.lineWidth = 2; ctx.beginPath(); const p = toScreen(w.x, w.y); ctx.ellipse(p.x, p.y, t.r * TW / 2 * cam.z * 1.41, t.r * TH / 2 * cam.z * 1.41, 0, 0, 7); ctx.stroke(); } label(input.mx, input.my - 18, t.name + ' – Ziel anklicken', '#ffe08a'); }
+  else if (input.mode && input.mode.startsWith('tac:')) { if (input.onCv !== false) drawTacPreview(); }
   else if (input.mode === 'demolish') label(input.mx, input.my - 18, input.demStart ? 'Loslassen: ' + demBox(input.demStart, input.hover).length + ' Gebäude abreißen' : 'Abreißen – anklicken oder Rahmen ziehen für mehrere', '#ffb38a');
   else if (!G.build && G.hoverObj && !input.drag) {
     const ob = G.hoverObj, enemy = hostile(ob.team, ME);
@@ -4809,7 +4887,16 @@ function updateInfo() {
   }).join('')}</div>`;
   const pz = G.selPeasant && !G.selPeasant.dead && G.units.includes(G.selPeasant) ? G.selPeasant : null;
   if (G.selFlag && !(me.flags || []).some(f => f.id === G.selFlag.id)) G.selFlag = null;
-  if (!me.alive) { key = 'dead'; html = '<h3>Besiegt</h3><div class="m">Du schaust dem Spiel zu.</div>'; }
+  const tacT = input.mode && input.mode.startsWith('tac:') ? TACTICS.find(q => 'tac:' + q.id === input.mode) : null;
+  if (tacT && me.alive) {
+    const c0 = Math.floor(me.charge || 0), fl = (me.rass || []).some(a => a.bid == null && a.type == null);
+    key = 'tac' + tacT.id + c0 + (G.tacFlag ? 1 : 0) + fl;
+    html = `<h3>${tacT.name} <span class="m" style="font:600 13px 'Alegreya Sans'">${TAC_GROUPS.find(g => g[0] === tacT.g)[1]}</span></h3><div>${tacT.desc}</div>
+      <div class="m" style="margin-top:4px">Kosten <b>${tacT.cost}</b> · Guthaben <b>${c0}</b> → <b>${Math.max(0, c0 - tacT.cost)}</b></div>
+      ${tacT.unit ? `<label class="chk" style="margin-top:4px"><input type="checkbox" ${G.tacFlag ? 'checked' : ''} ${fl ? '' : 'disabled'} onchange="G.tacFlag=this.checked;refreshInfo()"> Zur Sammelfahne schicken${fl ? '' : ' <span class="m">(keine Fahne „Alle Truppen“ gesetzt)</span>'}</label>` : ''}
+      <div class="m" style="margin-top:4px">Ziel auf der Karte anklicken · andere Aktion wählen wechselt kostenlos · Rechtsklick/Esc bricht ab${sel.length ? ' · Eure Truppenauswahl bleibt erhalten' : ''}</div>`;
+  }
+  else if (!me.alive) { key = 'dead'; html = '<h3>Besiegt</h3><div class="m">Du schaust dem Spiel zu.</div>'; }
   else if (G.selFlag && !b && !sel.length && !G.build) {
     const f = G.selFlag, as = (me.rass || []).filter(a => a.fid === f.id), gt = ghostTypes().get(f.id) || [];
     const bName = id => { const bb = bById(id); if (!bb) return '?'; const same = recruitBuildings(ME).filter(q => q.type === bb.type); return B[bb.type].name + (same.length > 1 ? ' ' + (same.indexOf(bb) + 1) : ''); };
@@ -5187,7 +5274,7 @@ function sendOrder(sx, sy, amove) {
   issue(cmd); click(560);
   return true;
 }
-addEventListener('mousemove', e => { input.wx = e.clientX; input.wy = e.clientY; });
+addEventListener('mousemove', e => { input.wx = e.clientX; input.wy = e.clientY; input.onCv = e.target === cv; });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('mousemove', e => {
   if (input.pan) {
@@ -5217,7 +5304,7 @@ cv.addEventListener('mousedown', e => {
     input.mode = null; G.flagPlace = null; click(420); setTimeout(refreshInfo, 150); return;
   }
   if (input.mode === 'amove') { sendOrder(e.clientX, e.clientY, true); input.mode = null; return; }
-  if (input.mode && input.mode.startsWith('tac:')) { const w = toWorld(e.clientX, e.clientY); issue({ k: 'tactic', id: input.mode.slice(4), x: w.x, y: w.y }); input.mode = null; return; }
+  if (input.mode && input.mode.startsWith('tac:')) { tacClick(e.clientX, e.clientY); return; }
   if (input.mode === 'demolish') { input.demStart = { ...input.hover }; return; }   // click: one building; drag: everything in the box
   if (G.build) {
     if (LINE_TYPES.includes(G.build)) { input.wallStart = { ...input.hover }; return; }
@@ -5333,7 +5420,7 @@ addEventListener('keydown', e => {
   if (k === 'r' && G.build && GATES.includes(G.build) && !e.metaKey && !e.ctrlKey) { const bo = buildOrigin(G.build); G.buildRot = 1 - (G.buildRot ?? gateRot(bo.x, bo.y, B[G.build].s, ME)); click(400); msg('Tor gedreht (R).'); refreshInfo(); return; }
   input.keys[k] = true;
   if (G.edit) { if (k === 'r') KFEditor.isoKey('r'); if (e.key === 'Escape') KFEditor.isoKey('Escape'); else if ((e.ctrlKey || e.metaKey) && k === 'z') { KFEditor.isoKey('undo'); e.preventDefault(); } return; }
-  if (e.key === 'Escape') { if (!$('#pause').classList.contains('hidden')) return closePause(); if (!$('#hall').classList.contains('hidden')) return closeHall(); if (!$('#team').classList.contains('hidden')) return closeTeam(); if (input.mode === 'flag' || input.mode === 'flagmove') { input.mode = null; G.flagPlace = null; G.flagAsk = 0; refreshInfo(); return; }   // cancel placing, keep the selection
+  if (e.key === 'Escape') { if (!$('#pause').classList.contains('hidden')) return closePause(); if (!$('#hall').classList.contains('hidden')) return closeHall(); if (!$('#team').classList.contains('hidden')) return closeTeam(); if (input.mode === 'flag' || input.mode === 'flagmove' || (input.mode && input.mode.startsWith('tac:'))) { input.mode = null; G.flagPlace = null; G.flagAsk = 0; refreshInfo(); renderTactics(); return; }   // cancel placing, keep the selection
     if (!G.build && !input.mode && !input.wallStart && !G.selUnits.length && !G.selB && !G.selFlag) return openPause(); G.build = null; input.mode = null; input.wallStart = null; G.selB = null; G.selFlag = null; G.selUnits = []; buildCats(); refreshInfo(); }
   else if (e.key === ' ') { e.preventDefault(); if (!e.repeat) { G.flat = !G.flat; click(G.flat ? 380 : 300); } }
   else if (k === 'p') { setSpeed(G.speed ? 0 : (G.lastSpeed || 1)); }
@@ -5428,7 +5515,7 @@ function buildSliders() {
 }
 function syncLobbyUI() {
   $$('#sliders input').forEach(i => { i.value = CFG[i.dataset.k]; i.nextElementSibling.textContent = CFG[i.dataset.k]; });
-  renderLords(); $('#cfgExtreme').checked = CFG.extreme; if ($('#cfgMode')) { $('#cfgMode').value = CFG.mode || 'conquest'; $('#cfgMode').disabled = NET.mode === 'client'; } if ($('#cfgSize')) $('#cfgSize').value = CFG.size || 160;
+  renderLords(); $('#cfgExtreme').checked = CFG.extreme; if ($('#extremeOpts')) { $('#extremeOpts').style.display = CFG.extreme ? '' : 'none'; $('#cfgTac').checked = CFG.tac !== false; $('#cfgOutp').checked = CFG.outposts !== false; } if ($('#cfgMode')) { $('#cfgMode').value = CFG.mode || 'conquest'; $('#cfgMode').disabled = NET.mode === 'client'; } if ($('#cfgSize')) $('#cfgSize').value = CFG.size || 160;
   $$('#allySeg button').forEach(b => b.classList.toggle('on', b.dataset.a === CFG.ally));
   const lock = NET.mode === 'client';
   $('.lobby .lcol:last-child .startcfg').classList.toggle('dis', lock); $('#allySeg').classList.toggle('dis', lock);
@@ -5440,7 +5527,9 @@ if (!CFG.map) CFG.map = 'oase';
 if (!CFG.seed) CFG.seed = 1 + Math.floor(Math.random() * 99999);
 $('#reseed').onclick = () => { if (NET.mode === 'client') return; CFG.seed = 1 + Math.floor(Math.random() * 99999); click(600); lobbyChanged(); };
 $$('.presets button').forEach(b => b.onclick = () => { Object.assign(CFG, PRESETS[b.dataset.p]); syncLobbyUI(); lobbyChanged(); click(600); });
-$('#cfgExtreme').onchange = e => { CFG.extreme = e.target.checked; lobbyChanged(); };
+$('#cfgExtreme').onchange = e => { CFG.extreme = e.target.checked; if ($('#extremeOpts')) $('#extremeOpts').style.display = CFG.extreme ? '' : 'none'; lobbyChanged(); };
+if ($('#cfgTac')) $('#cfgTac').onchange = e => { CFG.tac = e.target.checked; lobbyChanged(); };
+if ($('#cfgOutp')) $('#cfgOutp').onchange = e => { CFG.outposts = e.target.checked; lobbyChanged(); };
 if ($('#cfgMode')) $('#cfgMode').onchange = e => { CFG.mode = e.target.value; lobbyChanged(); };
 if ($('#cfgSize')) { $('#cfgSize').innerHTML = Object.entries(MAP_SIZES).map(([v, n]) => `<option value="${v}">${n}</option>`).join(''); $('#cfgSize').value = CFG.size || 160; $('#cfgSize').onchange = e => { CFG.size = +e.target.value; lobbyChanged(); }; }
 $$('#allySeg button').forEach(b => b.onclick = () => { CFG.ally = b.dataset.a; syncLobbyUI(); lobbyChanged(); });
