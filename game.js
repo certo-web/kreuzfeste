@@ -131,8 +131,8 @@ const B = {
   stocks:     { name: 'Pranger', s: 1, hp: 120, cost: { gold: 50 }, bad: 1, desc: 'Böses Ding: Furcht treibt zur Arbeit an – aber −Beliebtheit und schwächere Truppen.', k: 0.62 },
   stable:     { name: 'Stall', s: 3, hp: 250, cost: { wood: 20 }, workers: 1, desc: 'Züchtet Pferde für Ritter (bis zu 4 je Stall).', k: 0.95, wood: 1 },
   mercpost:   { name: 'Söldnerposten', s: 3, hp: 300, cost: { wood: 10 }, desc: 'Das dunkle Lederzelt der arabischen Söldner. Heuert sofort Kämpfer an – für Gold und einen freien Bauern, ohne Waffen aus der Waffenkammer.', k: 0.88, wood: 1 },
-  moat:       { name: 'Burggraben', s: 1, hp: 300, cost: { gold: 4 }, flat: 'moat', desc: 'Wassergraben (ziehen). Feinde müssen ihn erst zuschütten – das dauert.', k: 1 },
-  pitch:      { name: 'Pechgraben', s: 1, hp: 100, cost: { pitch: 1 }, flat: 'pitch', walk: 1, desc: 'Pech (ziehen). Betreten Feinde ihn und steht ein eigener Schütze in der Nähe, geht er in Flammen auf.', k: 1 },
+  moat:       { name: 'Burggraben', s: 1, hp: 300, cost: { gold: 4 }, flat: 'moat', desc: 'Wird nur abgesteckt (ziehen). Dann Truppen wählen und mit der Schaufel auf den Graben klicken – sie heben ihn aus. Feinde müssen ihn erst zuschütten.', k: 1 },
+  pitch:      { name: 'Pechgraben', s: 1, hp: 100, cost: { pitch: 1 }, flat: 'pitch', walk: 1, desc: 'Pech (ziehen) – 1 Pech reicht für 2 Felder. Betreten Feinde ihn und steht ein eigener Schütze in der Nähe, geht er in Flammen auf.', k: 1 },
   pit:        { name: 'Fallgrube', s: 1, hp: 100, cost: { wood: 6 }, flat: 'pit', walk: 1, hidden: 1, desc: 'Für Feinde unsichtbar. Der erste Feind, der hineintritt, wird schwer verletzt.', k: 1 },
   biggate:    { name: 'Großes Torhaus', s: 3, hp: 3000, cost: { stone: 40 }, desc: 'Breites, starkes Tor mit Wehrgang. Eigene Leute passieren, Feinde nicht. Anklicken: Tor öffnen oder verriegeln.', k: 1.0 },
   drawbridge: { name: 'Zugbrücke', s: 1, hp: 300, cost: { wood: 10 }, flat: 'bridge', desc: 'Auf den eigenen Burggraben vor ein Tor setzen (ziehen). Anklicken: hochziehen oder herablassen – heruntergelassen kann auch der Feind sie benutzen.', k: 1 },
@@ -265,7 +265,7 @@ const START_MIX = ['archer', 'spearman', 'archer', 'spearman', 'maceman', 'araba
 const inPeace = () => !!(G && CFG.peace > 0 && G.t < CFG.peace * 60);
 const pactOf = (a, b) => G && G.pacts && G.pacts.find(p => ((p.a === a && p.b === b) || (p.a === b && p.b === a)) && G.t < p.until);
 const peaceBetween = (a, b) => inPeace() || !!pactOf(a, b);
-const CFG = { ...PRESETS.classic, peace: 0, mode: 'conquest', ecoGoal: 25000, ai: true, ally: 'coop', lords: ['kadar'], size: 160 };
+const CFG = { ...PRESETS.classic, aiSmart: 3, aiCustom: false, aiP: null, peace: 0, mode: 'conquest', ecoGoal: 25000, ai: true, ally: 'coop', lords: ['kadar'], size: 160 };
 const LORDS = {
   kadar: { name: 'Emir Kadar', voice: 'emir', desc: 'Ausgewogen. Mittlere Steuern, gemischte Heere, gelegentliche Überfälle, später Katapulte, Türme und Leitern.', waves: 3 },
   malik: { name: 'Wesir Malik', voice: 'malik', desc: 'Gierig und Belagerungsmeister. Hohe Steuern, viel Eisen, früh Katapulte, Rammböcke und Feuer. Greift den Reichsten an.', waves: 2 },
@@ -936,6 +936,50 @@ function affordable(cost, res, mult = 1) { if (!cost || !res || !Number.isFinite
 function pay(cost, res, mult = 1) { for (const k in cost) res[k] -= cost[k] * mult; }
 function costStr(cost) { return Object.entries(cost).map(([k, v]) => v + ' ' + RES_NAMES[k]).join(', ') || 'kostenlos'; }
 function costHtml(cost) { const e = Object.entries(cost); return e.length ? e.map(([k, v]) => `<span><img src="${icon(k)}" alt="">${v}</span>`).join('') : '<span>frei</span>'; }
+const DIG_T = 8;   // seconds one ordinary soldier needs for one moat tile
+function digRate(t) {   // who can dig and how fast – light foot fast, heavy armour slow; riders, engines, the lord and assassins do not dig
+  const d = U[t]; if (!d || t === 'lord' || t === 'peasant' || t === 'assassin' || d.mounted || d.dog || d.siege || d.crew || d.tw || d.ram || d.tower || d.shield || d.fixed) return 0;
+  return ['firestarter', 'tunneler', 'ladderman', 'spearman', 'engineer'].includes(t) ? 1.35 : ['swordsman', 'pikeman', 'templar', 'saracen'].includes(t) ? .55 : 1;
+}
+const undug = (b, team) => !!b && b.kind === 'b' && b.type === 'moat' && b.built < 1 && b.team === team && G.buildings.includes(b);
+function moatSegment(b0, max = 400) {   // the connected stretch of marked moat
+  const out = [b0], seen = new Set([b0.id]);
+  for (let i = 0; i < out.length && out.length < max; i++) { const b = out[i]; for (let j = -1; j <= 1; j++) for (let k = -1; k <= 1; k++) { const o = inb(b.x + k, b.y + j) && G.occ[(b.y + j) * N + b.x + k]; if (o && !seen.has(o.id) && undug(o, b0.team)) { seen.add(o.id); out.push(o); } } }
+  return out;
+}
+function nextDig(u) {   // the nearest marked tile with the fewest diggers
+  let best = null, bs = 1e9;
+  for (const b of G.buildings) { if (b.type !== 'moat' || b.built >= 1 || b.team !== u.team) continue; const d = dist(u.x, u.y, b.x + .5, b.y + .5); if (d > 10) continue; let n = 0; for (const v of G.units) if (v !== u && v.digId === b.id) n++; const sc = d + n * 2.5; if (sc < bs) { bs = sc; best = b; } }
+  return best;
+}
+function digTick(u, dt) {
+  let b = bById(u.digId);
+  if (!undug(b, u.team)) { b = nextDig(u); if (!b) { u.digId = null; u.working = false; guard(u); return false; } u.digId = b.id; u.path = null; u.digBad = 0; }
+  const r = digRate(u.type); if (!r) { u.digId = null; return false; }
+  if (u.L === 0 && Math.floor(u.x) === b.x && Math.floor(u.y) === b.y) {
+    u.working = true; u.path = null; u.target = null;
+    b.built = Math.min(1, b.built + dt * r / DIG_T);
+    if (Math.random() < dt * .6) fxAdd({ type: 'dust', x: u.x + rnd(-.3, .3), y: u.y + rnd(-.3, .3), z: .1, life: .7, r: 5 });
+    if (b.built >= 1) { G.bver++; pushOut(b); fxAdd({ type: 'snd', name: 'build', x: b.x, y: b.y, team: u.team, v: .4 }); }
+    return true;
+  }
+  u.working = false;
+  if (!u.path || u.pi >= u.path.length) {
+    if (!pathTo(u, goalTile(b.x, b.y, 0), b.x + .5, b.y + .5) || (u.path && u.path.partial)) {
+      u.digBad = (u.digBad || 0) + 1; u.path = null;
+      if (u.digBad > 3) { u.digId = null; notify(u.team, U[u.type].name + ' kommt nicht an den Graben heran.', 1, null, 10); return false; }
+      return true;
+    }
+  }
+  moveAlong(u, dt); return true;
+}
+function musterSpot(u, bar, pos) {   // no rally flag: fresh recruits take free places near the door instead of standing on one another
+  const spots = tilesAround(Math.floor(pos.x), Math.floor(pos.y), 0, 48, u.team).filter(([x, y]) => { const o = G.occ[y * N + x]; return !(o && o.kind === 'b') && dist(x + .5, y + .5, pos.x, pos.y) >= 1.4; });
+  if (!spots.length) { u.home = { x: pos.x, y: pos.y, L: 0 }; return; }
+  const taken = new Set(); for (const v of G.units) if (v.team === u.team && v !== u && v.type !== 'peasant' && v.home) taken.add(Math.floor(v.home.x) + ',' + Math.floor(v.home.y));
+  const pick = spots.find(([x, y]) => !taken.has(x + ',' + y)) || spots[(bar.mN = (bar.mN || 0) + 1) % spots.length];
+  u.home = { x: pick[0] + .5, y: pick[1] + .5, L: 0 }; u.st = 'move'; pathTo(u, goalTile(pick[0], pick[1], 0), u.home.x, u.home.y);
+}
 function pushOut(b) {
   if (!B[b.type].walk) for (const u of G.units) if (u.L === 0 && u.x >= b.x && u.x < b.x + b.s && u.y >= b.y && u.y < b.y + b.s) { const p = freeNear(u.x, u.y, u.team); u.x = p.x; u.y = p.y; u.path = null; }
   return b;
@@ -945,6 +989,12 @@ function repairCost(b) {   // stone for stone buildings, wood for wooden ones �
   return { [base[0]]: Math.max(1, Math.ceil(base[1] * miss * (WALK_Z[b.type] != null ? 1.5 : 1))) };
 }
 const canRepair = b => b && b.built >= 1 && b.type !== 'keep' && !B[b.type].flat && b.hp < b.maxhp * .98 && !(b.burn > 0) && !b.repair;
+function layoutRot(tm, x, y, s) {   // the computer's gatehouse turns with the wall drawn in its plan
+  const L = new Set(); for (const e of tm.layout || []) if (e[0] === 'wall' || e[0] === 'lowwall') L.add(e[1] + ',' + e[2]);
+  const W = (X, Y) => L.has(X + ',' + Y) ? 1 : 0; let ax = 0, ay = 0;
+  for (let j = 0; j < s; j++) { ax += W(x - 1, y + j) + W(x + s, y + j); ay += W(x + j, y - 1) + W(x + j, y + s); }
+  return ay > ax ? 1 : ay < ax ? 0 : gateRot(x, y, s, tm.id);
+}
 function gateRot(x, y, s, team) {   // 0: the wall runs along x (as drawn), 1: along y (mirrored)
   const W = (X, Y) => { const o = inb(X, Y) && G.occ[Y * N + X]; return o && o.kind === 'b' && o.team === team && (o.type === 'wall' || o.type === 'lowwall') ? 1 : 0; };
   let ax = 0, ay = 0; for (let j = 0; j < s; j++) { ax += W(x - 1, y + j) + W(x + s, y + j); ay += W(x + j, y - 1) + W(x + j, y + s); }
@@ -1022,6 +1072,7 @@ function walkCost(x, y, L, team, breach, climb) {
   if (!o) return 1;
   if (o.kind === 'tree') return -1;
   if (o.type === 'drawbridge') return o.up ? (breach && hostile(o.team, team) ? 12 : -1) : 1;
+  if (o.type === 'moat' && o.built < 1) return 1;   // only marked, not dug yet
   if (B[o.type].walk) return 1;
   if (GATES.includes(o.type) && !hostile(o.team, team)) { if (o.lock) return -1; if (o.s >= 3 && (o.rot ? y - o.y : x - o.x) !== 1) return -1; return 1; }
   if (hostile(o.team, team) && o.type !== 'keep') { if (climb && WALK_Z[o.type] != null) return 3; if (breach) return 12; }
@@ -1142,7 +1193,7 @@ function killUnit(u) {
   if (!u.silent) fxAdd({ type: 'corpse', x: u.x, y: u.y, z: u.z, life: 7, team: u.team, utype: u.type, face: u.face });
   if (G.teams[u.team] && G.teams[u.team].human && u.type !== 'peasant' && !u.silent) G.teams[u.team].stats.lost++;
   if (u.type === 'peasant' && !u.silent && u.killer != null && G.teams[u.team]) {   // a peasant killed by the enemy: counted, reported, and his workplace stands empty
-    const tm = G.teams[u.team]; tm.stats.peasants = (tm.stats.peasants || 0) + 1; tm.monthKilled = (tm.monthKilled || 0) + 1;
+    const tm = G.teams[u.team]; tm.stats.peasants = (tm.stats.peasants || 0) + 1; tm.monthKilled = (tm.monthKilled || 0) + 1; tm.lastKill = { x: u.x, y: u.y };
     if (u.job) u.job.warn = 'Arbeiter getötet';
     if (u.carry) fxAdd({ type: 'text', x: u.x, y: u.y, z: 1, life: 1.5, txt: (u.order && u.order.n || 1) + ' ' + RES_NAMES[u.carry] + ' verloren', team: u.team });
   }
@@ -1331,7 +1382,7 @@ function damage(tgt, amt, src) {
     else if (tm) for (const h of G.teams) if (h && h.human && hostile(h.id, tgt.team)) { if (tm.lk === 'kadar') notify(h.id, tm.name + ' wankt!', 0, 'adv_emirhurt', 120); notify(h.id, null, 0, lordVoice(tgt.team, 'hurt'), 120); }
   }
   if (tgt.type === 'peasant' && src && src.team != null && hostile(src.team, tgt.team)) notify(tgt.team, 'Unsere Bauern werden angegriffen!', 1, 'adv_peasant_attack', 30, { x: tgt.x, y: tgt.y });
-  if (tgt.hp <= 0) { if (src && src.team != null) tgt.killer = src.team; killUnit(tgt); }
+  if (tgt.hp <= 0) { if (src && src.team != null && hostile(src.team, tgt.team)) tgt.killer = src.team; killUnit(tgt); }   // own stones, fire or pitch are no enemy
 }
 
 function updateUnit(u, dt) {
@@ -1355,6 +1406,7 @@ function updateUnit(u, dt) {
   if (d.crew && (u.crew ?? d.crew) < d.crew) { u.target = null; u.path = null; u.st = 'idle'; return; }   // no crew: the engine stands still
   if (d.eng) { u.working = false; if (u.task && engTask(u, dt)) return; }
   if (d.tunnel && tunnelTick(u, dt)) return;
+  if (u.digId != null && digTick(u, dt)) return;
   if (u.st === 'move') {
     const r = moveAlong(u, dt);
     if (r !== 'moving') { u.st = 'idle'; guard(u); }
@@ -1395,7 +1447,7 @@ function updateUnit(u, dt) {
     else if (d.siege) { if (!u.ordered) u.target = buildingNear(u, d.range) || enemiesNear(u, d.range) || null; }
     else if (d.ram) { if (!u.ordered) u.target = structNear(u, 3) || null; }
     else if (d.arson) { if (!u.ordered || !u.target) u.target = buildingNear(u, sight, true) || enemiesNear(u, 2) || u.target; }
-    else if (!u.target || (u.target.kind === 'b' && !u.ordered)) { const e = enemiesNear(u, sight); if (e && (u.ordered || u.st === 'wave' || u.st === 'amove' || !u.home || dist(e.x, e.y, u.home.x, u.home.y) <= leash + rangeOf(u))) u.target = e; }
+    else if (!u.target || (u.target.kind === 'b' && !u.ordered)) { const e = u.st === 'wave' && tm && tm.ai && aiTac().focus ? smartFoe(u, sight) : enemiesNear(u, sight); if (e && (u.ordered || u.st === 'wave' || u.st === 'amove' || !u.home || dist(e.x, e.y, u.home.x, u.home.y) <= leash + rangeOf(u))) u.target = e; }
   }
   if (u.target && !u.ordered && u.home && u.st === 'idle' && u.target.kind === 'u' && dist(u.target.x, u.target.y, u.home.x, u.home.y) > leash + rangeOf(u) + 2) { u.target = null; u.retreat = true; pathTo(u, goalNear(u.home.x, u.home.y, 1, u.home.L || 0), u.home.x, u.home.y); return; }
   if (u.target) {
@@ -1422,6 +1474,15 @@ function updateUnit(u, dt) {
     let goal = u.goal;
     if (u.st === 'wave') { const tg = G.teams[u.goalTeam]; if (!tg || !tg.alive) u.goalTeam = pickWaveTarget(u.team); goal = G.teams[u.goalTeam] && G.teams[u.goalTeam].lord; }
     if (!goal || goal.dead) { u.st = 'idle'; guard(u); return; }
+    if (u.mw && u.st === 'wave') {   // gather first (and with "siege first" the foot soldiers wait a while longer)
+      const A = tm && tm.aiS, M = A && A.mw && A.mw.id === u.mw ? A.mw : null;
+      if (!M) u.mw = 0;
+      else if (!M.go || (M.meleeT && G.t < M.meleeT && !d.ranged)) {
+        if (dist(u.x, u.y, M.x, M.y) > 2.6) { u.repath -= dt; if (!u.path || u.pi >= u.path.length || u.repath <= 0) { u.repath = 10; if (!pathTo(u, goalNear(M.x, M.y, 2.2, 0), M.x, M.y, { max: 30000 })) { u.mw = 0; return; } } moveAlong(u, dt); }
+        else { u.path = null; if (!M.hold) u.mw = 0; }
+        return;
+      } else { u.mw = 0; u.path = null; }
+    }
     if (u.st === 'amove' && dist(u.x, u.y, goal.x, goal.y) < 1.5) { u.st = 'idle'; guard(u); return; }
     u.repath -= dt;
     if (!u.path || u.pi >= u.path.length || u.repath <= 0) { pathTo(u, goalNear(goal.x, goal.y, 1.2, 0), goal.x, goal.y, { breach: true, max: 30000 }); u.repath = 14; }
@@ -1540,7 +1601,7 @@ function towerTick(u, dt) {
 const TUNNEL_T = b => b && b.type !== 'keep' && b.type !== 'stairs' && WALK_Z[b.type] != null;
 function tunnelBlocked(x0, y0, x1, y1) {
   const n = Math.ceil(dist(x0, y0, x1, y1) * 3);
-  for (let i = 0; i <= n; i++) { const x = Math.floor(x0 + (x1 - x0) * i / n), y = Math.floor(y0 + (y1 - y0) * i / n); if (!inb(x, y)) return true; const t = G.T[y * N + x], o = G.occ[y * N + x]; if (t === WATER || t === ROCK || (o && o.kind === 'b' && (o.type === 'moat' || o.type === 'keep'))) return true; }
+  for (let i = 0; i <= n; i++) { const x = Math.floor(x0 + (x1 - x0) * i / n), y = Math.floor(y0 + (y1 - y0) * i / n); if (!inb(x, y)) return true; const t = G.T[y * N + x], o = G.occ[y * N + x]; if (t === WATER || t === ROCK || (o && o.kind === 'b' && ((o.type === 'moat' && o.built >= 1) || o.type === 'keep'))) return true; }
   return false;
 }
 function tunnelTick(u, dt) {
@@ -1766,7 +1827,7 @@ function castleClosed(team) {
     const i = y * N + x, t = G.T[i]; if (t === WATER || t === ROCK || t === STONE || t === IRON) return false;
     const o = G.occ[i]; if (!o || o.kind === 'tree') return true;
     if (o.type === 'drawbridge') return !o.up;
-    return !!B[o.type].walk && o.type !== 'moat';
+    return (!!B[o.type].walk && o.type !== 'moat') || (o.type === 'moat' && o.built < 1);
   };
   for (let y = k.y - 1; y <= k.y + k.s; y++) for (let x = k.x - 1; x <= k.x + k.s; x++) if (inb(x, y) && pass(x, y) && !seen[y * N + x]) { seen[y * N + x] = 1; q.push(y * N + x); }
   let n = 0;
@@ -1780,7 +1841,7 @@ function castleClosed(team) {
 function castleLeak(team) {   // shortest way out from the keep; the last spot next to the own walls is the gap
   const tm = G.teams[team], k = tm && tm.keep; if (!k) return null;
   const from = new Int32Array(NN).fill(-2), q = new Int32Array(NN), wallish = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const o = inb(x + i, y + j) && G.occ[(y + j) * N + x + i]; if (o && o.kind === 'b' && o.team === team && (WALK_Z[o.type] != null || o.type === 'moat') && o.type !== 'keep') return true; } return false; };
-  const pass = (x, y) => { const i = y * N + x, t = G.T[i]; if (t === WATER || t === ROCK || t === STONE || t === IRON) return false; const o = G.occ[i]; if (!o || o.kind === 'tree') return true; if (o.type === 'drawbridge') return !o.up; return !!B[o.type].walk && o.type !== 'moat'; };
+  const pass = (x, y) => { const i = y * N + x, t = G.T[i]; if (t === WATER || t === ROCK || t === STONE || t === IRON) return false; const o = G.occ[i]; if (!o || o.kind === 'tree') return true; if (o.type === 'drawbridge') return !o.up; return (!!B[o.type].walk && o.type !== 'moat') || (o.type === 'moat' && o.built < 1); };
   let h = 0, e = 0;
   for (let y = k.y - 1; y <= k.y + k.s; y++) for (let x = k.x - 1; x <= k.x + k.s; x++) if (inb(x, y) && pass(x, y) && from[y * N + x] === -2) { from[y * N + x] = -1; q[e++] = y * N + x; }
   const R = 46, cx = k.x + k.s / 2, cy = k.y + k.s / 2;
@@ -2220,7 +2281,7 @@ function popEffects(team) {
 }
 const fmtPos = b => b ? { x: b.x + b.s / 2, y: b.y + b.s / 2 } : null;
 function monthlyReport(tm) {
-  if (tm.monthKilled) { notify(tm.id, 'Diesen Monat wurden ' + tm.monthKilled + ' Bauern vom Feind getötet.', 1, 'adv_peasant_lost', 0); tm.monthKilled = 0; }
+  if (tm.monthKilled) { notify(tm.id, 'Diesen Monat wurden ' + tm.monthKilled + ' Bauern vom Feind getötet' + (tm.lastKill ? ' – klicken zeigt den letzten Ort.' : '.'), 1, 'adv_peasant_lost', 0, tm.lastKill); tm.monthKilled = 0; }
   const team = tm.id, res = tm.res, food = foodTotal(res) + (tm.incoming ? FOODS.reduce((a, f) => a + (tm.incoming[f] || 0), 0) : 0), n = peasants(team).length;
   const gr = G.buildings.find(b => b.team === team && b.type === 'granary');
   if (tm.lastFood != null && n > 0) {
@@ -2382,7 +2443,7 @@ const CMD_SCHEMA = {
   build: { type: 'btype', x: 'tile', y: 'tile', rot: 'int?' }, line: { type: 'btype', pts: 'pts' }, demolish: { id: 'int' },
   ration: { v: 'int' }, tax: { v: 'int' }, trade: { r: 'good', n: 'qty?', dir: 'dir' }, rally: { x: 'num', y: 'num' }, flag: { x: 'num', y: 'num', fid: 'int?', bid: 'int?', type: 'utype?', keep: 'bool?' }, flagMove: { fid: 'int', x: 'num', y: 'num' }, unflag: { fid: 'int', bid: 'int?', type: 'utype?' },
   product: { id: 'int', v: 'str' }, stance: { ids: 'ids', v: 'str' }, recruit: { type: 'utype', bid: 'int', n: 'qty?' },
-  reload: { ids: 'ids' }, surrender: {}, tactic: { id: 'str', x: 'num', y: 'num', nonce: 'int?', flag: 'bool?' }, stop: { ids: 'ids' }, ammo: { ids: 'ids', ammo: 'str' },
+  reload: { ids: 'ids' }, dig: { ids: 'ids', id: 'int' }, surrender: {}, tactic: { id: 'str', x: 'num', y: 'num', nonce: 'int?', flag: 'bool?' }, stop: { ids: 'ids' }, ammo: { ids: 'ids', ammo: 'str' },
   order: { ids: 'ids', x: 'num', y: 'num', tu: 'int?', tb: 'int?', amove: 'bool?', form: 'str?' },
   demolishMany: { ids: 'ids' }, persona: { v: 'str' }, taunt: { v: 'str' }, ground: { ids: 'ids', x: 'num', y: 'num' }, show: { id: 'int' }, ping: { x: 'num', y: 'num' }, tribute: { to: 'int', r: 'res', n: 'amt' }, pact: { to: 'int', min: 'int' },
   repair: { id: 'int' }, disband: { ids: 'ids' }, towall: { ids: 'ids' },
@@ -2418,16 +2479,28 @@ function exec(team, c) {
 function execRaw(team, c) {
   const tm = G.teams[team]; if (!tm || !tm.alive || !c) return;
   const res = tm.res;
+  if (['order', 'stop', 'ground', 'towall', 'totent', 'man', 'disband'].includes(c.k) && Array.isArray(c.ids)) for (const u of byIds(team, c.ids)) { u.digId = null; u.working = false; }   // a new order ends the digging
   switch (c.k) {
+    case 'dig': {
+      const b0 = bById(c.id); if (!undug(b0, team)) return reject(team, 'Dort ist kein abgesteckter Graben mehr.', 1, null, 3);
+      const us = byIds(team, c.ids).filter(u => !u.dead && digRate(u.type) > 0);
+      if (!us.length) return reject(team, 'Diese Truppen graben nicht (Reiter, Geräte, Burgherr und Meuchelmörder).', 1, null, 3);
+      const seg = moatSegment(b0).sort((a, b) => dist(a.x, a.y, b0.x, b0.y) - dist(b.x, b.y, b0.x, b0.y));
+      us.forEach((u, i) => { if (u.docked) undock(u); u.target = null; u.task = null; u.retreat = false; u.ordered = false; u.st = 'idle'; u.path = null; u.home = null; u.digBad = 0; u.digId = seg[i % seg.length].id; });
+      notify(team, us.length + (us.length > 1 ? ' Mann heben' : ' Mann hebt') + ' den Graben aus.', 0, null, 2);
+      break;
+    }
     case 'build': {
       const d = B[c.type]; if (!d || c.type === 'keep' || d.nomenu) return;
-      if (!affordable(d.cost, res)) return reject(team, 'Nicht genug Ressourcen: ' + costStr(d.cost), 1, needVoice(d.cost, res), 8);
+      const half = c.type === 'pitch' && (tm.pitchCred || 0) > 0;   // one pitch covers two tiles
+      if (!half && !affordable(d.cost, res)) return reject(team, 'Nicht genug Ressourcen: ' + costStr(d.cost), 1, needVoice(d.cost, res), 8);
       const why = canPlace(c.type, c.x, c.y, team, c.rot); if (why) return reject(team, why, 1, 'adv_noplace', 10);
       if (c.type === 'brazier') { const o = G.occ[c.y * N + c.x]; if (o && o.kind === 'b') { pay(d.cost, res); tm.stats.built++; placeAttached('brazier', c.x, c.y, team); fxAdd({ type: 'snd', name: 'brazier', x: c.x, y: c.y, team, v: .6 }); if (!tm.brzMsg) { tm.brzMsg = 1; notify(team, null, 0, 'adv_brazier'); } break; } }
       let replaced = 0;
       if (c.type === 'biggate' || c.type === 'drawbridge' || INWALL.includes(c.type)) replaced = replaceUnder(c.type, c.x, c.y, team) * (c.type === 'drawbridge' ? 0 : 1);
       if (c.type === 'gate') for (let j = 0; j < d.s; j++) for (let i = 0; i < d.s; i++) { const o = G.occ[(c.y + j) * N + c.x + i]; if (o && o.kind === 'b' && o.type === 'wall' && o.team === team) { G.buildings.splice(G.buildings.indexOf(o), 1); G.occ[(c.y + j) * N + c.x + i] = null; replaced++; } }
-      pay(d.cost, res); tm.stats.built++; if (replaced) res.stone += replaced;
+      if (half) tm.pitchCred--; else { pay(d.cost, res); if (c.type === 'pitch') tm.pitchCred = 1; } tm.stats.built++; if (replaced) res.stone += replaced;
+      if (c.type === 'moat') notify(team, 'Graben abgesteckt – wählt Truppen und klickt mit der Schaufel darauf, dann heben sie ihn aus.', 0, null, 25);
       const rot0 = GATES.includes(c.type) ? (c.rot != null ? c.rot & 1 : gateRot(c.x, c.y, d.s, team)) : 0;
       const b = pushOut(place(c.type, c.x, c.y, team, !!replaced, d.ext ? c.rot & 1 : 0)); if (GATES.includes(c.type)) { b.rot = rot0; G.bver++; } if (replaced) notify(team, (INWALL.includes(c.type) ? B[c.type].name : 'Torhaus') + ' in die Mauer eingesetzt (' + replaced + ' Mauerstücke ersetzt, Stein zurück).', 0); fxAdd({ type: 'snd', name: 'build', x: c.x, y: c.y, team, v: .6 });
       if (d.good && !tm.goodMsg) { tm.goodMsg = 1; notify(team, null, 0, 'adv_good'); }
@@ -2437,9 +2510,10 @@ function execRaw(team, c) {
     case 'line': {
       if (!LINE_TYPES.includes(c.type) || !Array.isArray(c.pts)) return;
       const cost = B[c.type].cost; let n = 0, fail = 0;
-      for (const [x, y] of c.pts.slice(0, 200)) { if (canPlace(c.type, x, y, team)) continue; if (!affordable(cost, res)) { fail++; continue; } pay(cost, res); if (c.type === 'drawbridge') replaceUnder('drawbridge', x, y, team); pushOut(place(c.type, x, y, team, false)); n++; }
+      for (const [x, y] of c.pts.slice(0, 200)) { if (canPlace(c.type, x, y, team)) continue; const half = c.type === 'pitch' && (tm.pitchCred || 0) > 0; if (!half && !affordable(cost, res)) { fail++; continue; } if (half) tm.pitchCred--; else { pay(cost, res); if (c.type === 'pitch') tm.pitchCred = 1; } if (c.type === 'drawbridge') replaceUnder('drawbridge', x, y, team); pushOut(place(c.type, x, y, team, false)); n++; }
       if (n) fxAdd({ type: 'snd', name: 'build', x: c.pts[0][0], y: c.pts[0][1], team, v: .6 });
       if (fail) notify(team, 'Nicht genug Ressourcen für den ganzen Abschnitt.', 1, 'adv_nores', 8);
+      if (n && c.type === 'moat') notify(team, 'Graben abgesteckt – wählt Truppen und klickt mit der Schaufel darauf, dann heben sie ihn aus.', 0, null, 25);
       break;
     }
     case 'demolish': { const b = bById(c.id); if (!b || b.team !== team || b.type === 'keep') return; for (const k in B[b.type].cost) if (k !== 'gold') res[k] += Math.floor(B[b.type].cost[k] / 2); destroyBuilding(b, true); break; }
@@ -2603,7 +2677,7 @@ function execRaw(team, c) {
         for (const p of ps) { p.dead = true; G.units.splice(G.units.indexOf(p), 1); }
         const pos = spawnPoint(bar, team);
         const u = spawnUnit(type, team, pos.x + rnd(-.2, .2), pos.y + rnd(-.2, .2));
-        if (!sendToRally(u, tm, bar, type)) u.home = { x: pos.x + rnd(-1.5, 1.5), y: pos.y + rnd(.5, 2.5), L: 0 };
+        if (!sendToRally(u, tm, bar, type)) musterSpot(u, bar, pos);
         made++;
       }
       tm.stats.recruited += made;
@@ -2888,6 +2962,7 @@ function aiEconTick(tm, dt) {
 function aiTick(dt) { for (const tm of G.teams) if (tm && tm.ai && tm.alive) aiTeamTick(tm, dt); }
 function aiTeamTick(tm, dt) {
   const A = tm.aiS, P = PS(tm), S = P.siege, pw = CFG.aiPower * (CFG.extreme ? 2 : 1);
+  aiWaveTick(tm, dt);
   if (tm.keep) {   // alarm: enemies inside the castle grounds
     const kc = bCenter(tm.keep), intr = G.units.filter(v => hostile(v.team, tm.id) && v.type !== 'peasant' && !v.dead && !v.under && dist(v.x, v.y, kc.x, kc.y) < 24);
     A.alarmT = (A.alarmT || 0) - dt;
@@ -2925,8 +3000,8 @@ function aiTeamTick(tm, dt) {
       const econ = G.buildings.filter(b => b.team === tm.id && B[b.type].workers && b.built >= 1).length, ecoMul = clamp(.75 + econ * .04 + tm.res.gold / 20000, .75, 1.5);
       const n = Math.min(160, Math.max(2, Math.round((3 + 3 * (w - 1)) * pw * P.att.size * ecoMul)));
       const mix = stageOf(P, w), sp = tm.spawn;
-      let made = 0, short = 0;
-      const mk = type => { const why = aiRecruit(tm, type); if (why) { short++; A.shortWhy = why; return null; } made++; const u = spawnUnit(type, tm.id, sp.x + rnd(-1, 2), sp.y + rnd(-.5, 1)); u.st = 'wave'; u.goalTeam = target; u.stance = 'aggr'; if (P.att.raidWaves && !U[type].siege && !U[type].ladder) u.raid = true; return u; };
+      let made = 0, short = 0; const wu = [];
+      const mk = type => { const why = aiRecruit(tm, type); if (why) { short++; A.shortWhy = why; return null; } made++; const u = spawnUnit(type, tm.id, sp.x + rnd(-1, 2), sp.y + rnd(-.5, 1)); wu.push(u); u.st = 'wave'; u.goalTeam = target; u.stance = 'aggr'; if (P.att.raidWaves && !U[type].siege && !U[type].ladder) u.raid = true; return u; };
       if (tm.res.gold < unitGold(mix[0]) * 2 || peasants(tm.id).length < 3) { A.wave--; A.waveT = 40; aiLog(tm, 'Welle verschoben: ' + Math.floor(tm.res.gold) + ' Gold, ' + peasants(tm.id).length + ' Bauern'); return; }
       for (let i = 0; i < n; i++) mk(mix[i % mix.length]);
       const soldiers = made;
@@ -2949,6 +3024,11 @@ function aiTeamTick(tm, dt) {
       const lad = w >= from('ladders') ? Math.max(2, Math.round(n * S.ladders[1])) : 0;
       for (let i = 0; i < lad; i++) mk('ladderman');
       if (lad) extra.push(lad + ' Leiterträger');
+      { const TP = aiTac(), id = (G.waveSeq = (G.waveSeq || 0) + 1);   // gathering point and retreat watch for this wave
+        const st = (TP.muster || TP.side || TP.siege) && wu.length ? stagePoint(tm, target, TP.side) : null;
+        if (st) { const travel = dist(sp.x, sp.y, st.x, st.y) / .9; A.mw = { id, x: st.x, y: st.y, t0: G.t, max: travel + (TP.muster === 2 ? 60 : TP.muster === 1 ? 20 : 0), hold: TP.muster > 0, full: TP.muster === 2, siege: !!(TP.siege && tents) }; for (const u of wu) u.mw = id; }
+        else A.mw = null;
+        A.rw = TP.retreat && wu.length >= 4 ? { id, ids: wu.map(u => u.id), n0: wu.length, t0: G.t, loss: TP.retreat === 2 ? .5 : .67, target } : null; }
       for (const h of G.teams) if (h && h.human) fxAdd({ type: 'snd', name: 'horn', team: h.id });
       aiLog(tm, 'Welle ' + w + ': ' + made + ' Einheiten rekrutiert' + (short ? ', ' + short + ' gestrichen (' + A.shortWhy + ')' : '') + ', Rest ' + Math.floor(tm.res.gold) + ' Gold');
     notifyHumans('⚔ ' + tm.name + ' – Angriffswelle ' + w + ': ' + soldiers + ' Soldaten' + (extra.length ? ', ' + extra.join(', ') : '') + ' rücken an!', 1, lordVoice(tm.id, 'wave'));
@@ -2981,14 +3061,82 @@ function aiTeamTick(tm, dt) {
     const missing = (tm.layout || []).some(([type, x, y]) => !(G.occ[y * N + x] && G.occ[y * N + x].kind === 'b'));
     A.rebuildT = A.fortified ? 25 / pw : 1.1 / Math.max(.6, pw);
     if (!missing && !A.fortified) A.fortified = true;
+    for (const [type, x, y] of tm.layout || []) if (GATES.includes(type)) { const o = G.occ[y * N + x], r = layoutRot(tm, x, y, B[type].s); if (o && o.type === type && o.x === x && o.y === y && (o.rot || 0) !== r) { o.rot = r; G.bver++; } }
     for (const [type, x, y] of tm.layout || []) {
       const o = G.occ[y * N + x]; if (o && o.kind === 'b') continue;
       if (canPlace(type, x, y, tm.id) && !(G.occ[y * N + x] && G.occ[y * N + x].kind === 'tree')) continue;
       if (G.units.some(u => hostile(u.team, tm.id) && dist(u.x, u.y, x, y) < 7)) continue;
       if (A.fortified && !aiPay(tm, B[type].cost)) { aiLog(tm, 'Wiederaufbau ' + B[type].name + ': zu wenig Mittel'); break; }
-      pushOut(place(type, x, y, tm.id, false));
+      { const nb = pushOut(place(type, x, y, tm.id, false)); if (GATES.includes(type)) { nb.rot = layoutRot(tm, x, y, B[type].s); G.bver++; } }
       if (A.fortified) notifyHumans(tm.name + ' baut die Befestigungen wieder auf.', 0, 'adv_rebuild', null, 150);
       break;
+    }
+  }
+}
+// How cleverly the computer lords attack: five levels, each a set of tactics that can also be set one by one (Kreuzfeste's own design)
+const AI_PARAMS = [
+  ['muster', 'Sammeln vor dem Angriff', ['Nein – jeder Trupp zieht sofort los', 'Kurz sammeln (bis 20 s)', 'Bis die ganze Welle da ist (bis 60 s)']],
+  ['side', 'Angriffsseite', ['Kürzester Weg zur Burg', 'Die schwächste Seite (wenig Türme und Schützen)']],
+  ['focus', 'Zielwahl im Kampf', ['Der nächste Feind', 'Zuerst Schützen und Verwundete']],
+  ['retreat', 'Rückzug', ['Kämpfen bis zuletzt', 'Rückzug bei 2/3 Verlusten', 'Rückzug schon bei der Hälfte']],
+  ['siege', 'Belagerung zuerst', ['Alle stürmen gleichzeitig', 'Geräte und Schützen zuerst – das Fußvolk wartet bis 45 s']],
+];
+const AI_LEVELS = [null,
+  { name: 'Einfältig', desc: 'Jeder Trupp läuft los, sobald er bereit ist, und rennt geradewegs auf Euren Burgherrn zu.', p: { muster: 0, side: 0, focus: 0, retreat: 0, siege: 0 } },
+  { name: 'Einfach', desc: 'Die Angreifer sammeln sich kurz vor Eurer Burg, dann stürmen sie den kürzesten Weg.', p: { muster: 1, side: 0, focus: 0, retreat: 0, siege: 0 } },
+  { name: 'Normal', desc: 'Die ganze Welle sammelt sich und greift geschlossen an. Im Kampf trifft es zuerst Eure Schützen und Verwundeten.', p: { muster: 2, side: 0, focus: 1, retreat: 0, siege: 0 } },
+  { name: 'Klug', desc: 'Wie Normal – dazu suchen sie die Seite mit den wenigsten Türmen und Schützen und ziehen sich bei hohen Verlusten zurück, um Truppen für die nächste Welle zu retten.', p: { muster: 2, side: 1, focus: 1, retreat: 1, siege: 0 } },
+  { name: 'Meisterhaft', desc: 'Wie Klug – dazu gehen Belagerungsgeräte und Schützen zuerst vor; das Fußvolk stürmt erst, wenn Eure Mauern unter Beschuss stehen. Rückzug schon bei der Hälfte.', p: { muster: 2, side: 1, focus: 1, retreat: 2, siege: 1 } },
+];
+function aiTac() { const L = AI_LEVELS[clamp(Math.round(CFG.aiSmart ?? 3), 1, 5)] || AI_LEVELS[3]; return CFG.aiCustom && CFG.aiP ? { ...L.p, ...CFG.aiP } : L.p; }
+function stagePoint(tm, target, side) {   // where a wave gathers: ~19 fields out from the victim's keep, on the chosen side
+  const tg = G.teams[target], k = tg && (tg.keep || tg.lord); if (!k) return null;
+  const kc = k.s ? bCenter(k) : k, sp = tm.spawn || (tm.keep && bCenter(tm.keep)); if (!sp) return null;
+  const base = Math.atan2(sp.y - kc.y, sp.x - kc.x); let best = null, bs = 1e9;
+  for (let i = 0; i < (side ? 12 : 1); i++) {
+    const a = base + i * Math.PI / 6, p = freeNear(clamp(kc.x + Math.cos(a) * 19, 2, N - 3), clamp(kc.y + Math.sin(a) * 19, 2, N - 3), tm.id);
+    if (!p || dist(p.x, p.y, kc.x, kc.y) < 12) continue;
+    let sc = 0;
+    if (side) { const m = { x: (p.x + kc.x) / 2, y: (p.y + kc.y) / 2 };
+      for (const u of G.units) if (u.team === target && !u.dead && (U[u.type].ranged || U[u.type].tw) && dist(u.x, u.y, m.x, m.y) < 9) sc += 3;
+      for (const b of G.buildings) if (b.team === target && INWALL.includes(b.type) && dist(b.x + 1, b.y + 1, m.x, m.y) < 9) sc += 4;
+      sc += dist(p.x, p.y, sp.x, sp.y) * .12; }
+    if (sc < bs) { bs = sc; best = p; }
+  }
+  return best;
+}
+function smartFoe(u, r) {   // archers on the walls and the wounded first
+  if (inPeace()) return null;
+  let best = null, bs = 1e9; const mr = U[u.type].minRange || 0;
+  for (const v of G.units) {
+    if (v.dead || v.under || !hostile(v.team, u.team) || (v === u.noReach && G.t < u.noReachT) || (G.pacts && G.pacts.length && pactOf(u.team, v.team))) continue;
+    const d = dist(u.x, u.y, v.x, v.y); if (d > r || d < mr || !canHit(u, v)) continue;
+    const sc = d - (U[v.type].ranged ? 3 : 0) - (1 - v.hp / v.maxhp) * 3 + (v.type === 'peasant' ? 2 : 0);
+    if (sc < bs) { bs = sc; best = v; }
+  }
+  return best;
+}
+function aiWaveTick(tm, dt) {   // gathering, release and retreat of the current wave
+  const A = tm.aiS, M = A.mw;
+  if (M && !M.go) {
+    let n = 0, near = 0; for (const u of G.units) if (u.mw === M.id && !u.dead) { n++; if (dist(u.x, u.y, M.x, M.y) < 5) near++; }
+    const el = G.t - M.t0;
+    if (!n || (M.hold && near >= n * (M.full ? .9 : .6) && el > 4) || el >= M.max || (!M.hold && near > 0)) {
+      M.go = 1; M.goT = G.t; if (M.siege) M.meleeT = G.t + 45;
+      aiLog(tm, 'Welle ' + (A.wave || 0) + ' bricht auf (' + near + '/' + n + ' gesammelt)');
+    }
+  }
+  const R = A.rw;
+  if (R && G.t - R.t0 > 30 && (!M || M.id !== R.id || M.go)) {
+    const ids = new Set(R.ids), alive = G.units.filter(u => ids.has(u.id) && !u.dead && u.st === 'wave');
+    const tg = G.teams[R.target], lord = tg && tg.lord;
+    if (!alive.length || !tg || !tg.alive) A.rw = null;
+    else if (alive.length <= R.n0 * (1 - R.loss) && !(lord && !lord.dead && lord.hp < lord.maxhp * .3)) {
+      const home = tm.spawn || bCenter(tm.keep);
+      for (const u of G.units) if (u.team === tm.id && !u.dead && u.st === 'wave' && !ids.has(u.id) && u.goalTeam === R.target && (U[u.type].siege || U[u.type].ram || U[u.type].tower)) alive.push(u);   // the engines pull back too
+      for (const u of alive) { u.st = 'move'; u.goalTeam = null; u.target = null; u.mw = 0; u.home = { x: home.x + rnd(-2, 2), y: home.y + rnd(-2, 2), L: 0 }; pathTo(u, goalNear(u.home.x, u.home.y, 1.5, 0), u.home.x, u.home.y); }
+      A.rw = null; aiLog(tm, 'Rückzug mit ' + alive.length + ' von ' + R.n0);
+      notify(R.target, tm.name + ' bläst zum Rückzug – ' + alive.length + ' Angreifer fliehen!', 0, null, 30, { x: alive[0].x, y: alive[0].y });
     }
   }
 }
@@ -3215,7 +3363,7 @@ function update(dt) {
   if (G.storm > 0) G.storm -= dt;
   if ((G.slotT = (G.slotT || 0) - dt) <= 0) { G.slotT = .2; for (const tm of G.teams) if (tm) syncSlots(tm.id); }
   for (const b of G.buildings) {
-    if (b.built < 1) { b.built = Math.min(1, b.built + dt / (b.type === 'wall' || b.type === 'stairs' ? .5 : 2)); if (b.built >= 1) G.bver++; }
+    if (b.built < 1 && (b.type !== 'moat' || (G.teams[b.team] && G.teams[b.team].ai))) { b.built = Math.min(1, b.built + dt / (b.type === 'moat' ? 25 : b.type === 'wall' || b.type === 'stairs' ? .5 : 2)); if (b.built >= 1) { G.bver++; if (b.type === 'moat') pushOut(b); } }   // a human's moat is only marked – his troops dig it
     if (b.repair) { b.hp = Math.min(b.maxhp, b.hp + b.maxhp * dt / 5); if (Math.random() < dt * 3) fxAdd({ type: 'dust', x: b.x + Math.random() * b.s, y: b.y + Math.random() * b.s, z: rnd(.3, 1.5), life: .7, r: 6 }); if (b.hp >= b.maxhp || b.burn > 0) b.repair = false; }
     if (b.flash > 0) b.flash -= dt;
   }
@@ -3525,7 +3673,7 @@ function onClientData0(d) {
   }
 }
 const PK = ['arrow', 'stone', 'fire', 'oil', 'cow'];
-const PROTO = 13;
+const PROTO = 14;
 function takeSnapshot(d) {
   if (d.seq != null && d.seq <= (NET.lastSeq ?? -1)) return;               // stale or duplicate
   if (!G.gotFull && !(d.b && d.tr)) return;                                // wait for the first complete snapshot
@@ -4024,6 +4172,14 @@ function drawFlat(b, ghost, alpha = 1) {
   const kind = B[b.type].flat, z = cam.z;
   if (!ghost && kind === 'pit' && hostile(b.team, ME)) return;
   ctx.globalAlpha = (alpha ?? 1) * (ghost ? .7 : .35 + .65 * Math.min(1, b.built));
+  if (kind === 'moat' && !ghost && b.built < 1) {   // marked: pegged outline, the dug earth darkens as the work goes on
+    ctx.globalAlpha = alpha ?? 1;
+    tileDiamond(b.x + .04, b.y + .04, .92, 'rgba(120,85,45,' + (.2 + .5 * b.built).toFixed(2) + ')', null);
+    if (b.built > .05) tileDiamond(b.x + .5 - .42 * b.built, b.y + .5 - .42 * b.built, .84 * b.built, 'rgba(62,42,20,.8)', null);
+    const c = [toScreen(b.x + .06, b.y + .06), toScreen(b.x + .94, b.y + .06), toScreen(b.x + .94, b.y + .94), toScreen(b.x + .06, b.y + .94)];
+    ctx.setLineDash([4 * z, 3 * z]); ctx.strokeStyle = 'rgba(40,150,170,.95)'; ctx.lineWidth = 1.6 * z; ctx.beginPath(); ctx.moveTo(c[0].x, c[0].y); for (const q of c.slice(1)) ctx.lineTo(q.x, q.y); ctx.closePath(); ctx.stroke(); ctx.setLineDash([]);
+    ctx.globalAlpha = 1; return;
+  }
   if (kind === 'moat') {
     tileDiamond(b.x - .02, b.y - .02, 1.04, '#2f8c99', null);
     tileDiamond(b.x + .1, b.y + .1, .8, '#2a7f8d', null);
@@ -4694,6 +4850,14 @@ function drawFx(f) {
     if (IMG['ui/ping_flag']) { const s0 = 44 * z0; ctx.drawImage(IMG['ui/ping_flag'], p.x - s0 / 2, p.y - s0 * .95, s0, s0); }
     else { ctx.fillStyle = f.col; ctx.beginPath(); ctx.moveTo(p.x, p.y - 34 * z0); ctx.lineTo(p.x + 16 * z0, p.y - 29 * z0); ctx.lineTo(p.x, p.y - 23 * z0); ctx.fill(); }
     ctx.font = '700 ' + Math.round(11 * Math.max(.8, z0)) + 'px "Alegreya Sans"'; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.fillText(f.who || '', p.x, p.y - 38 * z0); ctx.globalAlpha = 1;
+  } else if (f.type === 'emark') {
+    const v = (G.umap && G.umap.get(f.uid)) || f.u; if (v && !v.dead) { f.x = v.x; f.y = v.y; f.z = v.z; }
+    const p = toScreen(f.x, f.y, f.z || 0), q = (G.t * 1.4 + f.uid * .13) % 1, a = Math.min(1, (f.life - f.t) / 1.2), z = cam.z;
+    ctx.lineWidth = 2.6; ctx.strokeStyle = '#ff2a1a'; ctx.globalAlpha = a;
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, 15 * z, 7.5 * z, 0, 0, 7); ctx.stroke();
+    ctx.globalAlpha = a * (1 - q); ctx.beginPath(); ctx.ellipse(p.x, p.y, 15 * z * (1 + q * 1.4), 7.5 * z * (1 + q * 1.4), 0, 0, 7); ctx.stroke();
+    ctx.globalAlpha = a; ctx.fillStyle = '#ff2a1a'; const ty = p.y - 52 * z - Math.sin(G.t * 6) * 3 * z;
+    ctx.beginPath(); ctx.moveTo(p.x - 8 * z, ty - 11 * z); ctx.lineTo(p.x + 8 * z, ty - 11 * z); ctx.lineTo(p.x, ty); ctx.closePath(); ctx.fill(); ctx.strokeStyle = '#2a0500'; ctx.lineWidth = 1.5; ctx.stroke(); ctx.globalAlpha = 1;
   } else if (f.type === 'mark') {
     const p = toScreen(f.x, f.y, f.z || 0);
     ctx.strokeStyle = f.col; ctx.globalAlpha = 1 - k; ctx.lineWidth = 2.5;
@@ -4862,7 +5026,7 @@ function render() {
         for (const g of gs) drawWallBlock(g, .6);
         G.ghostW = null;
       }
-      cursorInfo = [ok + ' × ' + d.name + ' · ' + costStr(Object.fromEntries(Object.entries(d.cost).map(([k, v]) => [k, v * ok]))) + (!affordable(d.cost, me.res, ok) ? ' – zu wenig!' : ''), '#fbe9c0'];
+      const okM = G.build === 'pitch' ? Math.ceil(ok / 2) : ok; cursorInfo = [ok + ' × ' + d.name + ' · ' + costStr(Object.fromEntries(Object.entries(d.cost).map(([k, v]) => [k, v * okM]))) + (!affordable(d.cost, me.res, okM) ? ' – zu wenig!' : '') + (G.build === 'moat' ? ' · danach von Truppen ausheben lassen' : ''), '#fbe9c0'];
     } else {
       const bo = buildOrigin(G.build);
       const why = canPlace(G.build, bo.x, bo.y, ME) || (!affordable(d.cost, me.res) ? 'Zu wenig: ' + costStr(d.cost) : null);
@@ -4993,6 +5157,7 @@ function renderMini() {
   mctx.fillStyle = '#3d6a2a'; for (const t of G.trees) mctx.fillRect(t.x, t.y, 1, 1);
   for (const b of G.buildings) { mctx.fillStyle = myTeamCol(b.team); mctx.fillRect(b.x, b.y, b.s, b.s); }
   for (const u of G.units) { if (u.type === 'peasant') continue; mctx.fillStyle = u.team === ME ? '#fff' : hostile(u.team, ME) ? '#ff7060' : '#bfe0ff'; mctx.fillRect(u.x - .7, u.y - .7, 1.4, 1.4); }
+  for (const f of G.fx) if (f.type === 'emark') { mctx.strokeStyle = '#ff3020'; mctx.lineWidth = 1.6 / k; mctx.beginPath(); mctx.arc(f.x, f.y, 2.5 + ((G.t * 1.5) % 1) * 3.5, 0, 7); mctx.stroke(); }
   for (const f of G.fx) if (f.type === 'ping') { const q = (G.t * 1.5) % 1; mctx.strokeStyle = f.col; mctx.lineWidth = 1.5 / k; mctx.beginPath(); mctx.arc(f.x, f.y, 2 + q * 7, 0, 7); mctx.stroke(); mctx.fillStyle = f.col; mctx.fillRect(f.x - 1.5, f.y - 1.5, 3, 3); }
   const c = [toWorld(0, TOP_H), toWorld(W, TOP_H), toWorld(W, H - PANEL_H), toWorld(0, H - PANEL_H)];
   mctx.strokeStyle = '#fff'; mctx.lineWidth = 1 / k;
@@ -5002,7 +5167,23 @@ function renderMini() {
 // ================================================================ UI
 // messages: only the newest one is shown in a single line; the scroll button / hovering opens the list of earlier ones
 const MSGLOG = []; let msgUnread = 0, msgTimer = null;
-function msgJump(pos) { if (pos) { centerOn(pos.x, pos.y); click(500); } }
+function msgJump(pos) { if (pos) { centerOn(pos.x, pos.y); click(500); markEnemies(pos, 12, true); } }
+function markEnemies(pos, r, quiet) {   // F: red rings round every enemy in one's own lands (or near a reported place) for a few seconds
+  const me = T(); if (!me || !G.units) return 0;
+  const mine = G.buildings.filter(b => b.team === ME && !B[b.type].flat), kp = me.keep;
+  const inArea = u => pos ? dist(u.x, u.y, pos.x, pos.y) <= r : (kp && dist(u.x, u.y, kp.x + kp.s / 2, kp.y + kp.s / 2) < 28) || mine.some(b => dist(u.x, u.y, b.x + b.s / 2, b.y + b.s / 2) < b.s / 2 + 7);
+  const es = G.units.filter(u => !u.dead && !u.under && hostile(u.team, ME) && inArea(u));
+  G.fx = G.fx.filter(f => f.type !== 'emark');
+  for (const u of es) G.fx.push({ type: 'emark', uid: u.id, u, x: u.x, y: u.y, z: u.z, t: 0, life: 6 });
+  if (quiet) return es.length;
+  if (!es.length) { msg('Keine Feinde in Eurem Gebiet zu sehen.'); click(300); return 0; }
+  const groups = []; for (const u of es) { const g = groups.find(q => dist(q.x, q.y, u.x, u.y) < 7); if (g) g.n++; else groups.push({ x: u.x, y: u.y, n: 1 }); }
+  groups.sort((a, b) => b.n - a.n);
+  const now = performance.now() / 1000; G.efI = now - (G.efT || -99) > 8 ? 0 : ((G.efI || 0) + 1) % groups.length; G.efT = now;
+  const g = groups[G.efI]; centerOn(g.x, g.y); click(500);
+  msg(es.length + (es.length > 1 ? ' Feinde' : ' Feind') + ' in Eurem Gebiet' + (groups.length > 1 ? ' – ' + groups.length + ' Gruppen, F erneut zeigt die nächste' : '') + '.', 1, { x: g.x, y: g.y });
+  return es.length;
+}
 function msgInit() {
   const log = $('#log'); if (!log || log.dataset.ok) return; log.dataset.ok = 1;
   log.innerHTML = `<button id="logBtn" class="tex-parch" title="Frühere Meldungen"><img src="assets/ui/icon_scroll.png" alt="" onerror="this.replaceWith(document.createTextNode('☰'))"><b id="logN"></b></button><div id="logCur" class="tex-parch hidden"></div><div id="logList" class="tex-parch hidden"></div>`;
@@ -5234,7 +5415,7 @@ function updateInfo() {
       <div class="cmdbar">${[['hold', 'st_hold', 'Stellung halten – bleiben stehen, schießen nur in Reichweite'], ['def', 'st_def', 'Verteidigen – greifen Feinde in der Nähe an und kehren zurück'], ['aggr', 'st_aggr', 'Angriffslustig – verfolgen jeden Feind in Sichtweite']].map(([k, ic, tt]) => `<button class="ibtn ${stance === k ? 'on' : ''}" onclick="stanceUI('${k}')" title="${tt}"><img src="assets/ui/${ic}.png" alt=""></button>`).join('')}<i class="sep"></i>${sel.length > 1 ? `<span class="forms">${Object.entries(FORMS).map(([k, n]) => `<button class="btn sm fbtn ${(G.form || 'clump') === k ? 'on' : ''}" onclick="formUI('${k}')" title="${{ clump: 'Haufen – alle eng um den Zielpunkt', line: 'Reihe – eine breite Linie quer zur Marschrichtung', wall: 'Schildwall – dichter Block, Nahkämpfer vorn, Schützen dahinter; im Stand −30 % Pfeilschaden', loose: 'Locker – weit auseinander, im Stand −15 % Pfeilschaden' }[k]}"><img src="assets/ui/form_${k}.png" alt="" onerror="this.remove()">${n}</button>`).join('')}</span><i class="sep"></i>` : ''}
         <button class="ibtn" onclick="stopUI()" title="Anhalten (X)"><img src="assets/ui/cmd_stop.png" alt=""></button><button class="ibtn ${input.mode === 'amove' ? 'on' : ''}" onclick="input.mode='amove';refreshInfo()" title="Angriffsbewegung (T) – greifen unterwegs alles an"><img src="assets/ui/cmd_amove.png" alt=""></button>${sel.some(canShootGround) ? `<button class="ibtn ${input.mode === 'ground' ? 'on' : ''}" onclick="input.mode='ground';refreshInfo()" title="Stelle beschießen (A) – Schützen und Geräte schießen auf einen frei gewählten Punkt, bis Ihr einen neuen Befehl gebt"><img src="assets/ui/cmd_ground.png" alt="" onerror="this.replaceWith('◎')"></button>` : ''}<button class="ibtn" ${sel.some(u => u.type !== 'lord' && !U[u.type].crew) ? '' : 'disabled'} onclick="disbandUI()" title="Auflösen – werden wieder Bauern, Waffen zurück in die Waffenkammer"><img src="assets/ui/cmd_disband.png" alt=""></button>${sel.some(u => u.type === 'lord') ? '<button class="btn" onclick="openHall()">Bergfried (K)</button>' : ''}</div>
       <div class="m">Haltung: <b>${{ hold: 'Stellung halten', def: 'Verteidigen', aggr: 'Angriffslustig' }[stance]}</b></div>
-      <div class="m">${sel.some(canShootGround) ? '<b>A</b>: Stelle beschießen · ' : ''}<b>Linksklick</b> auf Boden: marschieren · auf Feind: angreifen · auf eigene Mauer: hinaufsteigen${c.ladderman ? ' · <b>Leiterträger: auf feindliche Mauer klicken</b>' : ''}${c.tunneler ? ' · <b>Tunnelgräber: auf feindliche Mauer, Turm oder Tor klicken</b> (nicht unter Wasser/Graben)' : ''}${c.siegetower ? ' · <b>Belagerungsturm: auf feindliche Mauer klicken</b>' : ''}${c.engineer ? ' · <b>Ingenieure: auf eigenes Gerät klicken = einsteigen, auf Zelt = mitbauen</b>' : ''}${c.trebuchet ? ' · Triboke sind ortsfest' : ''}${c.assassin ? ' · Assassinen klettern über Mauern' : ''} · <b>Rechtsklick</b>: Auswahl aufheben${onWall ? ' · <b>' + onWall + ' auf dem Wehrgang</b>' : ''}</div>`;
+      <div class="m">${sel.some(canShootGround) ? '<b>A</b>: Stelle beschießen · ' : ''}<b>Linksklick</b> auf Boden: marschieren · auf Feind: angreifen · auf eigene Mauer: hinaufsteigen${sel.some(u => digRate(u.type) > 0) && G.buildings.some(b => b.type === 'moat' && b.team === ME && b.built < 1) ? ' · <b>Abgesteckten Graben anklicken (Schaufel) = ausheben</b>' : ''}${c.ladderman ? ' · <b>Leiterträger: auf feindliche Mauer klicken</b>' : ''}${c.tunneler ? ' · <b>Tunnelgräber: auf feindliche Mauer, Turm oder Tor klicken</b> (nicht unter Wasser/Graben)' : ''}${c.siegetower ? ' · <b>Belagerungsturm: auf feindliche Mauer klicken</b>' : ''}${c.engineer ? ' · <b>Ingenieure: auf eigenes Gerät klicken = einsteigen, auf Zelt = mitbauen</b>' : ''}${c.trebuchet ? ' · Triboke sind ortsfest' : ''}${c.assassin ? ' · Assassinen klettern über Mauern' : ''} · <b>Rechtsklick</b>: Auswahl aufheben${onWall ? ' · <b>' + onWall + ' auf dem Wehrgang</b>' : ''}</div>`;
   } else {
     key = 'def' + Math.round(me.pop) + st.peas + st.housing + Object.values(st.fx).join();
     const enc = T().enclosed, wn = G.buildings.some(b => b.team === ME && (b.type === 'wall' || b.type === 'lowwall'));
@@ -5601,10 +5782,10 @@ function hoverTile() {
   G.hoverObj = u || pickBuildingBySprite(input.mx, input.my) || (o && o.kind === 'b' && !(B[o.type].hidden && hostile(o.team, ME)) ? o : null);
   const bad = G.build && input.hover && canPlace(G.build, buildOrigin(G.build).x, buildOrigin(G.build).y, ME);
   cv.style.cursor = CUR(input.pan ? 'grab' : input.mode === 'amove' ? 'target' : input.mode === 'demolish' ? 'demolish' : input.mode && input.mode.startsWith('tac:') ? 'target' : G.build ? (bad ? 'no' : 'build') :
-    (G.hoverObj && hostile(G.hoverObj.team, ME) && haveSel) ? 'sword' : (haveSel && G.hoverObj && G.hoverObj.kind === 'b' && G.hoverObj.team === ME && WALK_Z[G.hoverObj.type] != null && G.hoverObj.built >= 1 && G.selUnits.some(u => u.team === ME && !U[u.type].mounted && !U[u.type].crew)) ? 'wall' : G.hoverObj ? 'ptr' : haveSel ? 'move' : 'ptr');
+    (haveSel && undug(G.hoverObj, ME) && G.selUnits.some(u => u.team === ME && digRate(u.type) > 0)) ? 'dig' : (G.hoverObj && hostile(G.hoverObj.team, ME) && haveSel) ? 'sword' : (haveSel && G.hoverObj && G.hoverObj.kind === 'b' && G.hoverObj.team === ME && WALK_Z[G.hoverObj.type] != null && G.hoverObj.built >= 1 && G.selUnits.some(u => u.team === ME && !U[u.type].mounted && !U[u.type].crew)) ? 'wall' : G.hoverObj ? 'ptr' : haveSel ? 'move' : 'ptr');
 }
 // painted cursors (hotspot in px of the 32 px image); falls back to system cursors until the images exist
-const CUR_DEF = { wall: [16, 2, 'n-resize'], ptr: [1, 1, 'default'], move: [1, 1, 'default'], sword: [1, 1, 'crosshair'], target: [16, 16, 'crosshair'], build: [7, 7, 'cell'], demolish: [7, 5, 'not-allowed'], no: [16, 16, 'not-allowed'], grab: [16, 16, 'grabbing'] };
+const CUR_DEF = { dig: [3, 3, 'crosshair'], wall: [16, 2, 'n-resize'], ptr: [1, 1, 'default'], move: [1, 1, 'default'], sword: [1, 1, 'crosshair'], target: [16, 16, 'crosshair'], build: [7, 7, 'cell'], demolish: [7, 5, 'not-allowed'], no: [16, 16, 'not-allowed'], grab: [16, 16, 'grabbing'] };
 const CUR = k => { const d = CUR_DEF[k] || CUR_DEF.ptr; return `url(assets/ui/cur_${k}.png) ${d[0]} ${d[1]}, ${d[2]}`; };
 function sendOrder(sx, sy, amove) {
   const sel = G.selUnits.filter(u => !u.dead && u.team === ME);
@@ -5612,6 +5793,8 @@ function sendOrder(sx, sy, amove) {
   const w = toWorld(sx, sy);
   const ev = unitAt(sx, sy, u => hostile(u.team, ME), 30);
   const ob = pickBuildingBySprite(sx, sy) || (inb(Math.floor(w.x), Math.floor(w.y)) ? G.occ[Math.floor(w.y) * N + Math.floor(w.x)] : null);
+  if (!amove && !ev) { const mo = inb(Math.floor(w.x), Math.floor(w.y)) ? G.occ[Math.floor(w.y) * N + Math.floor(w.x)] : null, dg = undug(ob, ME) ? ob : undug(mo, ME) ? mo : null;
+    if (dg && sel.some(u => digRate(u.type) > 0)) { issue({ k: 'dig', ids: sel.map(u => u.id), id: dg.id }); G.fx.push({ type: 'mark', x: dg.x + .5, y: dg.y + .5, t: 0, life: .6, col: '#c8a060' }); say('sol_yes1', 2); click(560); return true; } }
   const cmd = { k: 'order', ids: sel.map(u => u.id), x: w.x, y: w.y, amove: !!amove };
   if (G.form && G.form !== 'clump') cmd.form = G.form;
   if (ev && !amove) { cmd.tu = ev.id; G.fx.push({ type: 'mark', x: ev.x, y: ev.y, z: ev.z, t: 0, life: .6, col: '#ff5040' }); say(['sol_atk1', 'sol_atk2', 'sol_atk3'][Math.floor(Math.random() * 3)], 2); }
@@ -5760,6 +5943,7 @@ mini.addEventListener('mousedown', e => {
   const mv = ev => f(ev), up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); };
   addEventListener('mousemove', mv); addEventListener('mouseup', up);
 });
+if ($('#zFoe')) $('#zFoe').onclick = () => markEnemies();
 $('#zIn').onclick = () => zoomAt(1.2); $('#zOut').onclick = () => zoomAt(1 / 1.2);
 let lastGroupKey = { k: null, t: 0 };
 addEventListener('keydown', e => {
@@ -5797,6 +5981,7 @@ addEventListener('keydown', e => {
   else if (k === 'a' && G.selUnits.some(u => u.team === ME && canShootGround(u)) && !e.metaKey && !e.ctrlKey) { input.mode = 'ground'; refreshInfo(); }
   else if (k === 'x' && G.selUnits.length) stopUI();
   else if (k === 'c' && G.selUnits.length) centerOn(G.selUnits[0].x, G.selUnits[0].y);
+  else if (k === 'f' && !e.metaKey && !e.ctrlKey) markEnemies();
   else if (k === 'k') openHall();
   else if (k === 'g' && input.hover) { const w = toWorld(input.mx, input.my); issue({ k: 'ping', x: w.x, y: w.y }); }
   else if (k === 'j') { if ($('#team').classList.contains('hidden')) openTeam(); else closeTeam(); }
@@ -5868,7 +6053,7 @@ function buildSliders() {
 }
 function syncLobbyUI() {
   $$('#sliders input').forEach(i => { i.value = CFG[i.dataset.k]; i.nextElementSibling.textContent = CFG[i.dataset.k]; });
-  renderLords(); $('#cfgExtreme').checked = CFG.extreme; if ($('#extremeOpts')) { $('#extremeOpts').style.display = CFG.extreme ? '' : 'none'; $('#cfgTac').checked = CFG.tac !== false; $('#cfgOutp').checked = CFG.outposts !== false; } if ($('#cfgMode')) { $('#cfgMode').value = CFG.mode || 'conquest'; $('#cfgMode').disabled = NET.mode === 'client'; } if ($('#cfgSize')) $('#cfgSize').value = CFG.size || 160;
+  renderLords(); renderAiSmart(); $('#cfgExtreme').checked = CFG.extreme; if ($('#extremeOpts')) { $('#extremeOpts').style.display = CFG.extreme ? '' : 'none'; $('#cfgTac').checked = CFG.tac !== false; $('#cfgOutp').checked = CFG.outposts !== false; } if ($('#cfgMode')) { $('#cfgMode').value = CFG.mode || 'conquest'; $('#cfgMode').disabled = NET.mode === 'client'; } if ($('#cfgSize')) $('#cfgSize').value = CFG.size || 160;
   $$('#allySeg button').forEach(b => b.classList.toggle('on', b.dataset.a === CFG.ally));
   const lock = NET.mode === 'client';
   $('.lobby .lcol:last-child .startcfg').classList.toggle('dis', lock); $('#allySeg').classList.toggle('dis', lock);
@@ -5883,6 +6068,19 @@ $$('.presets button').forEach(b => b.onclick = () => { Object.assign(CFG, PRESET
 $('#cfgExtreme').onchange = e => { CFG.extreme = e.target.checked; if ($('#extremeOpts')) $('#extremeOpts').style.display = CFG.extreme ? '' : 'none'; lobbyChanged(); };
 if ($('#cfgTac')) $('#cfgTac').onchange = e => { CFG.tac = e.target.checked; lobbyChanged(); };
 if ($('#cfgOutp')) $('#cfgOutp').onchange = e => { CFG.outposts = e.target.checked; lobbyChanged(); };
+function renderAiSmart() {   // lobby: five levels with an explanation, or every tactic on its own (detail mode)
+  const box = $('#aiSmart'); if (!box) return;
+  const lv = clamp(Math.round(CFG.aiSmart ?? 3), 1, 5), lock = NET.mode === 'client', cur = aiTac();
+  box.innerHTML = `<div class="srow" style="margin:8px 0 3px"><b>Angriffs-Klugheit der Gegner</b></div>
+    <div class="aiseg">${[1, 2, 3, 4, 5].map(i => `<button class="btn ${i === lv ? 'on' : ''}" data-lv="${i}" title="${AI_LEVELS[i].name}" ${lock ? 'disabled' : ''}>${i}</button>`).join('')}<b style="margin-left:6px">${AI_LEVELS[lv].name}</b></div>
+    <div class="m" style="margin:3px 0">${AI_LEVELS[lv].desc}</div>
+    <label class="chk"><input type="checkbox" id="cfgAiCustom" ${CFG.aiCustom ? 'checked' : ''} ${lock ? 'disabled' : ''}> Detail-Modus: jede Taktik einzeln einstellen</label>
+    ${CFG.aiCustom ? `<div class="aidet">${AI_PARAMS.map(([k, lab, opts]) => `<div class="srow">${lab} <select data-ap="${k}" ${lock ? 'disabled' : ''}>${opts.map((o, i) => `<option value="${i}" ${cur[k] === i ? 'selected' : ''}>${o}</option>`).join('')}</select></div>`).join('')}<div class="m">Die Stufe oben setzt alle Werte zurück auf ihre Vorgabe.</div></div>` : `<div class="m">${AI_PARAMS.map(([k, lab, opts]) => lab + ': <i>' + opts[cur[k]] + '</i>').join(' · ')}</div>`}`;
+  box.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => { CFG.aiSmart = +b.dataset.lv; CFG.aiP = null; click(600); renderAiSmart(); lobbyChanged(); });
+  const cb = $('#cfgAiCustom'); if (cb) cb.onchange = e => { CFG.aiCustom = e.target.checked; if (CFG.aiCustom && !CFG.aiP) CFG.aiP = { ...AI_LEVELS[lv].p }; renderAiSmart(); lobbyChanged(); };
+  box.querySelectorAll('[data-ap]').forEach(s => s.onchange = () => { CFG.aiP = { ...aiTac(), [s.dataset.ap]: +s.value }; renderAiSmart(); lobbyChanged(); });
+}
+renderAiSmart();
 if ($('#cfgMode')) $('#cfgMode').onchange = e => { CFG.mode = e.target.value; lobbyChanged(); };
 if ($('#cfgSize')) { $('#cfgSize').innerHTML = Object.entries(MAP_SIZES).map(([v, n]) => `<option value="${v}">${n}</option>`).join(''); $('#cfgSize').value = CFG.size || 160; $('#cfgSize').onchange = e => { CFG.size = +e.target.value; lobbyChanged(); }; }
 $$('#allySeg button').forEach(b => b.onclick = () => { CFG.ally = b.dataset.a; syncLobbyUI(); lobbyChanged(); });

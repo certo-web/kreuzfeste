@@ -273,3 +273,27 @@ Mehrspieler robuster:
   - Bleibt eine alte, tote Verbindung „offen“, kommt der Mitspieler trotzdem sofort wieder hinein (die alte wird getrennt).
   - Befehle ohne Verbindung: Hinweis „Keine Verbindung zum Host“ statt stillem Verschlucken.
   - Getestet: 4000 zufällige und kaputte Befehle, beschädigte Spielbilder, verstopfte Leitung, Wiederbeitritt.
+
+v105 – Graben ausheben, Feinde finden, klügere Gegner
+Burggraben wie im Klassiker:
+  - Der Graben wird nur abgesteckt (gestrichelte Linie). Dann Truppen wählen und mit der Schaufel auf den Graben
+    klicken – sie heben ihn Feld für Feld aus, verteilen sich selbst und machen weiter, bis der Abschnitt fertig ist.
+  - Flinke Gräber: Lanzenträger, Sklaven, Tunnelgräber, Leiterträger, Ingenieure. Langsam: Schwertkämpfer, Pikeniere,
+    Ordensritter. Gar nicht: Reiter, Geräte, Burgherr, Meuchelmörder. Ein neuer Befehl beendet das Graben.
+  - Ein abgesteckter Graben ist noch begehbar; erst ausgehoben sperrt er den Weg.
+  - Pechgraben: 1 Pech reicht jetzt für 2 Felder.
+Feinde finden:
+  - F (oder der rote !-Knopf an der Minikarte): jeder Feind in Eurem Gebiet bekommt für einige Sekunden einen roten
+    Ring mit Pfeil, die Kamera springt hin; erneut F = nächste Gruppe. Auch auf der Minikarte rot markiert.
+  - Meldungen mit ➜ (z. B. „Bauern werden angegriffen“, Monatsbericht der getöteten Bauern) springen zum Ort und
+    markieren die Feinde dort.
+  - Fehler behoben: Bauern, die durch eigene Steine, eigenes Feuer oder Pech starben, wurden als „vom Feind getötet“
+    gemeldet.
+Angriffs-Klugheit der Gegner (Lobby, Stufe 1–5, Vorgabe 3):
+  - Einfältig · Einfach · Normal · Klug · Meisterhaft – mit Erklärung je Stufe.
+  - Detail-Modus: Sammeln vor dem Angriff, Angriffsseite (schwächste Seite), Zielwahl (Schützen und Verwundete zuerst),
+    Rückzug bei Verlusten, Belagerung zuerst – jede Taktik einzeln einstellbar.
+Weiteres:
+  - Frisch ausgebildete Truppen ohne Sammelfahne stellen sich auf eigene Plätze vor der Kaserne, statt alle auf einem
+    Feld übereinander zu stehen (sah im Mehrspieler aus, als kämen nicht alle heraus).
+  - Die Torhäuser der Computer-Gegner drehen sich mit ihrer Mauer.

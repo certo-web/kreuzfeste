@@ -245,6 +245,9 @@ canvas#view{position:fixed;inset:0;display:block}
 .sl output{text-align:right;font-weight:800}
 .srow{display:grid;grid-template-columns:160px 1fr;align-items:center;margin:8px 0;font-weight:700}
 #zoomBtns{position:absolute;right:6px;bottom:6px;display:flex;flex-direction:column;gap:4px;z-index:2}
+#zoomBtns #zFoe{color:#ffd0c0;background:linear-gradient(#a3321f,#5a160c)}
+.aiseg{display:flex;gap:4px;align-items:center}.aiseg .btn{min-width:30px;padding:3px 0}
+.aidet .srow{display:flex;justify-content:space-between;gap:8px;margin:3px 0}.aidet select{max-width:58%}
 #zoomBtns button{width:28px;height:28px;border-radius:50%;border:1px solid #1a0f06;font:800 17px "Alegreya Sans";color:#fbe9c0;background:linear-gradient(#6b4524,#3e2612);cursor:url(assets/ui/cur_ptr.png) 1 1,pointer;line-height:1}
 #mmwrap{position:relative}
 .screen .lobby{position:relative}
@@ -377,7 +380,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
 </div>
 
 <div id="panel" class="tex-stone">
-  <div id="mmwrap" class="frame"><canvas id="mini" width="178" height="178"></canvas><div id="zoomBtns"><button id="zIn" title="Hineinzoomen (+)">+</button><button id="zOut" title="Herauszoomen (−)">−</button></div></div>
+  <div id="mmwrap" class="frame"><canvas id="mini" width="178" height="178"></canvas><div id="zoomBtns"><button id="zFoe" title="Feinde in Eurem Gebiet zeigen (F)">!</button><button id="zIn" title="Hineinzoomen (+)">+</button><button id="zOut" title="Herauszoomen (−)">−</button></div></div>
   <div id="center">
     <div id="cats"></div>
     <div id="btns" class="tex-parch frame"></div>
@@ -476,6 +479,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
       <div class="srow" style="margin:4px 0">Spielmodus <select id="cfgMode" title="Eroberung: Burgherr fällt = besiegt. Wirtschaftssieg: wer zuerst das Wirtschaftsziel (Gold + Warenwert) erreicht, gewinnt – Angriffe bleiben erlaubt (mit Friedenszeit: erst Aufbau, dann Schlacht)."><option value="conquest">Eroberung</option><option value="eco">Wirtschaftssieg</option></select></div>
       <label class="chk"><input type="checkbox" id="cfgExtreme"> <b>Extreme</b>: riesige Heere, Katapulte ab der 2. Welle</label>
       <div id="extremeOpts" style="display:none"><label class="chk"><input type="checkbox" id="cfgTac" checked> Taktik-Leiste</label><label class="chk"><input type="checkbox" id="cfgOutp" checked> Außenposten</label><span class="m">In der Friedenszeit sammeln sich Punkte; Aufgebot, Feldhilfe und Außenposten starten erst danach.</span></div>
+      <div id="aiSmart"></div>
       <div class="startcfg">
       <h3 style="margin-top:10px">Startbedingungen</h3>
       <div class="presets"><button class="btn" data-p="classic">Klassisch</button><button class="btn" data-p="rich">Reicher Start</button><button class="btn" data-p="war">Kriegsherr</button><button class="btn" data-p="extreme">Extreme</button></div>
@@ -495,6 +499,8 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
       <li><b>Kamera:</b> WASD / Pfeiltasten · Trackpad: zwei Finger schieben = verschieben, zusammenziehen = zoomen · Mausrad zoomt · rechte oder mittlere Maustaste gedrückt ziehen = verschieben · Zoom-Knöpfe an der Minikarte · <kbd>H</kbd> springt zur Burg.</li>
       <li><b>Bauen:</b> Kategorie → Gebäude → Linksklick setzt (Bau-Modus bleibt aktiv). <b>Mauern ziehen</b> mit gedrückter Maustaste, mit <kbd>Shift</kbd> als Rechteck. Rechtsklick / <kbd>Esc</kbd> beendet. Rote Felder zeigen den Grund am Mauszeiger.</li>
       <li><b>Truppen wie im Klassiker:</b> Linksklick oder Rahmen wählt aus · dann <b>Linksklick auf den Boden = dorthin marschieren</b> · Linksklick auf Feind = angreifen · Linksklick auf eigene Mauer/Turm = Wehrgang besteigen · <b>Rechtsklick = Auswahl aufheben</b>.</li>
+      <li><b>Feinde finden:</b> <kbd>F</kbd> (oder roter <b>!</b>-Knopf an der Minikarte) zeigt jeden Feind in Eurem Gebiet ein paar Sekunden mit rotem Ring und springt hin – erneut drücken = nächste Gruppe. Meldungen mit ➜ anklicken springt zum Ort.</li>
+      <li><b>Burggraben:</b> wird nur abgesteckt. Truppen wählen und mit der Schaufel auf den Graben klicken – sie heben ihn aus (Lanzenträger, Sklaven, Tunnelgräber flink, schwere Truppen langsam, Reiter gar nicht). Pechgraben: 1 Pech je 2 Felder.</li>
       <li><kbd>T</kbd> Angriffsbewegung · <kbd>X</kbd> Halt · <kbd>C</kbd> Kamera auf Auswahl · <kbd>Strg</kbd>+<kbd>1–9</kbd> Gruppe speichern, <kbd>1–9</kbd> abrufen · Doppelklick wählt alle dieses Typs.</li>
       <li><b>Bergfried:</b> anklicken oder <kbd>K</kbd> → Rationen, Steuern, Vorräte. <kbd>Entf</kbd> reißt ab. <kbd>+</kbd>/<kbd>−</kbd> zoomen. Im Extreme-Modus rechts die Taktikleiste (Pfeilhagel, Heilung, Verstärkung, Goldsegen, Steinhagel).</li>
       <li><b>Belagerung:</b> Leiterträger auf eine feindliche Mauer schicken – dann klettern deine Truppen hinauf. Rammböcke zerschlagen Tore. Assassinen klettern über Mauern. Burggraben, Pechgraben und Fallgruben unter „Burg“.</li>
@@ -529,7 +535,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=104"></script>
-<script src="editor.js?v=104"></script>
+<script src="game.js?v=105"></script>
+<script src="editor.js?v=105"></script>
 </body>
 </html>
