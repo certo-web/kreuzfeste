@@ -129,6 +129,17 @@ canvas#view{position:fixed;inset:0;display:block}
 #tactics .tac.flash{animation:tacflash 1.2s ease-out}
 @keyframes tacflash{0%{box-shadow:0 0 0 0 rgba(255,211,106,.95)}40%{box-shadow:0 0 14px 5px rgba(255,211,106,.75)}100%{box-shadow:inset 0 0 0 1px rgba(255,211,106,.45)}}
 #tactics .tnote{font:600 11px "Alegreya Sans";color:#e8d2a6;line-height:1.2}
+#lordMsg{position:fixed;left:10px;top:50px;z-index:7;display:flex;gap:10px;align-items:center;width:330px;padding:8px;border-radius:9px;box-shadow:0 4px 14px rgba(0,0,0,.5);color:#fbe9c0;pointer-events:none;transform:translateX(-360px);transition:transform .35s ease-out,opacity .35s}
+#lordMsg.in{transform:none}#lordMsg.out{opacity:0;transform:translateX(-40px)}
+#lordMsg .lm-face{position:relative;flex:0 0 112px;height:112px;border-radius:7px;overflow:hidden;box-shadow:0 0 0 2px #9a6f2a,inset 0 0 12px rgba(0,0,0,.6);background:#1a0f06}
+#lordMsg .lm-face img,#lordMsg .lm-face video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#lordMsg .lm-face img{animation:lmBreath 2.4s ease-in-out infinite}
+@keyframes lmBreath{0%,100%{transform:scale(1)}50%{transform:scale(1.035) translateY(-1px)}}
+#lordMsg .lm-txt{display:flex;flex-direction:column;gap:4px;min-width:0}
+#lordMsg .lm-txt b{font:700 15px Cinzel,serif;color:#ffd36a}#lordMsg .lm-txt b small{font:600 11px "Alegreya Sans";color:#d9c39a}
+#lordMsg .lm-txt span{font:italic 600 14px/1.3 "Alegreya Sans";color:#f3e2c0}
+.perrow{gap:6px;flex-wrap:wrap}.perrow .per{display:flex;flex-direction:column;align-items:center;gap:2px;padding:3px;border:1px solid rgba(90,55,25,.4);border-radius:6px;background:rgba(255,248,225,.5);cursor:pointer}
+.perrow .per img{width:46px;height:46px;border-radius:5px}.perrow .per small{font:700 11px "Alegreya Sans"}.perrow .per.on{background:#e8c766;box-shadow:0 0 0 2px #9a6f2a}
 #extremeOpts{display:flex;gap:12px;flex-wrap:wrap;margin:2px 0 4px 22px;font-size:13px}
 .endstats{max-width:760px;text-align:center}
 .endstats table{width:100%;border-collapse:collapse;margin-top:6px}
@@ -360,6 +371,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
 
 <div id="log"></div>
 <div id="tactics" class="hidden tex-wood frame"></div>
+<div id="lordMsg" class="hidden tex-wood frame"></div>
 <div class="modal hidden" id="pause">
   <div class="card tex-parch frame" style="max-width:360px;width:90vw;text-align:center">
     <h2>Pause</h2>
@@ -496,7 +508,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=95"></script>
-<script src="editor.js?v=95"></script>
+<script src="game.js?v=96"></script>
+<script src="editor.js?v=96"></script>
 </body>
 </html>
