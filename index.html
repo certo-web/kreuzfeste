@@ -170,6 +170,21 @@ canvas#view{position:fixed;inset:0;display:block}
 #hall .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 40%,rgba(30,15,5,.85));border-radius:inherit}
 #hall .hero h2{position:absolute;left:22px;bottom:12px;z-index:1;margin:0;font:800 34px Cinzel,serif;color:#fbe3a6;text-shadow:0 3px 0 #3b2716,0 4px 18px #000}
 #hall .x{position:absolute;right:12px;top:12px;z-index:2}
+#hallTabs{position:absolute;right:18px;bottom:14px;z-index:1;display:flex;gap:6px}
+#hallTabs .btn{font:800 14px Cinzel,serif;padding:6px 14px;opacity:.85}
+#hallTabs .btn.on{opacity:1;box-shadow:0 0 0 2px #f0c46e,0 3px 10px rgba(0,0,0,.5)}
+#hall .tcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin-bottom:8px}
+#hall .tcard{background:rgba(255,248,225,.55);border:1px solid rgba(90,60,30,.35);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column}
+#hall .tcard b{font:800 26px Cinzel,serif;color:#4a1a0c;line-height:1.1}
+#hall .tcard span{font-size:12px;color:#5b4128}
+#hall .tcard.neg b{color:#a3241a}
+#hall .ttab{width:100%;border-collapse:collapse;margin-bottom:6px;table-layout:fixed}
+#hall .ttab .bar i{background:linear-gradient(#c99a4a,#8a5a22)!important}
+#hall .ttab td{padding:3px 6px;border-bottom:1px solid rgba(90,60,30,.15);vertical-align:middle}
+#hall .ttab .ti{width:40px}#hall .ttab .ti img{height:34px;width:34px;object-fit:contain;display:block}
+#hall .ttab .tn{font-weight:700;width:200px}#hall .ttab .tb{width:24%}#hall .ttab .tc{width:44px;text-align:right;font-size:17px}#hall .ttab td:last-child{width:96px;text-align:right}
+#hall .ttab .btn{padding:3px 9px;font-size:12px}
+#hall .neg{color:#a3241a}
 #hall .body{display:grid;grid-template-columns:1.15fr 1fr;gap:16px;padding:16px 20px 20px}
 #hall h4{font:800 15px Cinzel,serif;margin:4px 0 6px;color:#4a1a0c;border-bottom:1px solid rgba(90,60,30,.35);padding-bottom:3px}
 .seg{display:flex;border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px #1a0f06}
@@ -390,7 +405,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
 
 <div class="modal hidden" id="hall">
   <div class="box tex-parch frame">
-    <div class="hero" style="background-image:url(assets/ui/throne.jpg)"><h2>Der Bergfried</h2></div>
+    <div class="hero" style="background-image:url(assets/ui/throne.jpg)"><h2>Der Bergfried</h2><div id="hallTabs"><button class="btn on" data-t="admin" onclick="hallTab('admin')">Verwaltung</button><button class="btn" data-t="troops" onclick="hallTab('troops')">Truppen</button></div></div>
     <button class="btn x" id="hallClose">Schließen ✕</button>
     <div class="body" id="hallBody"></div>
   </div>
@@ -508,7 +523,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=101"></script>
-<script src="editor.js?v=101"></script>
+<script src="game.js?v=102"></script>
+<script src="editor.js?v=102"></script>
 </body>
 </html>

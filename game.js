@@ -5226,10 +5226,48 @@ window.showUI = () => { if (!G.selB) return; issue({ k: 'show', id: G.selB.id })
 window.tributeUI = to => { issue({ k: 'tribute', to, r: G.tribR || 'gold', n: G.giftQty || 10 }); click(700); teamKey = ''; setTimeout(updateTeam, 200); };
 window.pactUI = (to, min) => { issue({ k: 'pact', to, min }); click(330); teamKey = ''; setTimeout(updateTeam, 200); };
 window.openTeam = openTeam; window.closeTeam = closeTeam;
-function openHall() { if (!T()) return; const was = !$('#hall').classList.contains('hidden'); $('#hall').classList.remove('hidden'); hallKey = ''; updateHall(); if (!was && performance.now() - uiLast > 120) uiSnd('ui_page') || click(330); }
+function openHall() { if (!T()) return; const was = !$('#hall').classList.contains('hidden'); $('#hall').classList.remove('hidden'); hallKey = ''; for (const b of document.querySelectorAll('#hallTabs button')) b.classList.toggle('on', b.dataset.t === (G.hallTab || 'admin')); updateHall(); if (!was && performance.now() - uiLast > 120) uiSnd('ui_page') || click(330); }
 function closeHall() { $('#hall').classList.add('hidden'); }
+const TROOP_SPECIAL = ['engineer', 'tunneler', 'ladderman', 'dog', 'firestarter', 'assassin'];
+function troopCat(t) { const d = U[t]; return d.crew || d.tw ? 'Belagerungsgeräte' : TROOP_SPECIAL.includes(t) ? 'Spezialtruppen' : d.mounted ? 'Reiter' : d.ranged || d.firepot ? 'Fernkämpfer' : 'Nahkämpfer'; }
+function troopStats(team) {   // the army of one side, type by type
+  const by = {}, sum = { n: 0, wall: 0, hurt: 0, fight: 0, eng: 0, hp: 0, maxhp: 0 };
+  for (const u of G.units) {
+    if (u.team !== team || u.dead || u.type === 'peasant' || u.type === 'lord' || u.type === 'ox' || !U[u.type]) continue;
+    const d = U[u.type], r = by[u.type] || (by[u.type] = { n: 0, wall: 0, hurt: 0, fight: 0, crew: 0, need: 0 });
+    const fight = u.atkT > 0 || !!(u.target && u.target.team != null && hostile(u.target.team, team));
+    r.n++; if (u.L === 1) r.wall++; if (u.hp < d.hp * .6) r.hurt++; if (fight) r.fight++; if (d.crew) { r.crew += Math.min(d.crew, u.crew ?? d.crew); r.need += d.crew; }
+    if (d.crew || d.tw) sum.eng++; else { sum.n++; if (u.L === 1) sum.wall++; if (u.hp < d.hp * .6) sum.hurt++; if (fight) sum.fight++; sum.hp += u.hp; sum.maxhp += d.hp; }
+  }
+  return { by, sum };
+}
+function troopsHtml(team) {
+  const { by, sum } = troopStats(team), lord = G.teams[team].lord, cats = ['Nahkämpfer', 'Fernkämpfer', 'Reiter', 'Spezialtruppen', 'Belagerungsgeräte'];
+  const max = Math.max(1, ...Object.values(by).map(r => r.n)), res = G.teams[team].res;
+  const card = (n, l, cls = '') => `<div class="tcard ${cls}"><b>${n}</b><span>${l}</span></div>`;
+  let h = `<div style="grid-column:1/-1"><div class="tcards">${card(sum.n, 'Soldaten')}${card(sum.eng, 'Belagerungsgeräte')}${card(sum.wall, 'auf Mauern & Türmen')}${card(sum.fight, 'gerade im Kampf', sum.fight ? 'neg' : '')}${card(sum.hurt, 'schwer verwundet', sum.hurt ? 'neg' : '')}${card(sum.maxhp ? Math.round(sum.hp / sum.maxhp * 100) + '%' : '–', 'Gesundheit der Truppe')}</div>`;
+  if (lord && !lord.dead) h += `<div class="m" style="margin:2px 0 10px">Euer Burgherr: <b>${Math.round(lord.hp)} / ${U.lord.hp}</b> Lebenspunkte${lord.L === 1 ? ' · auf dem Wehrgang' : ''} · Kampfkraft durch Furcht-Faktor ${ffOf(team) > 0 ? '+' : ''}${Math.round(ffOf(team) * 4)}% · Einheiten auf der Karte ${G.units.length} / ${UNIT_CAP}</div>`;
+  if (!sum.n && !sum.eng) h += `<div class="m" style="padding:18px 0">Ihr habt noch keine Truppen. Bildet sie in der Kaserne oder im Söldnerlager aus – Waffen kommen aus der Waffenkammer.</div>`;
+  for (const c of cats) {
+    const ts = Object.keys(by).filter(t => troopCat(t) === c).sort((a, b) => by[b].n - by[a].n); if (!ts.length) continue;
+    h += `<h4>${c} <small class="m">(${ts.reduce((s, t) => s + by[t].n, 0)})</small></h4><table class="ttab">` + ts.map(t => { const r = by[t];
+      return `<tr><td class="ti"><img src="${unitImg(t)}" alt="" onerror="this.style.visibility='hidden'"></td><td class="tn">${U[t].name}</td><td class="tb"><div class="bar"><i style="width:${r.n / max * 100}%"></i></div></td><td class="tc"><b>${r.n}</b></td>
+        <td class="m">${U[t].crew ? 'besetzt ' + r.crew + ' / ' + r.need : [r.wall ? r.wall + ' auf der Mauer' : '', r.fight ? '<span class="neg">' + r.fight + ' im Kampf</span>' : '', r.hurt ? '<span class="neg">' + r.hurt + ' verwundet</span>' : ''].filter(Boolean).join(' · ') || 'bereit'}</td>
+        <td><button class="btn" onclick="hallSelect('${t}')" title="Alle ${U[t].name} auswählen und hinsehen">Auswählen</button></td></tr>`; }).join('') + `</table>`;
+  }
+  h += `<h4 style="margin-top:12px">Waffen in der Waffenkammer</h4>${stockHtml(WEAPONS)}<div class="m" style="margin-top:4px">Gold für Söldner: <b>${Math.floor(res.gold)}</b></div></div>`;
+  return h;
+}
+window.hallTab = v => { G.hallTab = v; hallKey = ''; for (const b of document.querySelectorAll('#hallTabs button')) b.classList.toggle('on', b.dataset.t === v); updateHall(); uiSnd('ui_page') || click(330); };
+window.hallSelect = t => {
+  const us = G.units.filter(u => u.team === ME && !u.dead && u.type === t); if (!us.length) return;
+  G.selUnits = us; G.selB = null; G.selPeasant = null; closeHall();
+  const cx = us.reduce((s, u) => s + u.x, 0) / us.length, cy = us.reduce((s, u) => s + u.y, 0) / us.length, near = us.reduce((a, u) => dist(u.x, u.y, cx, cy) < dist(a.x, a.y, cx, cy) ? u : a);
+  centerOn(near.x, near.y); refreshInfo(); say('sol_yes1', 2);
+};
 function updateHall() {
   if ($('#hall').classList.contains('hidden') || !T()) return;
+  if (G.hallTab === 'troops') { const s = troopStats(ME), k = 'T|' + JSON.stringify(s) + '|' + WEAPONS.map(w => Math.floor(T().res[w])).join() + '|' + Math.floor(T().res.gold); if (k === hallKey) return; hallKey = k; $('#hallBody').innerHTML = troopsHtml(ME); return; }
   const me = T(), st = stats(), res = me.res;
   const need = Math.ceil(st.peas * RATIONS[me.ration][2]), food = foodTotal(res);
   const months = need ? Math.floor(food / need) : '∞';
