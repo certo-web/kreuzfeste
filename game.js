@@ -1103,7 +1103,7 @@ function moveAlong(u, dt) {
     if (c > 1 && o && o.kind === 'b' && hostile(o.team, u.team) && !(climb && WALK_Z[o.type] != null)) return o;
   } else if (walkCost(tx, ty, 1, u.team) < 0) { u.path = null; return 'blocked'; }
   if (L === 0 && G.wear && u.type !== 'ox') { const k = ty * N + tx, v = G.wear[k], nv = Math.min(1, v + dt * .012); G.wear[k] = nv; if ((nv * 5 | 0) !== (v * 5 | 0)) (G.wearDirty || (G.wearDirty = new Set())).add(((tx / CH) | 0) + ',' + ((ty / CH) | 0)); }
-  const gx = tx + .5, gy = ty + .5, dx = gx - u.x, dy = gy - u.y, d = Math.hypot(dx, dy);
+  const nd = u.path[u.pi], gx = nd[3] ?? tx + .5, gy = nd[4] ?? ty + .5, dx = gx - u.x, dy = gy - u.y, d = Math.hypot(dx, dy);   // the last node may carry an exact standing spot
   const climbing = U[u.type].climb && L === 0 && o && o.kind === 'b' && WALK_Z[o.type] != null && u.z < WALK_Z[o.type] - .25;
   const sp = U[u.type].speed * dt * (L === 1 ? .85 : 1) * (u.sick > 0 ? .7 : 1) * (u.drunk > 0 ? .6 : 1) * (climbing ? .22 : 1);
   if (d <= sp) { u.x = gx; u.y = gy; u.pi++; u.L = L; }
@@ -2430,17 +2430,17 @@ function execRaw(team, c) {
       const mounted = sel.filter(u => U[u.type].mounted), foot = sel.filter(u => !U[u.type].mounted).sort((a, b) => (U[b.type].ranged ? 1 : 0) - (U[a.type].ranged ? 1 : 0));
       if (!foot.length) { if (mounted.length) notify(team, 'Reiter können nicht auf die Mauer.', 1, null, 3); break; }
       let cx = 0, cy = 0; for (const u of foot) { cx += u.x; cy += u.y; } cx /= foot.length; cy /= foot.length;
-      const taken = new Set(G.units.filter(v => v.L === 1 && v.team === team && !foot.includes(v)).map(v => Math.floor(v.x) + ',' + Math.floor(v.y)));
-      const tiles = [];
+      const tiles0 = [];
       for (const b of G.buildings) if (b.team === team && b.built >= 1 && WALK_Z[b.type] != null && b.type !== 'stairs' && distToB(cx, cy, b) < 30)
-        for (let j = 0; j < b.s; j++) for (let i = 0; i < b.s; i++) { const x = b.x + i, y = b.y + j; if (!taken.has(x + ',' + y) && G.occ[y * N + x] === b) tiles.push([x, y, dist(cx, cy, x + .5, y + .5) - (TOWER_RANGE[b.type] && b.type !== 'gate' && b.type !== 'biggate' ? 1.5 : 0)]); }
-      tiles.sort((a, b) => a[2] - b[2]);
+        for (let j = 0; j < b.s; j++) for (let i = 0; i < b.s; i++) { const x = b.x + i, y = b.y + j; if (G.occ[y * N + x] === b) tiles0.push([x, y, dist(cx, cy, x + .5, y + .5) - (TOWER_RANGE[b.type] && b.type !== 'gate' && b.type !== 'biggate' ? 1.5 : 0)]); }
+      tiles0.sort((a, b) => a[2] - b[2]);
+      const tiles = wallSlots(tiles0, team, new Set(foot));
       const stairs = G.buildings.filter(b => b.team === team && b.type === 'stairs' && b.built >= 1).sort((a, b) => dist(cx, cy, a.x, a.y) - dist(cx, cy, b.x, b.y));
       let up = 0, wait = 0, fail = 0, ti = 0;
       for (const u of foot) {
         u.target = null; u.ordered = false; u.retreat = false; u.home = null; u.task = null; if (u.docked) undock(u);
         let ok = false, tries = 0;
-        while (ti < tiles.length && !ok && tries++ < 4) { const [gx, gy] = tiles[ti++]; u.st = 'move'; if (pathTo(u, goalTile(gx, gy, 1), gx + .5, gy + .5) && !u.path.partial) { ok = true; up++; u.wallGoal = 1; } }
+        while (ti < tiles.length && !ok && tries++ < 6) { const [gx, gy, px, py] = tiles[ti++]; u.st = 'move'; if (pathTo(u, goalTile(gx, gy, 1), px, py) && !u.path.partial) { ok = true; up++; u.wallGoal = 1; exactEnd(u, gx, gy, px, py); } }
         if (!ok) {
           const s = stairs[0]; if (s && pathTo(u, goalNear(s.x + .5, s.y + .5, 2.2, 0), s.x + .5, s.y + .5)) { u.st = 'move'; wait++; } else fail++;
         }
@@ -2541,6 +2541,21 @@ function execRaw(team, c) {
     case 'unman': for (const e of byIds(team, c.ids)) if (U[e.type].crew && (e.crew ?? U[e.type].crew) > 0) unman(e); break;
   }
 }
+function exactEnd(u, gx, gy, px, py) { if (!u.path) return; if (!u.path.length) u.path.push([gx, gy, 1]); const l = u.path[u.path.length - 1]; l[3] = px; l[4] = py; }
+function wallSlots(tiles, team, keepOut) {   // [[x,y],…] → standing places [x,y,px,py] in a fixed order, several per tile
+  const tm = G.teams[team], kc = tm && tm.keep ? bCenter(tm.keep) : null, cnt = new Map();
+  for (const v of G.units) if (v.L === 1 && v.team === team && !(keepOut && keepOut.has(v))) { const k = Math.floor(v.x) + ',' + Math.floor(v.y); cnt.set(k, (cnt.get(k) || 0) + 1); }
+  const out = [];
+  for (const [x, y] of tiles) {
+    const o = G.occ[y * N + x], isWall = o && (o.type === 'wall' || o.type === 'lowwall'), wn = (X, Y) => { const q = inb(X, Y) && G.occ[Y * N + X]; return q && q.kind === 'b' && WALK_Z[q.type] != null && q.type !== 'stairs'; };
+    const ax = wn(x - 1, y) || wn(x + 1, y), ay = wn(x, y - 1) || wn(x, y + 1), alongX = ax || !ay;
+    const ox = kc ? Math.sign(x + .5 - kc.x) : 0, oy = kc ? Math.sign(y + .5 - kc.y) : 0;
+    const offs = isWall ? [-.3, 0, .3].map(u => alongX ? [u, oy * .12] : [ox * .12, u]) : [[-.24, -.24], [.24, .24], [.24, -.24], [-.24, .24]];
+    const used = cnt.get(x + ',' + y) || 0;
+    for (const [dx, dy] of offs.slice(used)) out.push([x, y, x + .5 + dx, y + .5 + dy]);
+  }
+  return out;
+}
 function tilesAround(tx, ty, L, n, team) {
   const out = [], seen = new Set([ty * N + tx]), q = [[tx, ty]];
   while (q.length && out.length < n) {
@@ -2587,12 +2602,11 @@ function orderUnits0(team, c) {
     if (o && hostile(o.team, team) && !c.amove) { for (const u of sel) { u.target = o; u.st = 'idle'; u.ordered = true; u.path = null; u.home = null; u.retreat = false; } return; }
     if (o && o.team === team && WALK_Z[o.type] != null && o.built >= 1 && !c.amove) {
       const foot = sel.filter(u => !U[u.type].siege && !U[u.type].ram && !U[u.type].mounted);
-      const taken = new Set(G.units.filter(v => v.L === 1 && v.team === team && !foot.includes(v)).map(v => Math.floor(v.x) + ',' + Math.floor(v.y)));
-      const spots = tilesAround(clamp(Math.floor(c.x), o.x, o.x + o.s - 1), clamp(Math.floor(c.y), o.y, o.y + o.s - 1), 1, foot.length * 3 + taken.size, team).filter(([x, y]) => !taken.has(x + ',' + y));
+      const spots = wallSlots(tilesAround(clamp(Math.floor(c.x), o.x, o.x + o.s - 1), clamp(Math.floor(c.y), o.y, o.y + o.s - 1), 1, foot.length + 8, team), team, new Set(foot));
       const st = G.buildings.filter(b => b.team === team && b.type === 'stairs' && b.built >= 1).sort((a, b) => dist(c.x, c.y, a.x, a.y) - dist(c.x, c.y, b.x, b.y))[0];
       let failed = 0, waitN = 0;
       foot.forEach((u, i) => { u.target = null; u.ordered = false; u.retreat = false; u.home = null;
-        if (i < spots.length) { const [gx, gy] = spots[i]; u.st = 'move'; if (!pathTo(u, goalTile(gx, gy, 1), gx + .5, gy + .5) || u.path.partial) failed++; }
+        if (i < spots.length) { const [gx, gy, px, py] = spots[i]; u.st = 'move'; if (!pathTo(u, goalTile(gx, gy, 1), px, py) || u.path.partial) failed++; else exactEnd(u, gx, gy, px, py); }
         else if (st && pathTo(u, goalNear(st.x + .5, st.y + .5, 2.2, 0), st.x + .5, st.y + .5)) { u.st = 'move'; waitN++; } });
       if (failed) notify(team, 'Kein Zugang zum Wehrgang – baue eine Treppe an die Mauer.', 1);
       else if (waitN) notify(team, waitN + ' warten an der Treppe – oben ist kein Platz mehr.', 0, null, 4);
@@ -2934,14 +2948,15 @@ function renderTactics() {
   if (box.dataset.k === key) return; box.dataset.k = key;
   const was = box._ready || new Set(), now = new Set(TACTICS.filter(t => chf >= t.cost && !(peace && t.g !== 'supply')).map(t => t.id)); box._ready = now;
   const btn = t => {
-    const ready = now.has(t.id), lockP = peace && t.g !== 'supply', miss = Math.ceil(t.cost - chf), secs = Math.ceil(Math.max(0, t.cost - chf) / rate);
-    const right = ready ? `<b class="cost">${t.cost}</b>` : lockP ? `<small>Frieden</small>` : `<small>−${miss} · ${secs < 60 ? secs + ' s' : Math.ceil(secs / 60) + ' min'}</small>`;
-    return `<button class="tac ${ready ? 'ready' : 'locked'} ${ready && !was.has(t.id) && was.size + (box._init ? 1 : 0) ? 'flash' : ''} ${input.mode === 'tac:' + t.id ? 'on' : ''}" onclick="tacticUI('${t.id}')" title="${t.desc} – ${t.cost} Punkte" style="--p:${Math.min(100, Math.round(chf / t.cost * 100))}%"><span>${t.name}</span>${right}</button>`;
+    const ready = now.has(t.id), lockP = peace && t.g !== 'supply', secs = Math.ceil(Math.max(0, t.cost - chf) / rate), gname = TAC_GROUPS.find(g => g[0] === t.g)[1];
+    const state = ready ? `<b class="cost">${t.cost}</b>` : `<b class="cost">${t.cost}</b><small>${lockP ? 'Frieden' : secs < 60 ? secs + 's' : Math.ceil(secs / 60) + 'm'}</small>`;
+    const tip = `<span class="tip"><b>${t.name}</b> <em>${gname}</em><br>${t.desc}<br><i>${t.cost} Punkte${ready ? ' – bereit' : lockP ? ' – nach der Friedenszeit' : ' – noch ' + Math.ceil(t.cost - chf) + ' Punkte (' + secs + ' s)'}</i></span>`;
+    return `<button class="tac ${ready ? 'ready' : 'locked'} ${ready && !was.has(t.id) && box._init ? 'flash' : ''} ${input.mode === 'tac:' + t.id ? 'on' : ''}" onclick="tacticUI('${t.id}')" style="--p:${Math.min(100, Math.round(chf / t.cost * 100))}%"><img src="assets/ui/tac_${t.id}.png" alt="${t.name}">${state}${tip}</button>`;
   };
+  box.innerHTML = `<div class="thead" title="Taktik-Punkte – 1 Punkt je ${Math.round(1 / rate)} s">${ch}</div><div class="tcols"><div class="vbar"><i style="height:${chf / TAC_MAX * 100}%"></i>${TACTICS.filter(t => t.cost < TAC_MAX).map(t => `<em style="bottom:${t.cost}%"></em>`).join('')}</div><div class="tlist">`
+    + TAC_GROUPS.map(([g, n]) => `<div class="tg" title="${n}"></div>` + TACTICS.filter(t => t.g === g).map(btn).join('')).join('') + `</div></div>`
+    + (peace ? `<div class="tnote" title="Friedenszeit: Punkte sammeln sich, Aufgebot und Feldhilfe erst danach.">🕊</div>` : '');
   box._init = 1;
-  box.innerHTML = `<div class="thead"><b>Taktik</b><span>${ch} / ${TAC_MAX}</span></div><div class="tcols"><div class="vbar" title="Lädt 1 Punkt je ${Math.round(1 / rate)} Sekunden"><i style="height:${chf / TAC_MAX * 100}%"></i>${TACTICS.filter(t => t.cost < TAC_MAX).map(t => `<em style="bottom:${t.cost}%"></em>`).join('')}</div><div class="tlist">`
-    + TAC_GROUPS.map(([g, n]) => `<div class="tg">${n}</div>` + TACTICS.filter(t => t.g === g).map(btn).join('')).join('') + `</div></div>`
-    + (peace ? `<div class="tnote">Friedenszeit: Punkte sammeln sich, Aufgebot und Feldhilfe erst danach.</div>` : '');
 }
 let tacNonce = Math.floor(Math.random() * 1e6) * 10;
 window.tacticUI = id => {
@@ -3911,7 +3926,8 @@ function drawWallBlock(b, alpha) {   // one tile of wall as part of a solid body
   ctx.save(); ctx.globalAlpha *= alpha;
   const nb = [WALL_NB(x, y - 1), WALL_NB(x + 1, y), WALL_NB(x, y + 1), WALL_NB(x - 1, y)];   // N E S W
   const flush = nb.map(o => IS_WALL(o) && (WALK_Z[o.type] || 2) >= hz - .01 && (o.built >= 1) === done);
-  const join = nb.map(o => o && !IS_WALL(o) ? .26 : 0);
+  const join = nb.map(o => o && !IS_WALL(o) && !GATES.includes(o.type) ? .26 : 0);   // round tower, keep: reach into it so no gap shows; gates are square and cover the joint
+  const gside = nb.map(o => !!(o && GATES.includes(o.type)));
   const x0 = x - join[3], x1 = x + 1 + join[1], y0 = y - join[0], y1 = y + 1 + join[2];
   const b10 = P(x1, y0, 0), b11 = P(x1, y1, 0), b01 = P(x0, y1, 0), t00 = P(x0, y0, hz), t10 = P(x1, y0, hz), t11 = P(x1, y1, hz), t01 = P(x0, y1, hz);
   // ground: cast shadow to the lower right (same sun as the houses) and a narrow contact shadow on the lit side
@@ -3964,12 +3980,12 @@ function drawWallBlock(b, alpha) {   // one tile of wall as part of a solid body
   const tm = G.teams[b.team], kc = tm && tm.keep ? bCenter(tm.keep) : null, vx = kc ? x + .5 - kc.x : 0, vy = kc ? y + .5 - kc.y : 0, vl = Math.hypot(vx, vy) || 1;
   const edges = [[x0, y0, 1, 0, 0, 1, x1 - x0, 0], [x0, y0, 0, 1, 1, 0, y1 - y0, 0], [x1, y0, 0, 1, -1, 0, y1 - y0, 1], [x0, y1, 1, 0, 0, -1, x1 - x0, 1]];
   const side = [0, 3, 1, 2], mh = low ? .35 : .5, out = [], isOut = [];
-  for (let i = 0; i < 4; i++) { const sd = side[i], [, , , , nx, ny] = edges[i]; isOut[i] = !flush[sd] && !join[sd] && (!kc || (-nx * vx - ny * vy) > -.3 * vl); }
+  for (let i = 0; i < 4; i++) { const sd = side[i], [, , , , nx, ny] = edges[i]; isOut[i] = !flush[sd] && !join[sd] && !gside[sd] && (!kc || (-nx * vx - ny * vy) > -.3 * vl); }
   // shared corner stones where two battlement edges meet; the merlons next to the corner step back
   const corners = [[0, 1, x0, y0], [0, 2, x1, y0], [3, 1, x0, y1], [3, 2, x1, y1]].filter(([a, c]) => isOut[a] && isOut[c]);
   const nearCorner = (i, u, L) => corners.some(([a, c, cx, cy]) => (a === i || c === i) && (() => { const [ex, ey, dx, dy] = edges[i], px = ex + dx * u * L, py = ey + dy * u * L; return Math.abs(px - cx) + Math.abs(py - cy) < .3; })());
   for (let i = 0; i < 4; i++) {
-    const sd = side[i]; if (flush[sd] || join[sd]) continue;
+    const sd = side[i]; if (flush[sd] || join[sd] || gside[sd]) continue;
     const [ex, ey, dx, dy, nx, ny, L, front] = edges[i];
     out.push([front, () => {
       if (!isOut[i]) return parapet(ex, ey, dx, dy, nx, ny, L);
@@ -4011,6 +4027,11 @@ function drawStairs(b, alpha) {   // steps of wall stone rising toward the wall 
   for (const [x0, y0, x1, y1, h, k] of steps) stoneBox(x0, y0, x1, y1, h, x + y + k, to.dy === -1 ? 's' : to.dx === -1 ? 'e' : null);
   ctx.restore();
   if (b.hp < b.maxhp || G.selB === b || G.hoverObj === b) { const c = toScreen(x + .5, y + .5, top); hpBar(c.x, c.y - 10 * cam.z, 26, b.hp / b.maxhp, b.team); }
+}
+function wallUnderGate(b) {   // a wall piece touching a gatehouse is painted just before it, so the gate's facade and towers stay whole
+  if (b.type !== 'wall' && b.type !== 'lowwall') return null;
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const o = inb(b.x + dx, b.y + dy) && G.occ[(b.y + dy) * N + b.x + dx]; if (o && o.kind === 'b' && GATES.includes(o.type)) return Math.min(b.x + b.y + .8, o.x + o.y + 2 * o.s - 1.2 - .02); }
+  return null;
 }
 function drawPlateRect(name, b, alpha, flip) {   // a building picture spread over a (possibly long) footprint
   const [bw, bh] = bWH(b), L = toScreen(b.x, b.y + bh), R = toScreen(b.x + bw, b.y), F = toScreen(b.x + bw, b.y + bh);
@@ -4632,7 +4653,7 @@ function render() {
   drawHazards();
   drawTunnels(vis);
   const list = [];
-  for (const b of G.buildings) if (!B[b.type].flat && b.type !== 'stockpile') { const [bw, bh] = bWH(b); if (vis(b.x, b.y) || vis(b.x + bw, b.y + bh) || vis(b.x + bw, b.y) || vis(b.x, b.y + bh)) list.push([b.x + b.y + bw + bh - 1.2 + (b.on ? .06 : 0), 0, b]); }
+  for (const b of G.buildings) if (!B[b.type].flat && b.type !== 'stockpile') { const [bw, bh] = bWH(b); if (vis(b.x, b.y) || vis(b.x + bw, b.y + bh) || vis(b.x + bw, b.y) || vis(b.x, b.y + bh)) list.push([wallUnderGate(b) ?? (b.x + b.y + bw + bh - 1.2 + (b.on ? .06 : 0)), 0, b]); }
   for (const j of G.jesters || []) if (vis(Math.floor(j.x), Math.floor(j.y))) list.push([j.x + j.y, 11, j]);
   for (const o of G.oxen || []) if (vis(Math.floor(o.x), Math.floor(o.y))) list.push([o.x + o.y, 10, o]);
   for (const b of G.buildings) if (b.type === 'stockpile' && b.slots && (vis(b.x, b.y) || vis(b.x + 3, b.y + 3))) b.slots.forEach((s, i) => { if (s) { const p = slotPos(b, i); list.push([p.x + p.y + .2, 7, b, i]); } });
