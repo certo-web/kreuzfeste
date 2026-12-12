@@ -233,3 +233,7 @@ Botschaften der Fürsten: Kündigt ein KI-Fürst einen Angriff an, spottet, wank
 Eigene Figur (Mehrspieler): Im Fenster „Diplomatie“ wählt jeder Spieler eine der vier Figuren. Mit „Drohen“, „Spotten“,
   „Grüßen“ und „Triumph“ schickt Ihr Gegnern eine Botschaft (alle 15 s). Rückt Euer Heer (8+ Krieger) vor die Burg eines
   Mitspielers, hört er automatisch Eure Drohung; fällt ein Spieler, spricht seine Figur ein letztes Mal.
+Kriegshunde-Käfig: nur noch 1 Feld groß und deutlich kleiner gezeichnet.
+Pfeile: dünner Schaft, Metallspitze, helle Federn und ein feiner Luftstreifen; Armbrustbolzen kürzer und kräftiger.
+Feuer: Feuertöpfe und Brandpfeile mit kleiner Flamme, kleine Brände am Boden deutlich kleiner.
+Stein brennt nicht: Mauern, Türme und Torhäuser fangen kein Feuer mehr (vorher zeigte die Leertasten-Ansicht Flammen an der Mauer).
