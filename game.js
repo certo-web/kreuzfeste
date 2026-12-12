@@ -660,6 +660,7 @@ function genMap() {
   const r = genTerrain(CFG.map || 'oase', CFG.seed || 1);
   G.T = r.T; G.H = r.H; G.miniBg = null; G.waterList = null;
   for (const [x, y] of r.trees) addTree(x, y);
+  G.treeSpots = G.trees.map(t => t.y * N + t.x);   // where palms may grow back later
   for (const tm of G.teams) if (tm) { if (tm.human) setupHumanBase(tm); else setupEmir(tm); }
   if (outpostsOn()) for (const tm of G.teams) if (tm && tm.ai && tm.keep) setupOutpost(tm);
 }
@@ -811,7 +812,23 @@ function addTree(x, y) {
   const t = { kind: 'tree', x, y, wood: 16, id: nextId++ };
   G.trees.push(t); G.occ[y * N + x] = t;
 }
-const treeVar = t => ({ ox: (hs(t.x, t.y) - .5) * .3, oy: (hs(t.y, t.x) - .5) * .3, sc: .9 + hs(t.x * 3, t.y) * .25 });
+const treeVar = t => ({ ox: (hs(t.x, t.y) - .5) * .3, oy: (hs(t.y, t.x) - .5) * .3, sc: (.9 + hs(t.x * 3, t.y) * .25) * (t.grow != null && t.grow < 1 ? .3 + .7 * t.grow : 1) });
+const TREE_GROW = 150;   // seconds from sapling to a palm that can be felled
+function treeTick(dt) {   // saplings sprout where palms once stood and next to living palms – never on built or busy ground
+  if (!G.treeSpots) G.treeSpots = G.trees.map(t => t.y * N + t.x);
+  for (const t of G.trees) if (t.grow != null && t.grow < 1) { const g0 = t.grow; t.grow = Math.min(1, t.grow + dt / TREE_GROW); if ((g0 < .5) !== (t.grow < .5) || t.grow >= 1) G.tver++; }
+  if ((G.treeT = (G.treeT || 0) - dt) > 0) return; G.treeT = 6;
+  const cap = Math.max(40, G.treeSpots.length), n = G.trees.length; if (n >= cap || !G.treeSpots.length) return;
+  for (let a = 0; a < 2; a++) {
+    let k;
+    if (n > 0 && Math.random() < .5) { const t = G.trees[Math.floor(Math.random() * n)]; k = (t.y + Math.round(rnd(-2.4, 2.4))) * N + t.x + Math.round(rnd(-2.4, 2.4)); }
+    else k = G.treeSpots[Math.floor(Math.random() * G.treeSpots.length)];
+    const x = k % N, y = (k / N) | 0; if (!inb(x, y) || G.occ[k] || (G.T[k] !== GRASS && G.T[k] !== SAND)) continue;
+    let busy = false; for (let j = -1; j <= 1 && !busy; j++) for (let i = -1; i <= 1; i++) { const o = inb(x + i, y + j) && G.occ[(y + j) * N + x + i]; if (o && o.kind === 'b') { busy = true; break; } }
+    if (busy || G.units.some(u => Math.floor(u.x) === x && Math.floor(u.y) === y)) continue;
+    if (Math.random() < .5) { addTree(x, y); const t = G.trees[G.trees.length - 1]; if (t && t.x === x && t.y === y) { t.grow = 0; t.wood = 16; G.tver++; } }
+  }
+}
 
 // ================================================================ buildings
 const bWH = b => { const d = B[b.type]; return d && d.ext ? (b.rot ? [d.s, d.s + d.ext] : [d.s + d.ext, d.s]) : [b.s, b.s]; };
@@ -976,7 +993,7 @@ function walkCost(x, y, L, team, breach, climb) {
   if (L === 1) {
     if (!o || o.kind !== 'b' || WALK_Z[o.type] == null || o.built < 1) return -1;
     if (o.team === team) return 1;
-    if (o.type === 'keep') return -1;   // nobody walks onto someone else's keep
+    if (o.type === 'keep') return 1;   // enemies can storm the keep platform too – through the door
     return hostile(o.team, team) && ladderAccess(team, x, y) ? 1 : -1;
   }
   if (t === WATER || t === STONE || t === IRON || t === ROCK) return -1;
@@ -993,10 +1010,12 @@ function ladderAccess(team, x, y) {
   for (const l of Ls) if (l.team === team && Math.abs(l.wx - x) + Math.abs(l.wy - y) <= 12) return true;
   return false;
 }
+function keepDoor(k) { return { x: k.x + Math.floor(k.s / 2), y: k.y + k.s - 1 }; }
 function isLink(x, y, team) {
   if (!inb(x, y)) return false;
   const o = G.occ[y * N + x];
   if (!(o && o.kind === 'b' && LINK[o.type] && o.built >= 1)) return false;
+  if (o.type === 'keep') { const d = keepDoor(o); return x === d.x && y === d.y; }   // the keep is entered through its door, by anyone
   return o.team === team || (hostile(o.team, team) && ladderAccess(team, x, y));
 }
 let PF_BIG = false;   // player orders may search the whole map, automatic re-plans get a smaller budget
@@ -1106,6 +1125,8 @@ function moveAlong(u, dt) {
   const nd = u.path[u.pi], gx = nd[3] ?? tx + .5, gy = nd[4] ?? ty + .5, dx = gx - u.x, dy = gy - u.y, d = Math.hypot(dx, dy);   // the last node may carry an exact standing spot
   const climbing = U[u.type].climb && L === 0 && o && o.kind === 'b' && WALK_Z[o.type] != null && u.z < WALK_Z[o.type] - .25;
   const sp = U[u.type].speed * dt * (L === 1 ? .85 : 1) * (u.sick > 0 ? .7 : 1) * (u.drunk > 0 ? .6 : 1) * (climbing ? .22 : 1);
+  if (L !== u.L && !u.inKeep && ((o && o.kind === 'b' && o.type === 'keep') || (G.occ[Math.floor(u.y) * N + Math.floor(u.x)] || {}).type === 'keep')) { u.inKeep = 1.1; u.x = gx; u.y = gy; }   // through the door: unseen for a moment, then on top (or back out)
+  if (u.inKeep > 0) { u.inKeep -= dt; if (u.inKeep > 0) { u.moving = false; return 'moving'; } u.inKeep = 0; u.pi++; u.L = L; u.z = L ? WALK_Z.keep : 0; return 'moving'; }
   if (d <= sp) { u.x = gx; u.y = gy; u.pi++; u.L = L; }
   else { u.x += dx / d * sp; u.y += dy / d * sp; if (d < .6) u.L = L; }
   const sdx = dx - dy, sdy = dx + dy;
@@ -1162,10 +1183,14 @@ function placeLadder(u, b) {
   if (b.type === 'keep') return false;
   const fx = Math.floor(u.x), fy = Math.floor(u.y);
   if (walkCost(fx, fy, 0, u.team, false) < 0) return false;
-  let best = null, bd = 9;
-  for (let j = 0; j < b.s; j++) for (let i = 0; i < b.s; i++) { const d = Math.abs(b.x + i - fx) + Math.abs(b.y + j - fy); if (d < bd) { bd = d; best = [b.x + i, b.y + j]; } }
-  if (!best || Math.max(Math.abs(best[0] - fx), Math.abs(best[1] - fy)) > 1) return false;
-  G.ladders.push({ x: fx, y: fy, wx: best[0], wy: best[1], team: u.team });
+  let best = null, bd = 9;   // straight against a wall face (no corner-wise ladders); step aside to a free tile if needed
+  for (let j = 0; j < b.s; j++) for (let i = 0; i < b.s; i++) for (const [ax, ay] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const wx = b.x + i, wy = b.y + j, gx = wx + ax, gy = wy + ay; if (G.occ[gy * N + gx] === b || walkCost(gx, gy, 0, u.team, false) < 0) continue;
+    if (G.ladders.some(l => l.wx === wx && l.wy === wy)) continue;
+    const d = Math.abs(gx - fx) + Math.abs(gy - fy); if (d < bd) { bd = d; best = [wx, wy, gx, gy]; }
+  }
+  if (!best || bd > 2) return false;
+  G.ladders.push({ x: best[2], y: best[3], wx: best[0], wy: best[1], team: u.team });
   u.silent = true; killUnit(u);
   for (const v of G.units) if (v.team === u.team && (v.st === 'wave' || v.st === 'amove' || v.ordered)) v.repath = 0;
   fxAdd({ type: 'snd', name: 'build', x: fx, y: fy, v: .6 });
@@ -1705,13 +1730,36 @@ function castleClosed(team) {
   }
   return n > 0;
 }
+function castleLeak(team) {   // shortest way out from the keep; the last spot next to the own walls is the gap
+  const tm = G.teams[team], k = tm && tm.keep; if (!k) return null;
+  const from = new Int32Array(NN).fill(-2), q = new Int32Array(NN), wallish = (x, y) => { for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const o = inb(x + i, y + j) && G.occ[(y + j) * N + x + i]; if (o && o.kind === 'b' && o.team === team && (WALK_Z[o.type] != null || o.type === 'moat') && o.type !== 'keep') return true; } return false; };
+  const pass = (x, y) => { const i = y * N + x, t = G.T[i]; if (t === WATER || t === ROCK || t === STONE || t === IRON) return false; const o = G.occ[i]; if (!o || o.kind === 'tree') return true; if (o.type === 'drawbridge') return !o.up; return !!B[o.type].walk && o.type !== 'moat'; };
+  let h = 0, e = 0;
+  for (let y = k.y - 1; y <= k.y + k.s; y++) for (let x = k.x - 1; x <= k.x + k.s; x++) if (inb(x, y) && pass(x, y) && from[y * N + x] === -2) { from[y * N + x] = -1; q[e++] = y * N + x; }
+  const R = 46, cx = k.x + k.s / 2, cy = k.y + k.s / 2;
+  while (h < e) {
+    const i = q[h++], x = i % N, y = (i / N) | 0;
+    if (x === 0 || y === 0 || x === N - 1 || y === N - 1 || Math.abs(x - cx) > R || Math.abs(y - cy) > R) {   // out: walk back to the last spot by the walls
+      let j = i, gap = null; while (j >= 0) { const gx = j % N, gy = (j / N) | 0; if (wallish(gx, gy)) { gap = { x: gx + .5, y: gy + .5 }; break; } j = from[j]; }
+      return gap || { x: x + .5, y: y + .5, far: true };
+    }
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy, j = ny * N + nx; if (inb(nx, ny) && from[j] === -2 && pass(nx, ny)) { from[j] = i; q[e++] = j; } }
+  }
+  return null;   // closed
+}
+window.showGap = () => {
+  const tm = T(); if (!tm) return; const g = castleLeak(ME);
+  if (!g) { msg('Die Burg ist rundum geschlossen.'); return; }
+  G.gapMark = { x: g.x, y: g.y, t: G.t }; centerOn(g.x, g.y); click(500);
+  msg(g.far ? 'Die Burg ist noch weit offen – ziehe eine geschlossene Mauer um den Bergfried.' : 'Hier ist die Burg noch offen (rote Markierung).', 1);
+};
 function enclosureTick(dt) {
   if (G.encV === G.bver) return; if ((G.encT = (G.encT || 0) - dt) > 0) return; G.encT = .8; G.encV = G.bver;
   for (const tm of G.teams) if (tm && tm.human && tm.alive && tm.keep) {
     const walls = G.buildings.filter(b => b.team === tm.id && WALK_Z[b.type] != null && b.built >= 1).length;
     const closed = walls >= 8 && castleClosed(tm.id);
     if (closed !== !!tm.enclosed) {
-      if (closed) notify(tm.id, 'Die Burg ist geschlossen – kein Feind kommt hinein, ohne die Mauern zu brechen.', 0, 'adv_enclosed', 20);
+      if (closed) { notify(tm.id, 'Die Burg ist geschlossen – kein Feind kommt hinein, ohne die Mauern zu brechen.', 0, 'adv_enclosed', 20); G.gapMark = null; }
       else if (tm.enclosed) notify(tm.id, G.t - (tm.breachT || -99) < 6 ? 'Die Mauer ist gefallen – der Feind kann eindringen!' : 'Die Burgmauer hat eine Lücke!', 1, G.t - (tm.breachT || -99) < 6 ? 'adv_breach' : 'adv_open_again', 20);
       tm.enclosed = closed;
     }
@@ -1872,7 +1920,7 @@ function nearestStore(type, x, y, team) {
 }
 function nearestTree(x, y) {
   let best = null, bd = 1e9;
-  for (const t of G.trees) { if (t.claimed) continue; const d = dist(x, y, t.x + .5, t.y + .5); if (d < bd && d < 24) { bd = d; best = t; } }
+  for (const t of G.trees) { if (t.claimed || (t.grow != null && t.grow < 1)) continue; const d = dist(x, y, t.x + .5, t.y + .5); if (d < bd && d < 24) { bd = d; best = t; } }
   return best;
 }
 function updatePeasant(u, dt) {
@@ -2957,15 +3005,17 @@ function renderTactics() {
   const was = box._ready || new Set(), now = new Set(TACTICS.filter(t => chf >= t.cost && !(peace && t.g !== 'supply')).map(t => t.id)); box._ready = now;
   const btn = t => {
     const ready = now.has(t.id), lockP = peace && t.g !== 'supply', secs = Math.ceil(Math.max(0, t.cost - chf) / rate), gname = TAC_GROUPS.find(g => g[0] === t.g)[1];
-    const state = ready ? `<b class="cost">${t.cost}</b>` : `<b class="cost">${t.cost}</b><small>${lockP ? 'Frieden' : secs < 60 ? secs + 's' : Math.ceil(secs / 60) + 'm'}</small>`;
+    const sub = ready ? `<em class="ok">bereit · ${t.cost}</em>` : lockP ? `<em>nach Friedenszeit</em>` : `<em>${t.cost} · noch ${secs < 60 ? secs + ' s' : Math.ceil(secs / 60) + ' min'}</em>`;
     const tip = `<span class="tip"><b>${t.name}</b> <em>${gname}</em><br>${t.desc}<br><i>${t.cost} Punkte${ready ? ' – bereit' : lockP ? ' – nach der Friedenszeit' : ' – noch ' + Math.ceil(t.cost - chf) + ' Punkte (' + secs + ' s)'}</i></span>`;
-    return `<button class="tac ${ready ? 'ready' : 'locked'} ${ready && !was.has(t.id) && box._init ? 'flash' : ''} ${input.mode === 'tac:' + t.id ? 'on' : ''}" onclick="tacticUI('${t.id}')" style="--p:${Math.min(100, Math.round(chf / t.cost * 100))}%"><img src="assets/ui/tac_${t.id}.png" alt="${t.name}">${state}${tip}</button>`;
+    return `<button class="tac ${ready ? 'ready' : 'locked'} ${ready && !was.has(t.id) && box._init ? 'flash' : ''} ${input.mode === 'tac:' + t.id ? 'on' : ''}" onclick="tacticUI('${t.id}')" onmouseenter="tacHover()" style="--p:${Math.min(100, Math.round(chf / t.cost * 100))}%"><img src="assets/ui/tac_${t.id}.png" alt=""><span class="nm"><b>${t.name}</b>${sub}</span>${tip}</button>`;
   };
-  box.innerHTML = `<div class="thead" title="Taktik-Punkte – 1 Punkt je ${Math.round(1 / rate)} s">${ch}</div><div class="tcols"><div class="vbar"><i style="height:${chf / TAC_MAX * 100}%"></i>${TACTICS.filter(t => t.cost < TAC_MAX).map(t => `<em style="bottom:${t.cost}%"></em>`).join('')}</div><div class="tlist">`
-    + TAC_GROUPS.map(([g, n]) => `<div class="tg" title="${n}"></div>` + TACTICS.filter(t => t.g === g).map(btn).join('')).join('') + `</div></div>`
-    + (peace ? `<div class="tnote" title="Friedenszeit: Punkte sammeln sich, Aufgebot und Feldhilfe erst danach.">🕊</div>` : '');
+  if (box._init && [...now].some(id => !was.has(id))) uiSnd('ui_select', 1.15, .7);   // an action has become ready
+  box.innerHTML = `<div class="thead"><b>Taktik</b><span>${ch} / ${TAC_MAX}</span></div><div class="hbar" title="Lädt 1 Punkt je ${Math.round(1 / rate)} Sekunden"><i style="width:${chf / TAC_MAX * 100}%"></i>${TACTICS.filter(t => t.cost < TAC_MAX).map(t => `<em style="left:${t.cost}%"></em>`).join('')}</div><div class="tsub">${chf >= TAC_MAX ? 'Leiste voll' : 'lädt · +1 Punkt je ' + Math.round(1 / rate) + ' s'}</div><div class="tlist">`
+    + TAC_GROUPS.map(([g, n]) => `<div class="tg">${n}</div>` + TACTICS.filter(t => t.g === g).map(btn).join('')).join('') + `</div>`
+    + (peace ? `<div class="tnote">Friedenszeit: Punkte sammeln sich, Aufgebot und Feldhilfe erst danach.</div>` : '');
   box._init = 1;
 }
+window.tacHover = () => { const n = performance.now(); if (n - (window._tacH || 0) > 90) { window._tacH = n; uiSnd('ui_click', 1.5, .3); } };
 let tacNonce = Math.floor(Math.random() * 1e6) * 10;
 window.tacticUI = id => {
   const t = TACTICS.find(q => q.id === id), me = T(); if (!t || !me) return;
@@ -3110,7 +3160,7 @@ function update(dt) {
   for (const tm of G.teams) if (tm) wrapRes(tm);
   LCAUSE = 'Wirtschaft';
   for (const tm of G.teams) if (tm && tm.alive) { if (tm.human) economyTick(tm, dt); else if (tm.ai && tm.keep) aiEconTick(tm, dt); }
-  LCAUSE = 'KI-Heer'; aiTick(dt); reqTick(); outpostTick(dt); ecoTick(); kennelTick(dt); showTick(); jesterTick(dt);
+  LCAUSE = 'KI-Heer'; aiTick(dt); reqTick(); outpostTick(dt); treeTick(dt); ecoTick(); kennelTick(dt); showTick(); jesterTick(dt);
   if (CFG.peace > 0 && !G.peaceDone && !inPeace()) { G.peaceDone = 1; notifyHumans('⚔ Die Friedenszeit ist vorbei – ab jetzt darf angegriffen werden!', 1, 'adv_peace_end'); for (const h of G.teams) if (h && h.human) fxAdd({ type: 'snd', name: 'horn', team: h.id }); }
   LCAUSE = 'Belagerung'; siegeTick(dt);
   LCAUSE = 'Einheiten';
@@ -3348,7 +3398,7 @@ function encodeSnap(full, trees = full) {
   if (full) {
     s.b = G.buildings.map(b => [b.id, BTYPES.indexOf(b.type), b.team, b.x, b.y, Math.ceil(b.hp), Math.round(b.built * 100) / 100, b.burn > 0 ? 1 : 0, b.nWorkers ?? b.workers.length, b.warn || '', b.product || '', b.prog || 0, b.eng || '', b.need || 0, Math.round((b.grow || 0) * 100) / 100, (b.lock ? 1 : 0) | (b.up ? 2 : 0) | (b.open ? 4 : 0) | (b.rot ? 8 : 0), b.pile || 0, b.pileR === 'iron' ? 1 : 0, b.on || 0, b.showS >= 0 ? Math.round(b.showS * 100) / 100 : -1, b.showV || 0, b.dogs ?? -1]);
   }
-  if (trees) s.tr = G.trees.map(t => [t.x, t.y, t.id]);
+  if (trees) s.tr = G.trees.map(t => t.grow != null && t.grow < 1 ? [t.x, t.y, t.id, Math.round(t.grow * 20) / 20] : [t.x, t.y, t.id]);
   s.l = G.ladders.map(l => [l.x, l.y, l.wx, l.wy, l.team]);
   s.ox = (G.oxen || []).map(o => [o.id, o.team, o.tether, Math.round(o.x * 100), Math.round(o.y * 100), o.load, o.r === 'iron' ? 1 : 0, o.face, o.moving ? 1 : 0]);
   s.an = (G.animals || []).map(a => [a.id, Math.round(a.x * 100), Math.round(a.y * 100), ['graze', 'walk', 'flee', 'dead'].indexOf(a.st), a.face, Math.round(a.rot ?? 150)]);
@@ -3440,7 +3490,7 @@ function applySnapshot(s) {
       if (b.lastHp != null && b.hp < b.lastHp) b.flash = .15; b.lastHp = b.hp; return b;
     });
   }
-  if (s.tr) G.trees = s.tr.map(a => ({ kind: 'tree', x: a[0], y: a[1], id: a[2] }));
+  if (s.tr) G.trees = s.tr.map(a => ({ kind: 'tree', x: a[0], y: a[1], id: a[2], ...(a[3] != null ? { grow: a[3] } : {}) }));
   if (s.je) G.jesters = s.je.map(a => ({ id: a[0], team: a[1], x: a[2] / 100, y: a[3] / 100, face: a[4], st: a[5] ? 'trick' : 'walk', moving: !!a[6] }));
   if (s.rq) G.reqs = s.rq.map(a => ({ id: a[0], from: a[1], to: a[2], r: a[3], n: a[4], kind: a[5] || undefined }));
   if (s.pa) G.pacts = s.pa.map(a => ({ a: a[0], b: a[1], until: a[2] }));
@@ -3865,15 +3915,21 @@ function bridgeHinge(b) {   // the side where the bridge meets gatehouse or wall
   for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const o = inb(b.x + dx, b.y + dy) && G.occ[(b.y + dy) * N + b.x + dx]; if (o && o.kind === 'b' && o.type !== 'drawbridge' && (WALK_Z[o.type] != null || GATES.includes(o.type))) return [dx, dy]; }
   return [0, -1];
 }
-function drawLadder(l) {
-  const o = G.occ[l.wy * N + l.wx], zt = (o && WALK_Z[o.type] || 2) * FL();
-  const a = toScreen(l.x + .5, l.y + .5), b = toScreen(l.wx + .5, l.wy + .5, zt), z = cam.z;
-  const nx = -(b.y - a.y), ny = b.x - a.x, nl = Math.hypot(nx, ny) || 1, ox = nx / nl * 5 * z, oy = ny / nl * 5 * z;
-  ctx.strokeStyle = '#6b4a28'; ctx.lineWidth = 2.2 * z;
-  ctx.beginPath(); ctx.moveTo(a.x - ox, a.y - oy); ctx.lineTo(b.x - ox, b.y - oy); ctx.moveTo(a.x + ox, a.y + oy); ctx.lineTo(b.x + ox, b.y + oy); ctx.stroke();
-  ctx.lineWidth = 1.5 * z;
-  for (let i = 1; i < 7; i++) { const k = i / 7, x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k; ctx.beginPath(); ctx.moveTo(x - ox, y - oy); ctx.lineTo(x + ox, y + oy); ctx.stroke(); }
-  ctx.fillStyle = myTeamCol(l.team); ctx.fillRect(b.x - 3 * z, b.y - 6 * z, 6 * z, 4 * z);
+function drawLadder(l) {   // two rails from the ground to the top edge of the wall face, leaning out a little
+  const o = G.occ[l.wy * N + l.wx], zt = (o && WALK_Z[o.type] || 2) * FL(), z = cam.z;
+  let dx = Math.sign(l.wx - l.x), dy = Math.sign(l.wy - l.y); if (dx && dy) dy = 0;
+  const tx = dy ? 1 : 0, ty = dx ? 1 : 0, off = (hs(l.x * 3, l.y * 5) - .5) * .3;
+  const ex = l.x + .5 + dx * .5 + tx * off, ey = l.y + .5 + dy * .5 + ty * off;   // where the ladder touches the wall
+  const rail = s => [toScreen(ex - dx * .55 + tx * s, ey - dy * .55 + ty * s, 0), toScreen(ex + dx * .04 + tx * s, ey + dy * .04 + ty * s, zt + .18)];
+  const [a0, b0] = rail(-.14), [a1, b1] = rail(.14);
+  ctx.save(); ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 2 * z; const s0 = toScreen(ex - dx * .55, ey - dy * .55, 0), s1 = toScreen(ex + dx * .3 + .35, ey + dy * .3 + .2, 0); ctx.beginPath(); ctx.moveTo(s0.x, s0.y); ctx.lineTo(s1.x, s1.y); ctx.stroke();
+  const n = Math.max(5, Math.round(zt * 3.2));
+  ctx.strokeStyle = '#5e3f20'; ctx.lineWidth = 1.6 * z;
+  for (let i = 1; i < n; i++) { const k = i / n; ctx.beginPath(); ctx.moveTo(a0.x + (b0.x - a0.x) * k, a0.y + (b0.y - a0.y) * k); ctx.lineTo(a1.x + (b1.x - a1.x) * k, a1.y + (b1.y - a1.y) * k); ctx.stroke(); }
+  for (const [a, b] of [[a0, b0], [a1, b1]]) { ctx.strokeStyle = '#3e2810'; ctx.lineWidth = 3 * z; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.strokeStyle = '#8a6236'; ctx.lineWidth = 1.6 * z; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }
+  ctx.fillStyle = myTeamCol(l.team); ctx.beginPath(); ctx.moveTo(b0.x, b0.y - 2 * z); ctx.lineTo(b0.x + 7 * z, b0.y + 1 * z); ctx.lineTo(b0.x, b0.y + 3 * z); ctx.fill();
+  ctx.restore();
 }
 function spriteOf(b, ghost) {   // crop fields show their growth stage: bare → sprouts → green → ripe
   if (b.type === 'bearpit') return 'bearplace';
@@ -3935,7 +3991,7 @@ function texQuad(im, sx, sy, sw, sh, P0, P1, P3) {   // map an image rectangle o
 function polyFill(pts, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y); ctx.closePath(); ctx.fill(); }
 function drawWallBlock(b, alpha) {   // one tile of wall as part of a solid body: closed where no equal wall continues; towers and gates get a short joining piece
   const x = b.x, y = b.y, hz = WALK_Z[b.type] || 2, low = b.type === 'lowwall', S0 = IMG.wall_stone, S1 = IMG.wall_top;
-  const P = (a, c, z) => toScreen(a, c, z), dmg = b.maxhp ? 1 - b.hp / b.maxhp : 0, hsh = (k) => hs(x * 3.1 + k, y * 1.7 - k), done = b.built >= 1, zf = cam.z;
+  const done = b.built >= 1, P = (a, c, z) => toScreen(a, c, z), dmg = b.maxhp && done ? 1 - b.hp / b.maxhp : 0, hsh = (k) => hs(x * 3.1 + k, y * 1.7 - k), zf = cam.z;
   ctx.save(); ctx.globalAlpha *= alpha;
   const nb = [WALL_NB(x, y - 1), WALL_NB(x + 1, y), WALL_NB(x, y + 1), WALL_NB(x - 1, y)];   // N E S W
   const flush = nb.map(o => IS_WALL(o) && (WALK_Z[o.type] || 2) >= hz - .01 && (o.built >= 1) === done);
@@ -4412,7 +4468,7 @@ function drawDog(u, p, z) {   // a lean desert hound: painted animation if prese
   ctx.restore();
 }
 function drawUnit(u) {
-  if (u.under) return;
+  if (u.under || u.inKeep > 0) return;
   if (u.inGate && G.buildings.includes(u.inGate) && FLK < .5) { const g0 = u.inGate; u.inGate = null; ctx.save(); gateClip(g0); drawUnit(u); ctx.restore(); u.inGate = g0; return; }
   const z = cam.z * US, p = toScreen(u.x, u.y, u.z * FL()), d = U[u.type];
   const sel = G.selUnits.includes(u) || G.selPeasant === u, hov = G.hoverObj === u, box = !sel && inDragBox(u, p), rk = d.crew ? d.w / 60 : 1;
@@ -4660,9 +4716,10 @@ function render() {
   if (input.mode === 'demolish' && input.demStart) { for (const b of demBox(input.demStart, input.hover)) tileDiamond(b.x, b.y, b.s, 'rgba(220,40,20,.35)', '#f55'); const a = input.demStart, h = input.hover, x0 = Math.min(a.x, h.x), y0 = Math.min(a.y, h.y); ctx.save(); ctx.setLineDash([6, 4]); tileRect(x0, y0, Math.abs(h.x - a.x) + 1, Math.abs(h.y - a.y) + 1, '#ff8a6a'); ctx.restore(); }
   else if (input.mode === 'demolish' && G.hoverObj && G.hoverObj.kind === 'b' && G.hoverObj.team === ME && G.hoverObj.type !== 'keep') tileDiamond(G.hoverObj.x, G.hoverObj.y, G.hoverObj.s, 'rgba(220,40,20,.35)', '#f55');
   drawRally();
+  if (G.gapMark && G.t - G.gapMark.t < 12) { const p = toScreen(G.gapMark.x, G.gapMark.y), z = cam.z, a = .55 + .45 * Math.sin(G.t * 6); ctx.save(); ctx.strokeStyle = `rgba(255,60,40,${a})`; ctx.lineWidth = 3 * z; ctx.beginPath(); ctx.ellipse(p.x, p.y, 26 * z, 13 * z, 0, 0, 7); ctx.stroke(); ctx.restore(); label(p.x, p.y - 30 * z, 'Lücke', '#ff9a80'); }
   { const seen = new Set(); for (const u of G.selUnits) if (u.team === ME && u.target && u.target.kind === 'g') { const k = u.target.x.toFixed(1) + ',' + u.target.y.toFixed(1); if (seen.has(k)) continue; seen.add(k); const p = toScreen(u.target.x, u.target.y); groundMark(p.x, p.y, .75); } }
   if (G.edit) KFEditor.isoDraw();
-  if (IMG.rubble) for (const f of G.fx) if (f.type === 'rubble' && vis(f.x, f.y)) { const p = toScreen(f.x, f.y + .35), w = TW * cam.z * 1.05; ctx.globalAlpha = Math.min(1, (f.life - f.t) / 8); drawImg('rubble', p.x, p.y + 6 * cam.z, w, ctx.globalAlpha, 1, f.seed & 1); ctx.globalAlpha = 1; }
+  if (IMG.rubble) for (const f of G.fx) if (f.type === 'rubble' && vis(f.x, f.y) && !(G.occ[Math.floor(f.y) * N + Math.floor(f.x)] && G.occ[Math.floor(f.y) * N + Math.floor(f.x)].kind === 'b')) { const p = toScreen(f.x, f.y + .35), w = TW * cam.z * 1.05; ctx.globalAlpha = Math.min(1, (f.life - f.t) / 8); drawImg('rubble', p.x, p.y + 6 * cam.z, w, ctx.globalAlpha, 1, f.seed & 1); ctx.globalAlpha = 1; }
   for (const b of G.buildings) if (B[b.type].flat && vis(b.x, b.y)) drawFlat(b); else if (b.type === 'stockpile' && (vis(b.x, b.y) || vis(b.x + 3, b.y + 3))) drawStockpilePad(b);
   drawHazards();
   drawTunnels(vis);
@@ -5019,7 +5076,9 @@ function updateInfo() {
       <div class="m">${sel.some(canShootGround) ? '<b>A</b>: Stelle beschießen · ' : ''}<b>Linksklick</b> auf Boden: marschieren · auf Feind: angreifen · auf eigene Mauer: hinaufsteigen${c.ladderman ? ' · <b>Leiterträger: auf feindliche Mauer klicken</b>' : ''}${c.tunneler ? ' · <b>Tunnelgräber: auf feindliche Mauer, Turm oder Tor klicken</b> (nicht unter Wasser/Graben)' : ''}${c.siegetower ? ' · <b>Belagerungsturm: auf feindliche Mauer klicken</b>' : ''}${c.engineer ? ' · <b>Ingenieure: auf eigenes Gerät klicken = einsteigen, auf Zelt = mitbauen</b>' : ''}${c.trebuchet ? ' · Triboke sind ortsfest' : ''}${c.assassin ? ' · Assassinen klettern über Mauern' : ''} · <b>Rechtsklick</b>: Auswahl aufheben${onWall ? ' · <b>' + onWall + ' auf dem Wehrgang</b>' : ''}</div>`;
   } else {
     key = 'def' + Math.round(me.pop) + st.peas + st.housing + Object.values(st.fx).join();
-    html = `<h3>Dein Volk</h3>${popSummary()}<div class="row"><button class="btn" onclick="openHall()">Bergfried betreten (K)</button></div>`;
+    const enc = T().enclosed, wn = G.buildings.some(b => b.team === ME && (b.type === 'wall' || b.type === 'lowwall'));
+    key += '|' + enc + wn;
+    html = `<h3>Dein Volk</h3>${popSummary()}${wn ? `<div class="row"><span class="${enc ? '' : 'neg'}"><b>Burg:</b> ${enc ? 'geschlossen ✓' : 'noch offen'}</span>${enc ? '' : '<button class="btn sm" onclick="showGap()">Lücke zeigen</button>'}</div>` : ''}<div class="row"><button class="btn" onclick="openHall()">Bergfried betreten (K)</button></div>`;
   }
   if (key !== infoKey) { infoKey = key; el.innerHTML = html; }
 }
@@ -5233,6 +5292,14 @@ function updateStoreTip() {
   const x = Math.min(innerWidth - el.offsetWidth - 10, input.wx + 18), y = Math.min(innerHeight - el.offsetHeight - 10, input.wy + 18);
   el.style.left = x + 'px'; el.style.top = y + 'px';
 }
+function raisedTile(mx, my, team) {   // the own wall/tower top under the cursor, taking its height into account
+  let best = null;
+  for (const z of [...new Set(Object.values(WALK_Z))].sort((a, c) => c - a)) {
+    const w = toWorld(mx, my + z * FL() * TH * cam.z), tx = Math.floor(w.x), ty = Math.floor(w.y), o = inb(tx, ty) && G.occ[ty * N + tx];
+    if (o && o.kind === 'b' && o.team === team && o.type !== 'stairs' && WALK_Z[o.type] === z && o.built >= 1) { best = { x: w.x, y: w.y }; break; }
+  }
+  return best;
+}
 function flagZ(f) { const o = f.L ? G.occ[Math.floor(f.y) * N + Math.floor(f.x)] : null; return o && o.kind === 'b' ? (WALK_Z[o.type] || 2) * FL() : 0; }
 function flagAt(mx, my) { const me = T(); if (!me || !me.flags) return null; for (const f of me.flags) { const p = toScreen(f.x, f.y, flagZ(f)); if (Math.abs(mx - p.x - 4 * cam.z) < 12 * cam.z + 4 && my < p.y + 6 && my > p.y - 40 * cam.z) return f; } return null; }
 function ghostTypes() {   // flag id → kinds to preview there (only while a recruiting building or a flag is selected)
@@ -5266,7 +5333,7 @@ function drawGhosts(x, y, z, types) {   // one see-through figure per assigned k
 }
 function drawRally() {
   const me = T(); if (!me || !me.alive) return;
-  const gh = ghostTypes(), moving = input.mode === 'flagmove' && G.selFlag, hw = (input.mode === 'flag' || moving) && input.wx >= 0 ? toWorld(input.mx, input.my) : null;
+  const gh = ghostTypes(), moving = input.mode === 'flagmove' && G.selFlag, hw = (input.mode === 'flag' || moving) && input.wx >= 0 ? (raisedTile(input.mx, input.my, ME) || toWorld(input.mx, input.my)) : null;
   for (const f of me.flags || []) {
     if (moving && G.selFlag.id === f.id && hw) continue;
     const z = flagZ(f); drawFlagAt(f.x, f.y, z, G.selFlag && G.selFlag.id === f.id); const ts = gh.get(f.id); if (ts) drawGhosts(f.x, f.y, z, ts);
@@ -5337,7 +5404,7 @@ cv.addEventListener('mousedown', e => {
   if (G.edit) { KFEditor.isoDown(e); return; }
   if (e.altKey) { const w = toWorld(e.clientX, e.clientY); issue({ k: 'ping', x: w.x, y: w.y }); return; }   // Alt+click: mark a spot for your allies
   if (input.mode === 'flag' || input.mode === 'flagmove') {
-    const w = toWorld(e.clientX, e.clientY), onFlag = input.mode === 'flag' ? flagAt(e.clientX, e.clientY) : null;
+    const w = raisedTile(e.clientX, e.clientY, ME) || toWorld(e.clientX, e.clientY), onFlag = input.mode === 'flag' ? flagAt(e.clientX, e.clientY) : null;
     if (!onFlag && !flagTarget(w.x, w.y, ME)) { msg('Dort kann keine Fahne stehen.', 1); uiSnd('ui_error'); return; }
     if (input.mode === 'flag') { const p = G.flagPlace || {}; issue({ k: 'flag', x: w.x, y: w.y, ...(onFlag ? { fid: onFlag.id } : {}), ...(p.bid != null ? { bid: p.bid } : {}), ...(p.type ? { type: p.type } : {}), keep: !!p.keep }); }
     else issue({ k: 'flagMove', fid: G.selFlag.id, x: w.x, y: w.y });
@@ -5596,6 +5663,7 @@ function guardLeave() {   // a stray back-swipe must not end the game
   addEventListener('beforeunload', e => { if (G && G.teams && !G.over) { autosave(true); e.preventDefault(); e.returnValue = ''; return ''; } });
 }
 function bootUI() {
+  try { uiLoad(); } catch (e) { }
   guardLeave();
   $('#start').classList.add('hidden');
   buildCats(); refreshInfo(); updateHUD(); bindTips($('#top'));
@@ -5721,25 +5789,31 @@ function autosave(force) {
   if (!G || !G.teams || G.over || NET.mode === 'client' || !T()) return;
   if (!force && (autoT += 1) < 1) return;
   try {
-    localStorage.setItem('wf_save_auto', JSON.stringify(encodeGame()));
-    const me = T(); localStorage.setItem('wf_meta_auto', JSON.stringify({ date: new Date().toLocaleString('de-DE'), map: (MAPS[CFG.map] || MAPS.oase).name, month: me ? me.month : 1, t: Math.floor(G.t) }));
-    renderSaves();
+    const meta = metaOf();
+    Promise.resolve(storeSave('auto', encodeGame())).then(() => { try { localStorage.setItem('wf_meta_auto', meta); } catch (e) { } renderSaves(); }).catch(() => { });
   } catch (e) { /* storage full: keep playing */ }
 }
 function saveMeta(i) { try { return JSON.parse(localStorage.getItem('wf_meta_' + i) || 'null'); } catch (e) { return null; } }
+const IDB = typeof indexedDB !== 'undefined' ? indexedDB : null;
+let idbP = null;
+function idbOpen() { return idbP || (idbP = new Promise((res, rej) => { const r = IDB.open('kreuzfeste', 1); r.onupgradeneeded = () => r.result.createObjectStore('saves'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); })); }
+function idbReq(mode, f) { return idbOpen().then(db => new Promise((res, rej) => { const tx = db.transaction('saves', mode), st = tx.objectStore('saves'), r = f(st); tx.oncomplete = () => res(r && r.result); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); })); }
+const idbPut = (k, v) => idbReq('readwrite', st => st.put(v, k)), idbGet = k => idbReq('readonly', st => st.get(k));
+async function packSave(str) { if (typeof CompressionStream === 'function') { try { return await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).blob(); } catch (e) { } } return str; }
+async function unpackSave(v) { if (v == null) return null; if (typeof v === 'string') return v; return await new Response(v.stream().pipeThrough(new DecompressionStream('gzip'))).text(); }
+function storeSave(i, obj) {   // browser: IndexedDB (hundreds of MB); without it (tests): the old storage
+  const str = JSON.stringify(obj);
+  if (!IDB) { localStorage.setItem('wf_save_' + i, str); return Promise.resolve(); }
+  return packSave(str).then(v => idbPut('save_' + i, v)).then(() => { try { localStorage.removeItem('wf_save_' + i); } catch (e) { } });
+}
+function metaOf() { const me = T(); return JSON.stringify({ date: new Date().toLocaleString('de-DE'), map: (MAPS[CFG.map] || MAPS.oase).name, month: me ? me.month : 1, t: Math.floor(G.t) }); }
 function saveGame(i) {
   if (!G || NET.mode !== 'single') return msg('Speichern geht nur im Einzelspieler.', 1);
-  try {
-    const data = JSON.stringify(encodeGame());
-    localStorage.setItem('wf_save_' + i, data);
-    const me = T();
-    localStorage.setItem('wf_meta_' + i, JSON.stringify({ date: new Date().toLocaleString('de-DE'), map: (MAPS[CFG.map] || MAPS.oase).name, month: me ? me.month : 1, t: Math.floor(G.t) }));
-    msg('Spiel gespeichert (Platz ' + i + ').'); click(600); renderSaves();
-  } catch (e) { msg('Speichern fehlgeschlagen: zu wenig Speicherplatz im Browser.', 1); }
+  let data; try { data = encodeGame(); } catch (e) { return msg('Speichern fehlgeschlagen.', 1); }
+  return storeSave(i, data).then(() => { try { localStorage.setItem('wf_meta_' + i, metaOf()); } catch (e) { } msg('Spiel gespeichert (Platz ' + i + ').'); click(600); renderSaves(); })
+    .catch(() => msg('Speichern fehlgeschlagen – der Browser erlaubt keinen Speicher (privates Fenster?).', 1));
 }
-function loadGame(i) {
-  let S; try { S = JSON.parse(localStorage.getItem('wf_save_' + i) || 'null'); } catch (e) { S = null; }
-  if (!S) return msg('Kein Spielstand auf Platz ' + i + '.', 1);
+function applySave(S) {
   Object.assign(CFG, S.cfg); const tl = S.G && S.G.T ? (S.G.T.a ? S.G.T.a.length : Object.keys(S.G.T).length) : 0;
   setMapSize(tl ? Math.round(Math.sqrt(tl)) : (S.cfg && S.cfg.size) || 128); CFG.size = N; ME = S.me || 0; nextId = S.nextId;
   const g = decodeGame(S);
@@ -5752,21 +5826,32 @@ function loadGame(i) {
   resetTerrain();
   return true;
 }
+function loadGame(i) {   // without IndexedDB synchronous (true/false), otherwise a promise of true/false
+  const fromLS = () => { try { return JSON.parse(localStorage.getItem('wf_save_' + i) || 'null'); } catch (e) { return null; } };
+  const done = S => { if (!S) { msg('Kein Spielstand auf Platz ' + i + '.', 1); return false; } return applySave(S); };
+  if (!IDB) return done(fromLS());
+  return idbGet('save_' + i).then(unpackSave).then(str => str ? JSON.parse(str) : fromLS()).catch(() => fromLS()).then(done);
+}
+(function moveOldSaves() {   // old saves out of the small browser storage into IndexedDB, so the space is free again
+  if (!IDB) return; try {
+    for (const k of Object.keys(localStorage)) if (/^wf_save_/.test(k)) { const v = localStorage.getItem(k); packSave(v).then(p => idbPut('save_' + k.slice(8), p)).then(() => localStorage.removeItem(k)).catch(() => { }); }
+  } catch (e) { }
+})();
 function renderSaves() {
   const autoRow = () => { const m = saveMeta('auto'); return `<div class="saverow"><span><b>Autosave</b><br><small>${m ? `${escH(m.map)} · Monat ${m.month} · ${escH(m.date)}` : 'noch keiner – wird alle 2 Spielminuten angelegt'}</small></span><button class="btn" ${m ? '' : 'disabled'} onclick="loadSlot('auto')">Laden</button></div>`; };
   const html = mode => autoRow() + Array.from({ length: SAVE_SLOTS }, (_, k) => { const i = k + 1, m = saveMeta(i);
     return `<div class="saverow"><span><b>Platz ${i}</b><br><small>${m ? `${escH(m.map)} · Monat ${m.month} · ${escH(m.date)}` : 'leer'}</small></span>`
       + (mode === 'game' ? `<button class="btn" onclick="saveGame(${i})">Speichern</button>` : '')
-      + `<button class="btn" ${m ? '' : 'disabled'} onclick="${mode === 'game' ? `if(confirm('Spielstand laden? Ungespeicherter Fortschritt geht verloren.')){loadGame(${i});ingameLoaded()}` : `lobbyLoad(${i})`}">Laden</button></div>`; }).join('');
+      + `<button class="btn" ${m ? '' : 'disabled'} onclick="${mode === 'game' ? `if(confirm('Spielstand laden? Ungespeicherter Fortschritt geht verloren.')){Promise.resolve(loadGame('${i}')).then(ok=>ok&&ingameLoaded())}` : `lobbyLoad(${i})`}">Laden</button></div>`; }).join('');
   if ($('#saveListGame')) $('#saveListGame').innerHTML = html('game');
   if ($('#saveListLobby')) $('#saveListLobby').innerHTML = html('lobby');
 }
 window.saveGame = saveGame; window.loadGame = loadGame;
-window.loadSlot = i => { if (G && G.teams && !G.over) { if (confirm('Spielstand laden? Ungespeicherter Fortschritt geht verloren.')) { loadGame(i); ingameLoaded(); } } else lobbyLoad(i); };
+window.loadSlot = i => { if (G && G.teams && !G.over) { if (confirm('Spielstand laden? Ungespeicherter Fortschritt geht verloren.')) Promise.resolve(loadGame(i)).then(ok => ok && ingameLoaded()); } else lobbyLoad(i); };
 
 setInterval(() => { if (G && G.teams && !G.over && G.speed > 0) { const m = Math.floor(G.t / 120); if (m !== G.autoM) { if (G.autoM != null) autosave(true); G.autoM = m; } } }, 5000);
 window.ingameLoaded = () => { buildCats(); refreshInfo(); updateHUD(); const me = T(); if (me && me.keep) centerOn(me.keep.x + 4, me.keep.y + 3); closePause(); msg('Spielstand geladen.'); };
-window.lobbyLoad = async i => { await loadImages(); NET.mode = 'single'; if (loadGame(i)) { bootUI(); msg('Spielstand geladen.'); } };
+window.lobbyLoad = async i => { await loadImages(); NET.mode = 'single'; if (await loadGame(i)) { bootUI(); msg('Spielstand geladen.'); } };
 function showEnd(win) {
   setTimeout(() => {
     $('#endTitle').textContent = win ? 'Sieg!' : 'Niederlage';
