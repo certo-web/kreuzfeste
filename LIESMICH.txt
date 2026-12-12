@@ -237,3 +237,4 @@ Kriegshunde-Käfig: nur noch 1 Feld groß und deutlich kleiner gezeichnet.
 Pfeile: dünner Schaft, Metallspitze, helle Federn und ein feiner Luftstreifen; Armbrustbolzen kürzer und kräftiger.
 Feuer: Feuertöpfe und Brandpfeile mit kleiner Flamme, kleine Brände am Boden deutlich kleiner.
 Stein brennt nicht: Mauern, Türme und Torhäuser fangen kein Feuer mehr (vorher zeigte die Leertasten-Ansicht Flammen an der Mauer).
+Kuh-Geschoss: das Muhen ist leise und kommt höchstens alle 12 Sekunden statt bei jedem Wurf.
