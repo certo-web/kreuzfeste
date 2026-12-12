@@ -171,8 +171,8 @@ const LINE_TYPES = ['wall', 'lowwall', 'stairs', 'moat', 'pitch', 'drawbridge'];
 const FARMS = { wheatfarm: 1, hopfarm: 1, orchard: 1 };
 const JOBS = {
   woodcutter: { t: 5, out: 'wood', n: 4, mode: 'tree' },
-  quarry: { t: 9, out: 'stone', n: 4 },
-  ironmine: { t: 11, out: 'iron', n: 2 },
+  quarry: { t: 14, out: 'stone', n: 3 },
+  ironmine: { t: 18, out: 'iron', n: 2 },
   orchard: { t: 10, out: 'apples', n: 8 },
   hunter: { t: 7, out: 'meat', n: 5, mode: 'hunt' },
   dairy: { t: 12, out: 'cheese', n: 6, extra: 'cows' },
@@ -346,7 +346,7 @@ function flatIcon(kind) {
   if (kind === 'pit') { dia(.7, '#5a3a1c', '#2a1608'); g.strokeStyle = '#d8c9a8'; g.lineWidth = 2; for (let i = -2; i <= 2; i++) { g.beginPath(); g.moveTo(48 + i * 9, 36); g.lineTo(48 + i * 9 + 2, 24); g.stroke(); } }
   return c.toDataURL();
 }
-const imgSrc = t => FLATSRC[t] || `assets/${t}.png`;
+const imgSrc = t => FLATSRC[t] || `assets/${({ bearpit: 'bearplace', kennel: 'cage' })[t] || t}.png`;
 let imagesLoaded = false;
 function loadImg(src) { return new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; }); }
 async function loadImages() {
@@ -2219,7 +2219,7 @@ const CMD_SCHEMA = {
   product: { id: 'int', v: 'str' }, stance: { ids: 'ids', v: 'str' }, recruit: { type: 'utype', bid: 'int', n: 'qty?' },
   reload: { ids: 'ids' }, surrender: {}, tactic: { id: 'str', x: 'num', y: 'num' }, stop: { ids: 'ids' }, ammo: { ids: 'ids', ammo: 'str' },
   order: { ids: 'ids', x: 'num', y: 'num', tu: 'int?', tb: 'int?', amove: 'bool?', form: 'str?' },
-  demolishMany: { ids: 'ids' }, ping: { x: 'num', y: 'num' }, tribute: { to: 'int', r: 'res', n: 'amt' }, pact: { to: 'int', min: 'int' },
+  demolishMany: { ids: 'ids' }, show: { id: 'int' }, ping: { x: 'num', y: 'num' }, tribute: { to: 'int', r: 'res', n: 'amt' }, pact: { to: 'int', min: 'int' },
   repair: { id: 'int' }, disband: { ids: 'ids' }, towall: { ids: 'ids' },
   gift: { to: 'int', r: 'res', n: 'amt' }, ask: { to: 'int', r: 'res', n: 'amt' }, askans: { id: 'int', v: 'bool' },
   gate: { id: 'int', v: 'bool' }, bridge: { id: 'int', v: 'bool' }, towereng: { id: 'int', eng: 'utype' },
@@ -2284,6 +2284,7 @@ function execRaw(team, c) {
       if (c.dir > 0) { if (res.gold < PRICES[r][0] * n) return reject(team, 'Nicht genug Gold.', 1, 'adv_gold', 10); if (storeFree(team, r) >= 1 && storeFree(team, r) < n) n = Math.floor(storeFree(team, r)); if (storeFree(team, r) < n || n < 1) return reject(team, (B[STORE_OF[r]] ? B[STORE_OF[r]].name : 'Lager') + ' ist voll – oder fehlt.', 1, 'adv_full', 10); res.gold -= PRICES[r][0] * n; res[r] += n; }
       else { if (res[r] < n) return; res[r] -= n; res.gold += PRICES[r][1] * n; } break; }
     case 'rally': tm.rally = { x: +c.x, y: +c.y }; break;
+    case 'show': { const b = bById(c.id); if (!b || b.team !== team || !B[b.type].show || b.built < 1 || b.showS >= 0) return; if (showAlarm(b)) return reject(team, 'Feinde in der Nähe – keine Vorstellung.', 1); b.showN = Math.min(b.showN ?? 1e9, G.t + 3); break; }
     case 'demolishMany': {
       let n = 0; for (const id of c.ids.slice(0, 200)) { const b = bById(id); if (!b || b.team !== team || b.type === 'keep') continue; for (const k in B[b.type].cost) if (k !== 'gold') res[k] += Math.floor(B[b.type].cost[k] / 2); destroyBuilding(b, true); n++; }
       if (n > 1) notify(team, n + ' Gebäude abgerissen – halbe Kosten zurück.', 0, null, 0); break;
@@ -3793,7 +3794,7 @@ function drawShow(b) {   // what happens on the place during a performance – d
   const cx = b.x + bw / 2, cy = b.y + bh / 2;
   if (b.type === 'bearpit') {   // the bear rests in the shade, and dances when the drum calls
     const im = IMG.bear_dance; if (!im) return; const p = toScreen(cx - .1, cy + .25), f = t >= 0 ? Math.min(15, Math.floor(t / dur * 16)) : 0;
-    sheetFrame(im, 16, f, p.x, p.y, 58 * z, false); return;
+    sheetFrame(im, 16, f, p.x, p.y, 64 * z, false); return;
   }
   if (t < 0) return;
   if (b.type === 'tilt') {   // two riders, ochre and teal, pass each other once on either side of the rail
@@ -3819,8 +3820,8 @@ function drawShow(b) {   // what happens on the place during a performance – d
       let a = i * Math.PI / 2 + dir * (t - lag) * 1.3; if (b.showV && t > 6) a = i * Math.PI / 2 + dir * 6 * 1.3 - (t - 6) * 1.3 * dir * 2;
       const r = 1.15 + (1 - enter) * 2.2 + leave * 2.4, wx = cx + Math.cos(a) * r, wy = cy + Math.sin(a) * r, p = toScreen(wx, wy);
       const fade = Math.min(enter * 1.5, 1 - leave);
-      if (enter > .6 && leave < .4) { ctx.strokeStyle = ['#c0392b', '#e8b923', '#2e6fbd', '#3c9a3f'][i]; ctx.lineWidth = 1.5 * cam.z; ctx.beginPath(); ctx.moveTo(crown.x, crown.y); ctx.lineTo(p.x, p.y - 18 * z); ctx.stroke(); }
-      if (im && fade > 0) sheetFrame(im, 8, Math.floor(G.t * 14 + i * 2), p.x, p.y, 30 * z, Math.sin(a) * dir > 0 === (Math.cos(a) > 0), fade);
+      if (enter > .6 && leave < .4) { ctx.strokeStyle = ['#c0392b', '#e8b923', '#2e6fbd', '#3c9a3f'][i]; ctx.lineWidth = 2.6 * cam.z; ctx.beginPath(); ctx.moveTo(crown.x, crown.y); ctx.lineTo(p.x, p.y - 28 * z); ctx.stroke(); }
+      if (im && fade > 0) sheetFrame(im, 8, Math.floor(G.t * 14 + i * 2), p.x, p.y, 44 * z, Math.sin(a) * dir > 0 === (Math.cos(a) > 0), fade);
     }
     return;
   }
@@ -3828,7 +3829,7 @@ function drawShow(b) {   // what happens on the place during a performance – d
     const im = IMG.juggler_juggle; if (!im) return;
     const out = clamp(t / 1.5, 0, 1), back = clamp((t - 13) / 1.5, 0, 1), k = out - back;
     const p = toScreen(cx - .55 + k * .55, cy - .55 + k * .55, .35), juggling = t > 1.5 && t < 12.5;
-    sheetFrame(im, 12, juggling ? Math.floor(G.t * 9) : 0, p.x, p.y, 46 * z, false, Math.min(1, k * 2.5));
+    sheetFrame(im, 12, juggling ? Math.floor(G.t * 9) : 0, p.x, p.y, 60 * z, false, Math.min(1, k * 2.5));
   }
 }
 function drawBuilding(b, ghost, alpha) {
@@ -4573,6 +4574,7 @@ const USED_BY = { bows: ['archer'], crossbows: ['crossbowman'], spears: ['spearm
 function extraPanel(b) {
   const me = T(), res = me.res;
   if (GATES.includes(b.type)) return `<div class="row"><b>Tor:</b><button class="btn ${!b.lock ? 'on' : ''}" onclick="gateUI(false)">Offen für Eure Leute</button><button class="btn ${b.lock ? 'on' : ''}" onclick="gateUI(true)">Verriegelt</button></div><div class="m">${b.open ? 'Das Tor steht gerade offen.' : 'Das Tor ist geschlossen.'} Feinde kommen nie hindurch, solange es steht.</div>`;
+  if (B[b.type].show && b.built >= 1) { const nx = b.showS >= 0 ? 0 : Math.max(0, Math.ceil((b.showN ?? G.t) - G.t)); return `<div class="row"><b>${b.showS >= 0 ? '🎭 Die Vorstellung läuft!' : (b.showN == null ? 'Bald gibt es wieder eine Vorstellung' : 'Nächste Vorstellung in etwa ' + (nx > 60 ? Math.round(nx / 60) + ' Min.' : nx + ' s'))}</b></div>${b.team === ME && b.showS < 0 ? '<div class="row"><button class="btn" onclick="showUI()">Vorstellung ansagen</button></div>' : ''}<div class="m">${B[b.type].desc}</div>`; }
   if (b.type === 'drawbridge') return `<div class="row"><b>Zugbrücke:</b><button class="btn ${!b.up ? 'on' : ''}" onclick="bridgeUI(false)">Herablassen</button><button class="btn ${b.up ? 'on' : ''}" onclick="bridgeUI(true)">Hochziehen</button></div><div class="m">${b.up ? 'Hochgezogen: niemand kommt über den Graben.' : 'Unten: auch der Feind kann hinüber!'}</div>`;
   if (b.type === 'greattower') {
     const eng = G.units.find(u => U[u.type].tw && u.team === ME && u.L === 1 && u.x >= b.x && u.x < b.x + b.s && u.y >= b.y && u.y < b.y + b.s);
@@ -4757,6 +4759,7 @@ function updateTeam() {
 window.giftUI = (to, r) => { issue({ k: 'gift', to, r, n: G.giftQty || 10 }); click(700); teamKey = ''; setTimeout(updateTeam, 200); };
 window.askUI = (to, r) => { issue({ k: 'ask', to, r, n: G.giftQty || 10 }); click(330); teamKey = ''; setTimeout(updateTeam, 200); };
 window.askAnsUI = (id, v) => { issue({ k: 'askans', id, v }); click(v ? 700 : 200); teamKey = ''; setTimeout(updateTeam, 200); };
+window.showUI = () => { if (!G.selB) return; issue({ k: 'show', id: G.selB.id }); click(400); msg('Die Vorstellung wird angesagt …'); };
 window.tributeUI = to => { issue({ k: 'tribute', to, r: G.tribR || 'gold', n: G.giftQty || 10 }); click(700); teamKey = ''; setTimeout(updateTeam, 200); };
 window.pactUI = (to, min) => { issue({ k: 'pact', to, min }); click(330); teamKey = ''; setTimeout(updateTeam, 200); };
 window.openTeam = openTeam; window.closeTeam = closeTeam;

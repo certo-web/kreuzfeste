@@ -159,3 +159,5 @@ Kriegshunde-Käfig (Burg): Gitter springt auf, wenn Feinde auf 12 Felder heranko
 Zugbrücke: hochgezogen steht sie an der Seite von Tor/Mauer – in jeder Richtung.
 Extreme – Taktik-Leiste rechts: lädt sich auf; Pfeilhagel und Steinhagel treffen jetzt hart (Steinhagel vernichtet
   Truppen im Kern und schlägt Breschen), jede Fähigkeit hat einen eigenen Klang.
+Unterhaltungsplätze anklicken: zeigt, wann die nächste Vorstellung kommt; „Vorstellung ansagen“ startet sie gleich.
+Steinbruch liefert jetzt etwa die Hälfte (1 Steinbruch mit Ochse ca. 23 Stein/Min.), Eisenmine ca. 12 Eisen/Min.
