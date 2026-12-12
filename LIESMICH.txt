@@ -244,3 +244,10 @@ Extreme-Aufgebot (Stadtwache, Bautrupp, Burggefolge, Reiterreserve): erscheint s
 Torhäuser: Krieger laufen jetzt sauber mittig durch den Torbogen – nicht mehr schräg durch die Seitentürme. Hinten
   verschwinden sie im Tordurchgang, im Bogen sieht man sie hindurchgehen, vorne treten sie heraus (vorher wurden sie
   über die Fassade gemalt). Gilt für kleines und großes Torhaus in beiden Richtungen.
+Reichweite der Katapulte (und aller Schützen beim Zielen):
+  - Taste A / „Stelle beschießen“: Um jede gewählte Einheit liegt der Reichweitenring („14 Felder Reichweite (ab 3)“),
+    eine gestrichelte Linie zeigt die Entfernung zum Mauszeiger, der Zielkreis den Einschlagbereich.
+    Außer Reichweite wird alles rot gestrichelt mit Hinweis. Esc bricht das Zielen ab, die Auswahl bleibt.
+  - Katapulte, Triboke und Mangonels zeigen ihren Ring immer, solange sie gewählt sind; über einem Feind steht die Entfernung.
+  - Katapulte fahren nur bis an den Rand ihrer Reichweite heran – nicht näher. Steht das Ziel zu nah (unter 3 Feldern),
+    rollen sie zurück und schießen dann.
