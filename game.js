@@ -330,11 +330,30 @@ const PERSONA = {
 const PS = tm => PERSONA[tm && tm.lk] || PERSONA.kadar;
 const wpick = list => { let tot = 0; for (const [, w] of list) tot += w; let r = Math.random() * tot; for (const [t, w] of list) if ((r -= w) <= 0) return t; return list[0][0]; };
 const stageOf = (P, w) => P.att.stages[w < 2 ? 0 : w < 4 ? 1 : 2];
+const LORD_LINES = {
+  emir_hit: 'Ihr wagt es, meine Mauern anzugreifen? Das werdet Ihr bereuen!', emir_hunger: 'Euer Volk hungert, und Ihr baut Mauern? Lächerlich!', emir_hurt: 'Wachen! Zu mir! Schützt Euren Emir!', emir_intro: 'Ich bin Kadar, Emir von Qasr al-Nar. Diese Wüste gehört mir, Fremdling!', emir_lose: 'Nein … meine Burg … das kann nicht sein!', emir_mock: 'Ha! Ist das alles, was Ihr aufbieten könnt?', emir_wave1: 'Meine Krieger kommen! Lauft, solange Ihr noch könnt!', emir_wave2: 'Eure Mauern sind aus Sand gebaut. Sie werden fallen!', emir_wave3: 'Hört Ihr die Trommeln? Das ist Euer Ende!', emir_win: 'Die Wüste verschlingt jeden, der sich mir widersetzt.',
+  malik_hit: 'Ihr wagt es, Hand an mein Werk zu legen?', malik_hurt: 'Schützt mich! Haltet sie fern!', malik_intro: 'Ich bin Wesir Malik. Eure Mauern werden unter meinen Steinen zerbrechen.', malik_lose: 'Meine Maschinen … sie schweigen …', malik_mock: 'Wie Sand zerrinnt Euer Heer.', malik_wave1: 'Meine Katapulte sind gespannt. Es gibt keinen Schutz vor mir!', malik_wave2: 'Brennt! Brennt alles nieder!', malik_win: 'Von Eurer Burg ist nur Schutt und Asche geblieben.',
+  tarik_hit: 'Ihr seid schneller, als ich dachte.', tarik_hurt: 'Rückzug! Alle zu mir!', tarik_intro: 'Scheich Tarik grüßt Euch. Ihr werdet mich nicht kommen sehen.', tarik_lose: 'Der Wind hat sich gedreht …', tarik_mock: 'Zu langsam, zu schwerfällig!', tarik_wave1: 'Schnell wie der Wüstenwind! Greift an!', tarik_wave2: 'Plündert ihre Felder! Zündet ihre Speicher an!', tarik_win: 'Ich nehme, was ich will. Und ich will alles.',
+  zahra_hit: 'Niemand rührt meine Mauern an!', zahra_hurt: 'Bogenschützen! Auf die Mauern!', zahra_intro: 'Ich bin Fürstin Zahra. Meine Mauern hat noch kein Eindringling überwunden.', zahra_lose: 'Meine Mauern … gefallen …', zahra_mock: 'War das etwa Euer bester Angriff?', zahra_wave1: 'Meine Armee marschiert. Ergebt Euch, solange Ihr noch könnt.', zahra_wave2: 'Leitern an die Mauern! Erstürmt ihre Burg!', zahra_win: 'So endet jeder, der mich herausfordert.',
+};
+const VOICE_LORD = { emir: 'kadar', malik: 'malik', tarik: 'tarik', zahra: 'zahra' };
+const personaOf = t => t && (t.ai ? t.lk : t.per);
+function showLordMsg(id) {   // a small framed portrait that speaks: video (lips) if there is one, otherwise the still with a gentle motion
+  const m = /^(emir|malik|tarik|zahra)_([a-z0-9]+)(?:@(.*))?$/.exec(id); if (!m) return;
+  const el = $('#lordMsg'); if (!el) return;
+  const lk = VOICE_LORD[m[1]], line = m[2], from = m[3], clip = /lose|hurt/.test(line) ? 'lose' : 'wave1';
+  el.innerHTML = `<div class="lm-face"><img src="assets/ui/por_${lk}.jpg" alt=""><video src="assets/video/lv_${lk}_${clip}.mp4" muted playsinline loop autoplay></video></div><div class="lm-txt"><b>${from ? escH(from) + ' <small>als ' + LORDS[lk].name + '</small>' : LORDS[lk].name}</b><span>„${LORD_LINES[m[1] + '_' + m[2]] || ''}“</span></div>`;
+  const v = el.querySelector('video'); v.onerror = () => { if (clip !== 'wave1' && !v.dataset.f) { v.dataset.f = 1; v.src = `assets/video/lv_${lk}_wave1.mp4`; v.play && v.play().catch(() => { }); } else v.remove(); }; v.play && v.play().catch(() => { });
+  el.classList.remove('hidden', 'out'); void el.offsetWidth; el.classList.add('in');
+  clearTimeout(showLordMsg.t);
+  showLordMsg.t = setTimeout(() => { el.classList.add('out'); setTimeout(() => el.classList.add('hidden'), 400); }, 6000);
+}
+function hideLordMsgSoon() { clearTimeout(showLordMsg.t); showLordMsg.t = setTimeout(() => { const el = $('#lordMsg'); if (el) { el.classList.add('out'); setTimeout(() => el.classList.add('hidden'), 400); } }, 900); }
 function lordVoice(team, key) {
-  const t = G.teams[team], L = t && LORDS[t.lk]; if (!L) return null;
+  const t = G.teams[team], L = t && LORDS[personaOf(t)]; if (!L) return null;
   if (key === 'wave') key = 'wave' + (1 + Math.floor(Math.random() * L.waves));
-  if (key === 'hunger' && t.lk !== 'kadar') return null;
-  return L.voice + '_' + key;
+  if (key === 'hunger' && personaOf(t) !== 'kadar') return null;
+  return L.voice + '_' + key + (t.ai ? '' : '@' + t.name);   // players speak with their chosen character, under their own name
 }
 function maxHumans() { return (MAPS[CFG.map] || MAPS.oase).slots.length; }
 
@@ -419,10 +438,12 @@ function say(id, cd = 0) {
   pumpVoice();
 }
 function playVoice(id) {
-  const a = new Audio(`assets/audio/${id}.mp3`); a.volume = AUD.vol.voice;
+  const file = String(id).split('@')[0];
+  if (LORD_LINES[file]) showLordMsg(id);
+  const a = new Audio(`assets/audio/${file}.mp3`); a.volume = AUD.vol.voice;
   AUD.voicePlaying = a;
   if (AUD.music) AUD.music.volume = AUD.vol.music * .45;
-  const done = () => { if (AUD.voicePlaying !== a) return; AUD.voicePlaying = null; if (AUD.music) AUD.music.volume = AUD.vol.music; pumpVoice(); };
+  const done = () => { if (AUD.voicePlaying !== a) return; AUD.voicePlaying = null; if (LORD_LINES[file]) hideLordMsgSoon(); if (AUD.music) AUD.music.volume = AUD.vol.music; pumpVoice(); };
   a.onended = done; a.onerror = done; a.play().catch(done);
 }
 function pumpVoice() {
@@ -530,7 +551,7 @@ function newGame(players) {
   ensureSlots();
   let j = 0; CFG.lords = [];
   for (const o of CFG.slots) {
-    if (o.k === 'human' && players[o.p]) { const t = newTeam(o.p, true, o.slot, players[o.p].name); t.color = o.col; t.alliance = 'T' + o.team; G.teams[o.p] = t; }
+    if (o.k === 'human' && players[o.p]) { const t = newTeam(o.p, true, o.slot, players[o.p].name); t.color = o.col; t.alliance = 'T' + o.team; t.per = Object.keys(LORDS)[o.p % 4]; G.teams[o.p] = t; }
     else if (o.k === 'ai') {
       const id = AI_TEAM + j, L = LORDS[o.lk] || LORDS.kadar, t = newTeam(id, false, o.slot, L.name);
       t.lk = LORDS[o.lk] ? o.lk : 'kadar'; t.color = o.col; t.alliance = 'T' + o.team;
@@ -888,7 +909,7 @@ function canPlace(type, x, y, team, rot) {
   for (let j = 0; j < FH; j++) for (let i = 0; i < FW; i++) {
     const k = (y + j) * N + x + i, t = G.T[k], o = G.occ[k];
     if (o && o.kind === 'b') {
-      if (GATES.includes(type) && (o.type === 'wall' || o.type === 'lowwall') && o.team === team && o.built >= 1) continue;
+      if ((GATES.includes(type) || INWALL.includes(type)) && (o.type === 'wall' || o.type === 'lowwall') && o.team === team && o.built >= 1) continue;   // gates and towers can be set straight into the wall
       if (type === 'drawbridge' && o.type === 'moat' && o.team === team) continue;
       if (type === 'brazier' && d.s === 1 && BRAZIER_ON.includes(o.type) && o.team === team && o.built >= 1) { if (G.buildings.some(q => q.on && q.x === x && q.y === y)) return 'Hier steht schon ein Feuerbecken'; return null; }
       return 'Platz belegt';
@@ -929,11 +950,12 @@ function gateRot(x, y, s, team) {   // 0: the wall runs along x (as drawn), 1: a
   let ax = 0, ay = 0; for (let j = 0; j < s; j++) { ax += W(x - 1, y + j) + W(x + s, y + j); ay += W(x + j, y - 1) + W(x + j, y + s); }
   return ay > ax ? 1 : 0;
 }
+const INWALL = ['tower', 'greattower', 'lookout'];   // towers that may stand in place of wall pieces
 function replaceUnder(type, x, y, team) {   // gate into wall, drawbridge onto moat: the old pieces make room (stone refunded)
   const d = B[type]; let n = 0;
   for (let j = 0; j < d.s; j++) for (let i = 0; i < d.s; i++) {
     const o = G.occ[(y + j) * N + x + i];
-    if (o && o.kind === 'b' && o.team === team && ((GATES.includes(type) && (o.type === 'wall' || o.type === 'lowwall')) || (type === 'drawbridge' && o.type === 'moat'))) { G.buildings.splice(G.buildings.indexOf(o), 1); G.occ[(y + j) * N + x + i] = null; n++; for (const q of G.buildings.slice()) if (q.on === o.id) destroyBuilding(q, true); }
+    if (o && o.kind === 'b' && o.team === team && (((GATES.includes(type) || INWALL.includes(type)) && (o.type === 'wall' || o.type === 'lowwall')) || (type === 'drawbridge' && o.type === 'moat'))) { G.buildings.splice(G.buildings.indexOf(o), 1); G.occ[(y + j) * N + x + i] = null; n++; for (const q of G.buildings.slice()) if (q.on === o.id) destroyBuilding(q, true); }
   }
   if (n) G.bver++;
   return n;
@@ -1753,6 +1775,13 @@ window.showGap = () => {
   G.gapMark = { x: g.x, y: g.y, t: G.t }; centerOn(g.x, g.y); click(500);
   msg(g.far ? 'Die Burg ist noch weit offen – ziehe eine geschlossene Mauer um den Bergfried.' : 'Hier ist die Burg noch offen (rote Markierung).', 1);
 };
+function armyThreatTick(dt) {   // a player's army at another player's gate: that player hears the attacker's threat
+  if ((G.thrT = (G.thrT || 0) - dt) > 0) return; G.thrT = 1;
+  for (const a of G.teams) if (a && a.human && a.alive) for (const d of G.teams) if (d && d.human && d.alive && d.keep && hostile(a.id, d.id) && !pactOf(a.id, d.id)) {
+    const n = G.units.filter(u => u.team === a.id && !u.dead && u.type !== 'peasant' && dist(u.x, u.y, d.keep.x, d.keep.y) < 22).length;
+    const k = 'thr' + a.id + '_' + d.id; if (n >= 8 && G.t - (G[k] ?? -999) > 180) { G[k] = G.t; notify(d.id, null, 0, lordVoice(a.id, 'wave'), 0); }
+  }
+}
 function enclosureTick(dt) {
   if (G.encV === G.bver) return; if ((G.encT = (G.encT || 0) - dt) > 0) return; G.encT = .8; G.encV = G.bver;
   for (const tm of G.teams) if (tm && tm.human && tm.alive && tm.keep) {
@@ -2327,7 +2356,7 @@ const CMD_SCHEMA = {
   product: { id: 'int', v: 'str' }, stance: { ids: 'ids', v: 'str' }, recruit: { type: 'utype', bid: 'int', n: 'qty?' },
   reload: { ids: 'ids' }, surrender: {}, tactic: { id: 'str', x: 'num', y: 'num', nonce: 'int?', flag: 'bool?' }, stop: { ids: 'ids' }, ammo: { ids: 'ids', ammo: 'str' },
   order: { ids: 'ids', x: 'num', y: 'num', tu: 'int?', tb: 'int?', amove: 'bool?', form: 'str?' },
-  demolishMany: { ids: 'ids' }, ground: { ids: 'ids', x: 'num', y: 'num' }, show: { id: 'int' }, ping: { x: 'num', y: 'num' }, tribute: { to: 'int', r: 'res', n: 'amt' }, pact: { to: 'int', min: 'int' },
+  demolishMany: { ids: 'ids' }, persona: { v: 'str' }, taunt: { v: 'str' }, ground: { ids: 'ids', x: 'num', y: 'num' }, show: { id: 'int' }, ping: { x: 'num', y: 'num' }, tribute: { to: 'int', r: 'res', n: 'amt' }, pact: { to: 'int', min: 'int' },
   repair: { id: 'int' }, disband: { ids: 'ids' }, towall: { ids: 'ids' },
   gift: { to: 'int', r: 'res', n: 'amt' }, ask: { to: 'int', r: 'res', n: 'amt' }, askans: { id: 'int', v: 'bool' },
   gate: { id: 'int', v: 'bool' }, bridge: { id: 'int', v: 'bool' }, towereng: { id: 'int', eng: 'utype' },
@@ -2368,11 +2397,11 @@ function execRaw(team, c) {
       const why = canPlace(c.type, c.x, c.y, team, c.rot); if (why) return reject(team, why, 1, 'adv_noplace', 10);
       if (c.type === 'brazier') { const o = G.occ[c.y * N + c.x]; if (o && o.kind === 'b') { pay(d.cost, res); tm.stats.built++; placeAttached('brazier', c.x, c.y, team); fxAdd({ type: 'snd', name: 'brazier', x: c.x, y: c.y, team, v: .6 }); if (!tm.brzMsg) { tm.brzMsg = 1; notify(team, null, 0, 'adv_brazier'); } break; } }
       let replaced = 0;
-      if (c.type === 'biggate' || c.type === 'drawbridge') replaced = replaceUnder(c.type, c.x, c.y, team) * (c.type === 'drawbridge' ? 0 : 1);
+      if (c.type === 'biggate' || c.type === 'drawbridge' || INWALL.includes(c.type)) replaced = replaceUnder(c.type, c.x, c.y, team) * (c.type === 'drawbridge' ? 0 : 1);
       if (c.type === 'gate') for (let j = 0; j < d.s; j++) for (let i = 0; i < d.s; i++) { const o = G.occ[(c.y + j) * N + c.x + i]; if (o && o.kind === 'b' && o.type === 'wall' && o.team === team) { G.buildings.splice(G.buildings.indexOf(o), 1); G.occ[(c.y + j) * N + c.x + i] = null; replaced++; } }
       pay(d.cost, res); tm.stats.built++; if (replaced) res.stone += replaced;
       const rot0 = GATES.includes(c.type) ? (c.rot != null ? c.rot & 1 : gateRot(c.x, c.y, d.s, team)) : 0;
-      const b = pushOut(place(c.type, c.x, c.y, team, !!replaced, d.ext ? c.rot & 1 : 0)); if (GATES.includes(c.type)) { b.rot = rot0; G.bver++; } if (replaced) notify(team, 'Torhaus in die Mauer eingesetzt (' + replaced + ' Mauerstücke ersetzt).', 0); fxAdd({ type: 'snd', name: 'build', x: c.x, y: c.y, team, v: .6 });
+      const b = pushOut(place(c.type, c.x, c.y, team, !!replaced, d.ext ? c.rot & 1 : 0)); if (GATES.includes(c.type)) { b.rot = rot0; G.bver++; } if (replaced) notify(team, (INWALL.includes(c.type) ? B[c.type].name : 'Torhaus') + ' in die Mauer eingesetzt (' + replaced + ' Mauerstücke ersetzt, Stein zurück).', 0); fxAdd({ type: 'snd', name: 'build', x: c.x, y: c.y, team, v: .6 });
       if (d.good && !tm.goodMsg) { tm.goodMsg = 1; notify(team, null, 0, 'adv_good'); }
       if (d.bad && !tm.badMsg) { tm.badMsg = 1; notify(team, null, 0, 'adv_bad'); }
       break;
@@ -2562,6 +2591,15 @@ function execRaw(team, c) {
       const x = clamp(+c.x, 0, N - .01), y = clamp(+c.y, 0, N - .01); let n = 0;
       for (const u of byIds(team, c.ids)) { if (u.dead || !canShootGround(u)) continue; if (u.docked) undock(u); u.task = null; u.path = null; u.st = 'idle'; u.retreat = false; u.ordered = true; u.target = { kind: 'g', x, y }; n++; }
       if (!n) notify(team, 'Nur Schützen und Belagerungsgeräte können eine Stelle beschießen.', 1, null, 3);
+      break;
+    }
+    case 'persona': { if (LORDS[c.v] && tm.human) { tm.per = c.v; notify(team, 'Eure Figur: ' + LORDS[c.v].name + '.', 0, null, 0); } break; }
+    case 'taunt': {   // a message to every hostile player: threat, mockery, greeting, triumph
+      if (!tm.human || !['wave', 'mock', 'intro', 'win'].includes(c.v)) return;
+      if (G.t - (tm.tauntT ?? -99) < 15) return reject(team, 'Eure Boten sind noch unterwegs – gleich wieder.', 1);
+      tm.tauntT = G.t; const v = lordVoice(team, c.v);
+      for (const h of G.teams) if (h && h.human && h.id !== team && hostile(h.id, team)) notify(h.id, null, 0, v, 0);
+      notify(team, 'Botschaft gesandt.', 0, null, 0);
       break;
     }
     case 'stop': for (const u of byIds(team, c.ids)) { u.path = null; u.target = null; u.st = 'idle'; u.ordered = false; guard(u); } break;
@@ -3056,6 +3094,7 @@ function lordDied(team) {
   for (const b of G.buildings.slice()) if (b.team === team && b.type !== 'keep') destroyBuilding(b, true);
   G.ladders = G.ladders.filter(l => l.team !== team);
   if (tm.human) {
+    for (const h of G.teams) if (h && h.human && h.id !== team) notify(h.id, null, 0, lordVoice(team, 'lose'));   // the fallen player's character speaks once more
     notify(team, 'Dein Burgherr ist gefallen.', 1);
     const ai = G.teams.find(t => t && t.ai && t.alive && hostile(t.id, team)); if (ai) notify(team, null, 0, lordVoice(ai.id, 'win'));
     notifyHumans(tm.name + ' wurde besiegt!', 1, null, team);
@@ -3160,7 +3199,7 @@ function update(dt) {
   for (const tm of G.teams) if (tm) wrapRes(tm);
   LCAUSE = 'Wirtschaft';
   for (const tm of G.teams) if (tm && tm.alive) { if (tm.human) economyTick(tm, dt); else if (tm.ai && tm.keep) aiEconTick(tm, dt); }
-  LCAUSE = 'KI-Heer'; aiTick(dt); reqTick(); outpostTick(dt); treeTick(dt); ecoTick(); kennelTick(dt); showTick(); jesterTick(dt);
+  LCAUSE = 'KI-Heer'; aiTick(dt); reqTick(); outpostTick(dt); treeTick(dt); armyThreatTick(dt); ecoTick(); kennelTick(dt); showTick(); jesterTick(dt);
   if (CFG.peace > 0 && !G.peaceDone && !inPeace()) { G.peaceDone = 1; notifyHumans('⚔ Die Friedenszeit ist vorbei – ab jetzt darf angegriffen werden!', 1, 'adv_peace_end'); for (const h of G.teams) if (h && h.human) fxAdd({ type: 'snd', name: 'horn', team: h.id }); }
   LCAUSE = 'Belagerung'; siegeTick(dt);
   LCAUSE = 'Einheiten';
@@ -3385,7 +3424,7 @@ function onClientData(d) {
   }
 }
 const PK = ['arrow', 'stone', 'fire', 'oil', 'cow'];
-const PROTO = 10;
+const PROTO = 11;
 function takeSnapshot(d) {
   if (d.seq != null && d.seq <= (NET.lastSeq ?? -1)) return;               // stale or duplicate
   if (!G.gotFull && !(d.b && d.tr)) return;                                // wait for the first complete snapshot
@@ -3409,7 +3448,7 @@ function encodeSnap(full, trees = full) {
   s.rq = (G.reqs || []).map(q => [q.id, q.from, q.to, q.r, q.n, q.kind || 0]);
   s.je = (G.jesters || []).map(j => [j.id, j.team, Math.round(j.x * 100), Math.round(j.y * 100), j.face, j.st === 'trick' ? 1 : 0, j.moving ? 1 : 0]);
   s.pa = (G.pacts || []).map(p => [p.a, p.b, Math.round(p.until)]);
-  s.tm = G.teams.map(t => t && { stats: t.stats, charge: t.charge, res: t.res, pop: t.pop, ration: t.ration, tax: t.tax, month: t.month, monthT: t.monthT, alive: t.alive, flags: t.human ? t.flags : null, rass: t.human ? t.rass : null, peas: peasants(t.id).length, idle: peasants(t.id).filter(p => !p.job).length, housing: housing(t.id), lordId: t.lord && t.lord.id, keepId: t.keep && t.keep.id, campfire: t.campfire, fx: t.human ? popEffects(t.id) : null, name: t.name, alliance: t.alliance, human: t.human, slot: t.slot, ai: t.ai, color: t.color, lk: t.lk, ff: t.human ? ffOf(t.id) : 0, aiWaveT: t.aiS ? t.aiS.waveT : null, aiWave: t.aiS ? t.aiS.wave : null });
+  s.tm = G.teams.map(t => t && { stats: t.stats, charge: t.charge, res: t.res, pop: t.pop, ration: t.ration, tax: t.tax, month: t.month, monthT: t.monthT, alive: t.alive, per: t.per, flags: t.human ? t.flags : null, rass: t.human ? t.rass : null, peas: peasants(t.id).length, idle: peasants(t.id).filter(p => !p.job).length, housing: housing(t.id), lordId: t.lord && t.lord.id, keepId: t.keep && t.keep.id, campfire: t.campfire, fx: t.human ? popEffects(t.id) : null, name: t.name, alliance: t.alliance, human: t.human, slot: t.slot, ai: t.ai, color: t.color, lk: t.lk, ff: t.human ? ffOf(t.id) : 0, aiWaveT: t.aiS ? t.aiS.waveT : null, aiWave: t.aiS ? t.aiS.wave : null });
   return s;
 }
 function hostNetTick(dt) {
@@ -5128,7 +5167,7 @@ function updateTeam() {
   if (!$('#team') || $('#team').classList.contains('hidden') || !T()) return;
   const al = alliesOf(ME), me = T(), qty = G.giftQty || 10, reqs = G.reqs || [];
   const foes = othersOf(ME).filter(t => hostile(t.id, ME));
-  const key = [qty, JSON.stringify(reqs), JSON.stringify(G.pacts || []), Math.floor(G.t / 5), G.tribR || 'gold', al.map(t => TEAM_RES.map(r => Math.floor(t.res[r] || 0)).join()).join('|'), TEAM_RES.map(r => Math.floor(me.res[r] || 0)).join()].join('#');
+  const key = [me.per, qty, JSON.stringify(reqs), JSON.stringify(G.pacts || []), Math.floor(G.t / 5), G.tribR || 'gold', al.map(t => TEAM_RES.map(r => Math.floor(t.res[r] || 0)).join()).join('|'), TEAM_RES.map(r => Math.floor(me.res[r] || 0)).join()].join('#');
   if (key === teamKey) return; teamKey = key;
   const nm = id => { const t = G.teams[id]; return `<b style="color:${(t && t.color) || '#4a1a0c'}">${t ? t.name : '?'}</b>`; };
   const inc = reqs.filter(q => q.to === ME), out = reqs.filter(q => q.from === ME);
@@ -5136,6 +5175,8 @@ function updateTeam() {
     ${inc.length ? `<h4>Anfragen an Euch</h4>${inc.map(q => `<div class="row treq">${q.kind === 'pact' ? `${nm(q.from)} bietet einen <b>Nichtangriffspakt für ${q.n} Minuten</b> an` : `${nm(q.from)} bittet um <b>${q.n} ${RES_NAMES[q.r]}</b> <small>(Ihr habt ${Math.floor(me.res[q.r] || 0)})</small>`}<span class="sp"></span><button class="btn" onclick="askAnsUI(${q.id},true)">${q.kind === 'pact' ? 'Annehmen ✓' : 'Schicken ✓'}</button><button class="btn red" onclick="askAnsUI(${q.id},false)">Ablehnen ✕</button></div>`).join('')}` : ''}
     ${inc.filter(q => q.kind === 'pact').length ? '' : ''}
     ${out.length ? `<h4>Eure offenen Anfragen</h4>${out.map(q => `<div class="row treq">An ${nm(q.to)}: <b>${q.kind === 'pact' ? 'Pakt ' + q.n + ' Min.' : q.n + ' ' + RES_NAMES[q.r]}</b> – wartet auf Antwort<span class="sp"></span><button class="btn" onclick="askAnsUI(${q.id},false)">Zurückziehen</button></div>`).join('')}` : ''}
+    <h4>Eure Figur</h4><div class="row perrow">${Object.entries(LORDS).map(([k, L]) => `<button class="per ${me.per === k ? 'on' : ''}" onclick="issue({k:'persona',v:'${k}'});teamKey='';setTimeout(updateTeam,150)" title="${L.name}"><img src="assets/ui/por_${k}.jpg" alt=""><small>${L.name.split(' ')[1]}</small></button>`).join('')}</div>
+    ${foes.some(t => t.human) ? `<div class="row"><b>Botschaft an Gegner:</b>${[['wave', 'Drohen'], ['mock', 'Spotten'], ['intro', 'Grüßen'], ['win', 'Triumph']].map(([v, n]) => `<button class="btn sm" onclick="issue({k:'taunt',v:'${v}'})">${n}</button>`).join('')}</div>` : ''}
     ${foes.length ? `<h4>Gegner – Tribut und Nichtangriffspakt</h4>
     <div class="m" style="margin-bottom:6px">Tribut: Ihr schickt Waren oder Gold. Ein Computer-Gegner zieht dafür sein Heer zurück und greift später an. Pakt: so lange greift keiner den anderen an.</div>
     ${foes.map(t => { const pa = pactOf(ME, t.id); return `<div class="row treq">${nm(t.id)}${t.human ? '' : ' <small>(KI)</small>'} ${pa ? `<b class="pos">🤝 Pakt noch ${Math.ceil((pa.until - G.t) / 60)} Min.</b>` : ''}<span class="sp"></span>

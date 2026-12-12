@@ -226,3 +226,10 @@ Palmen wachsen nach: dort, wo früher Palmen standen und neben lebenden Palmen, 
 Sammelfahnen lassen sich auf Mauern, Türme und Torhäuser setzen – die Fahne greift die Mauerkrone unter dem Mauszeiger.
 Taktik-Leiste: etwas breiter mit Namen und Zustand neben jedem Symbol, Ladebalken mit „lädt · +1 Punkt je 2 s“;
   Klick-Klang beim Darüberfahren und ein Ton, wenn eine Aktion bereit wird.
+Türme in die Mauer: Turm, Großer Turm und Wachturm lassen sich direkt auf die eigene Mauer setzen – die Mauerstücke
+  darunter werden ersetzt (Stein zurück), die übrige Mauer bleibt stehen.
+Botschaften der Fürsten: Kündigt ein KI-Fürst einen Angriff an, spottet, wankt, siegt oder fällt, erscheint oben links ein
+  kleines Fenster mit seinem sprechenden Bild, Namen und dem Satz als Untertitel.
+Eigene Figur (Mehrspieler): Im Fenster „Diplomatie“ wählt jeder Spieler eine der vier Figuren. Mit „Drohen“, „Spotten“,
+  „Grüßen“ und „Triumph“ schickt Ihr Gegnern eine Botschaft (alle 15 s). Rückt Euer Heer (8+ Krieger) vor die Burg eines
+  Mitspielers, hört er automatisch Eure Drohung; fällt ein Spieler, spricht seine Figur ein letztes Mal.
