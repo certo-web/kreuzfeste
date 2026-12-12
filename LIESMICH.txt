@@ -256,3 +256,11 @@ Bergfried – neuer Reiter „Truppen“ (Taste K, dann oben rechts „Truppen�
   schwer verwundet und Gesundheit der Truppe. Darunter jede Truppenart nach Gruppen (Nahkämpfer, Fernkämpfer, Reiter,
   Spezialtruppen, Belagerungsgeräte) mit Anzahl, Zustand und Knopf „Auswählen“ – wählt alle dieser Art und springt hin.
   Unten die Waffen in der Waffenkammer und das Gold für Söldner.
+Mehrspieler – wieder hinein nach Absturz oder Neuladen:
+  - Der Spiel-Code steht im Spiel oben in der Leiste („Code ABCDE“, Klick kopiert den Link) und im Pausemenü.
+  - Die Adresse enthält den Code (…#spiel=ABCDE). Seite neu laden → Karte „Mehrspieler-Spiel ABCDE“ → ein Klick und man ist
+    wieder in seiner Burg. Mitspieler kommen mit demselben Namen zurück; der Name wird gemerkt.
+  - Fällt der Host aus: Der Host sichert das Spiel alle 15 Sekunden. Nach dem Neuladen „Spiel als Host fortsetzen“ – es geht
+    mit dem letzten Stand weiter, unter demselben Code. Die Mitspieler versuchen von selbst, sich neu zu verbinden, und das
+    Spiel wartet bis zu einer Minute, bis alle wieder da sind.
+  - Den Link kann man auch Freunden schicken: Er füllt den Code beim Beitreten aus.

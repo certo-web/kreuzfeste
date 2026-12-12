@@ -349,6 +349,10 @@ body.editing #top,body.editing #scribe,body.editing #log{display:none!important}
 #edStatus{padding:4px 12px;font:600 13px "Alegreya Sans",sans-serif;color:#c8f0a8;background:#120c06}
 .mapcard.own span{color:#5a2a0c}
 html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidental back-swipe on trackpads */
+#netBanner{position:fixed;left:50%;top:52px;transform:translateX(-50%);z-index:60;padding:9px 18px;color:#fbe3a6;font:700 15px "Alegreya Sans",sans-serif;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.5);max-width:90vw;text-align:center}
+#netCode b{color:#fbe3a6;letter-spacing:1px}
+.resume{background:rgba(255,240,200,.7);border:2px solid #b8862e;border-radius:8px;padding:9px 11px;margin:6px 0 10px;box-shadow:0 0 0 3px rgba(240,196,110,.35)}
+.resume b{font:800 16px Cinzel,serif;color:#4a1a0c}
 </style>
 </head>
 <body>
@@ -365,6 +369,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
   <span class="r" data-tip="Kühe"><img src="assets/ui/icon_cows.png" alt=""><span id="r-cows">0</span></span>
   <span class="r" data-tip="Bauern / Wohnraum"><img src="assets/ui/icon_people.png" alt=""><span id="r-pop">0</span></span>
   <span class="r" data-tip="Beliebtheit"><img src="assets/ui/icon_pop.png" alt=""><span id="pop">50</span></span>
+  <span class="r" id="netCode" style="display:none;cursor:pointer;margin-left:6px" onclick="copyNetLink()" data-tip="Spiel-Code: Fliegt jemand raus, kommt er mit diesem Code (oder einfach Seite neu laden) wieder ins Spiel. Klick kopiert den Link."></span>
   <button class="btn" id="teamBtn" style="display:none;margin-left:6px" onclick="openTeam()" title="Verbündete: Waren teilen und anfragen (J)">Team</button>
   <span class="sp"></span>
   <span class="clock" id="month"></span>
@@ -394,9 +399,10 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
       <button class="big" onclick="closePause()">Fortsetzen</button>
       <button class="btn" onclick="document.querySelector('#settings').classList.remove('hidden')">Einstellungen</button>
       <button class="btn" onclick="document.querySelector('#help').classList.remove('hidden')">Steuerung</button>
+      <div id="netInfo"></div>
       <div id="saveListGame"></div>
       <button class="btn red" onclick="if(confirm('Wirklich aufgeben?')) surrender()">Aufgeben</button>
-      <button class="btn" onclick="if(confirm('Zurück zum Hauptmenü? Der Spielstand geht verloren.')) location.reload()">Zurück zum Hauptmenü</button>
+      <button class="btn" onclick="if(confirm('Zurück zum Hauptmenü? Der Spielstand geht verloren.')) leaveToMenu()">Zurück zum Hauptmenü</button>
     </div>
   </div>
 </div>
@@ -523,7 +529,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=102"></script>
-<script src="editor.js?v=102"></script>
+<script src="game.js?v=103"></script>
+<script src="editor.js?v=103"></script>
 </body>
 </html>

@@ -3380,26 +3380,86 @@ function hostGame() {
   if (typeof Peer === 'undefined') return netStatus('Mehrspieler-Bibliothek konnte nicht geladen werden (Internet nötig).');
   NET.mode = 'host'; NET.me = 0; NET.code = code5(); NET.players = [{ name: $('#pname').value || 'Host', id: 'host' }]; NET.conns = [];
   netStatus('Verbinde mit dem Vermittlungsserver …');
-  NET.peer = new Peer('kreuzfeste-' + NET.code);
-  NET.peer.on('open', () => { $('#hcode').textContent = NET.code; netStatus('Bereit. Warte auf Mitspieler …'); renderPlist(); });
-  NET.peer.on('error', e => netStatus('Fehler: ' + e.type));
-  NET.peer.on('connection', conn => {
+  hostListen(NET.code, () => { $('#hcode').textContent = NET.code; netStatus('Bereit. Warte auf Mitspieler …'); renderPlist(); netSessSave(); });
+  renderPlist();
+}
+function hostListen(code, onOpen, tries = 0) {   // the host answers under 'kreuzfeste-CODE'; after a reload that name may still be taken for a moment
+  const p = NET.peer = new Peer('kreuzfeste-' + code);
+  p.on('open', onOpen);
+  p.on('disconnected', () => { if (NET.peer === p && !p.destroyed) setTimeout(() => { try { p.reconnect(); } catch (e) { } }, 1500); });
+  p.on('error', e => {
+    if (NET.peer !== p) return;
+    if (e.type === 'unavailable-id' && tries < 40) {
+      netStatus('Der Code ' + code + ' ist noch vom alten Fenster belegt – gleich wieder frei …'); if (G) netBanner('Spiel-Code ' + code + ' wird wieder freigegeben … (' + (tries + 1) + ')');
+      try { p.destroy(); } catch (x) { } setTimeout(() => { if (NET.mode === 'host' && NET.code === code) hostListen(code, onOpen, tries + 1); }, 3000); return;
+    }
+    netStatus('Fehler: ' + e.type);
+  });
+  p.on('connection', conn => {
     conn.on('data', d => onHostData(conn, d));
     conn.on('close', () => {
       const i = NET.conns.indexOf(conn); if (i >= 0) NET.conns.splice(i, 1);
-      if (!G) { NET.players = NET.players.filter(p => p.id !== conn.peer); broadcastLobby(); renderPlist(); }
-      else { const p = NET.players.find(q => q.id === conn.peer); if (p) msg(p.name + ' hat die Verbindung verloren.', 1); }
+      if (!G) { NET.players = NET.players.filter(q => q.id !== conn.peer); broadcastLobby(); renderPlist(); }
+      else { const q = NET.players.find(x => x.id === conn.peer); if (q) msg(q.name + ' hat die Verbindung verloren – kann mit Code ' + NET.code + ' wieder beitreten.', 1); }
     });
   });
-  renderPlist();
 }
+// ---- coming back after a crash or reload: the code lives in the address (#spiel=CODE) and in the browser
+const NETS_KEY = 'kf_netsess';
+function kfStores() { const o = []; try { if (typeof sessionStorage !== 'undefined') o.push(sessionStorage); } catch (e) { } try { if (typeof localStorage !== 'undefined') o.push(localStorage); } catch (e) { } return o; }   // this tab first (survives a reload), the browser as fallback
+function netSessSave() {
+  if (NET.mode === 'single' || !NET.code) return;
+  const v = JSON.stringify({ role: NET.mode, code: NET.code, name: $('#pname').value, at: Date.now() });
+  for (const st of kfStores()) try { st.setItem(NETS_KEY, v); st.setItem('kf_name', $('#pname').value); } catch (e) { }   // this tab first (survives a reload), the browser as fallback
+  try { history.replaceState(history.state, '', location.pathname + location.search + '#spiel=' + NET.code); } catch (e) { }
+  netChip();
+}
+function netSessGet() { try { return JSON.parse(sessionStorage.getItem(NETS_KEY) || localStorage.getItem(NETS_KEY) || 'null'); } catch (e) { return null; } }
+function netSessClear() { for (const st of kfStores()) try { st.removeItem(NETS_KEY); } catch (e) { } try { if (/spiel=/.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search); } catch (e) { } }
+function netLink() { return location.origin + location.pathname + location.search + '#spiel=' + NET.code; }
+function netChip() { const el = $('#netCode'); if (!el) return; const on = NET.mode !== 'single' && !!NET.code && !!G; el.style.display = on ? '' : 'none'; if (on) el.innerHTML = 'Code <b>' + NET.code + '</b>'; }
+window.copyNetLink = () => { const l = netLink(); try { navigator.clipboard.writeText(l).then(() => msg('Link kopiert: ' + l)).catch(() => msg('Spiel-Code: ' + NET.code)); } catch (e) { msg('Spiel-Code: ' + NET.code); } };
+function netBanner(t) {
+  let el = $('#netBanner'); if (!t) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'netBanner'; el.className = 'tex-wood frame'; document.body.appendChild(el); }
+  el.textContent = t;
+}
+function netSaveNow() {   // the host keeps a fresh copy of the running match, so a crashed or reloaded page can carry on
+  if (NET.mode !== 'host' || !G || !G.teams || G.over || !NET.matchId) return;
+  try { const S = encodeGame(); S.net = { code: NET.code, matchId: NET.matchId, players: NET.players.map(p => p.name), at: Date.now() }; Promise.resolve(storeSave('net', S)).catch(() => { }); } catch (e) { }
+}
+setInterval(netSaveNow, 15000);
+function netLoadSave() {
+  const ls = () => { try { return JSON.parse(localStorage.getItem('wf_save_net') || 'null'); } catch (e) { return null; } };
+  if (!IDB) return Promise.resolve(ls());
+  return idbGet('save_net').then(unpackSave).then(s => s ? JSON.parse(s) : ls()).catch(() => ls());
+}
+async function resumeHost(code) {
+  if (typeof Peer === 'undefined') return netStatus('Mehrspieler-Bibliothek konnte nicht geladen werden (Internet nötig).');
+  netStatus('Lade den letzten Stand …'); await loadImages();
+  const S = await netLoadSave();
+  if (!S || !S.net || S.net.code !== code) { netStatus('Kein gespeicherter Stand für Spiel ' + code + ' gefunden – das Spiel ist leider verloren.'); netSessClear(); return; }
+  applySave(S); G.netWait = false;
+  NET.mode = 'host'; NET.me = 0; NET.code = code; NET.matchId = S.net.matchId; NET.conns = []; NET.ready = new Set(); NET.events = []; NET.seq = 0; NET.bSnapT = 0; NET.lastB = -1;
+  NET.players = S.net.players.map((n, i) => ({ name: n, id: i ? null : 'host' })); $('#pname').value = S.net.players[0] || $('#pname').value;
+  hostListen(code, () => { netBanner(null); msg('Spiel ' + code + ' wiederhergestellt – Eure Mitspieler verbinden sich von selbst neu.'); netSessSave(); });
+  bootUI(); ingameLoaded();
+  G.lastSpeed = G.speed || G.lastSpeed || 1; G.speed = 0; G.resumeUntil = performance.now() + 60000;   // paused until everybody is back (at most a minute)
+  if (NET.players.length > 1) netBanner('Spiel pausiert – warte auf Eure Mitspieler (Code ' + code + ') …'); else { G.speed = G.lastSpeed; G.resumeUntil = 0; }
+}
+setInterval(() => {   // a restored host carries on once all players are back
+  if (NET.mode !== 'host' || !G || !G.resumeUntil) return;
+  const back = NET.players.every((p, i) => !i || NET.conns.some(c => c.open && c.peer === p.id));
+  if (back || performance.now() > G.resumeUntil) { G.resumeUntil = 0; netBanner(null); setSpeed(G.lastSpeed || 1); msg(back ? 'Alle sind wieder da – weiter geht\'s!' : 'Nicht alle Mitspieler sind zurück – das Spiel läuft weiter. Sie können jederzeit mit dem Code wieder beitreten.', !back); }
+}, 1500);
 function broadcastLobby() { for (const c of NET.conns) if (c.open) c.send({ t: 'lobby', players: NET.players.map(p => ({ name: p.name })), cfg: CFG, you: NET.players.findIndex(p => p.id === c.peer) }); }
 function onHostData(conn, d) {
   if (!d || typeof d !== 'object') return;
   if (d.t === 'hello') {
     if (G) {   // the match is running: someone who lost the connection may come back to his castle
-      const nm = String(d.name || '').slice(0, 16), idx = NET.players.findIndex((p, i) => i > 0 && p.name === nm && !NET.conns.some(c => c.open && c.peer === p.id));
-      if (idx < 0 || d.proto !== PROTO) return conn.send({ t: 'reject', why: idx < 0 ? 'Das Spiel läuft bereits. Wer die Verbindung verloren hat, kommt mit demselben Namen wieder hinein.' : 'Andere Spielversion.' });
+      const nm = String(d.name || '').slice(0, 16), idx = NET.players.findIndex((p, i) => i > 0 && p.name === nm);   // same name = same castle; a dead old line of that player is dropped
+      if (idx > 0) for (const c of NET.conns.filter(c => c.peer === NET.players[idx].id && c !== conn)) { try { c.close(); } catch (e) { } NET.conns.splice(NET.conns.indexOf(c), 1); }
+      if (idx < 0 || d.proto !== PROTO) return conn.send({ t: 'reject', why: idx < 0 ? 'Das Spiel läuft bereits. Wer die Verbindung verloren hat, kommt mit demselben Namen wieder hinein (' + NET.players.slice(1).map(p => p.name).join(', ') + ').' : 'Andere Spielversion – bitte die Seite neu laden.' });
       NET.players[idx].id = conn.peer; NET.conns = NET.conns.filter(c => c.open); NET.conns.push(conn);
       conn.send({ t: 'start', proto: PROTO, matchId: NET.matchId, cfg: CFG, Ts: Array.from(G.T).join(''), Hs: Array.from(G.H, v => Math.round(v * 100)).join(','), players: NET.players.map(p => ({ name: p.name })), you: idx });
       NET.bSnapT = 0; NET.lastB = -1; msg(nm + ' ist wieder im Spiel.'); return;
@@ -3420,23 +3480,37 @@ function onHostData(conn, d) {
 function joinGame() {
   if (typeof Peer === 'undefined') return netStatus('Mehrspieler-Bibliothek konnte nicht geladen werden (Internet nötig).');
   const code = ($('#jcode').value || '').trim().toUpperCase(); if (code.length !== 5) return netStatus('Bitte den 5-stelligen Code eingeben.');
+  NET.mode = 'client'; NET.code = code; NET.rejoin = false; netStatus('Verbinde …'); syncLobbyUI();
+  for (const st of kfStores()) try { st.setItem('kf_name', $('#pname').value); } catch (e) { }
+  clientConnect(code);
+}
+function clientConnect(code) {
   if (NET.peer) { try { NET.peer.destroy(); } catch (e) { } }
-  NET.mode = 'client'; netStatus('Verbinde …'); syncLobbyUI();
-  NET.peer = new Peer();
-  NET.peer.on('error', e => netStatus('Fehler: ' + e.type + (e.type === 'peer-unavailable' ? ' – Code stimmt nicht oder der Host ist offline.' : '')));
-  NET.peer.on('open', () => {
-    const c = NET.peer.connect('kreuzfeste-' + code, { reliable: true }); NET.host = c;
-    c.on('open', () => { c.send({ t: 'hello', proto: PROTO, name: $('#pname').value || 'Spieler' }); netStatus('Verbunden. Warte, bis der Host startet …'); });
+  const p = NET.peer = new Peer();
+  p.on('error', e => { if (NET.peer !== p || NET.rejoin) return; netStatus('Fehler: ' + e.type + (e.type === 'peer-unavailable' ? ' – Code stimmt nicht oder der Host ist offline.' : '')); });
+  p.on('open', () => {
+    const c = p.connect('kreuzfeste-' + code, { reliable: true }); NET.host = c;
+    c.on('open', () => { c.send({ t: 'hello', proto: PROTO, name: $('#pname').value || 'Spieler' }); NET.lastRx = performance.now(); netSessSave(); if (!NET.rejoin) netStatus('Verbunden. Warte, bis der Host startet …'); });
     c.on('data', onClientData);
-    c.on('close', () => { msg('Verbindung zum Host getrennt.', 1); netStatus('Verbindung getrennt.'); });
+    c.on('close', () => { if (NET.host !== c) return; if (G && G.teams && !G.over) startRejoin(); else { msg('Verbindung zum Host getrennt.', 1); netStatus('Verbindung getrennt.'); } });
   });
 }
+function startRejoin() {   // lost the host in a running match: keep knocking until the game is back
+  if (NET.rejoin || NET.mode !== 'client') return; NET.rejoin = true; NET.rejoinN = 0;
+  msg('Verbindung zum Host verloren – verbinde neu …', 1);
+  const step = () => { if (!NET.rejoin || NET.mode !== 'client') return; NET.rejoinN++; netBanner('Verbindung zum Host verloren – verbinde neu … (Versuch ' + NET.rejoinN + ' · Spiel-Code ' + NET.code + ')'); clientConnect(NET.code); setTimeout(step, 7000); };
+  step();
+}
+setInterval(() => {   // no news from the host for a while: the line is dead even if nobody said so
+  if (NET.mode === 'client' && G && G.teams && !G.over && !NET.rejoin && NET.lastRx && performance.now() - NET.lastRx > 10000) startRejoin();
+}, 2000);
 function onClientData(d) {
+  NET.lastRx = performance.now();
   if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { return; } }
   if (!d || typeof d !== 'object') return;
-  if (d.t === 'reject') { netStatus(d.why); return; }
+  if (d.t === 'reject') { netStatus(d.why); if (NET.rejoin) { NET.rejoin = false; netBanner(d.why); } return; }
   if (d.t === 'lobby') { NET.players = d.players; NET.me = d.you; Object.assign(CFG, d.cfg); if (isCustom()) setMapSize(CFG.custom.n); syncLobbyUI(); renderPlist(); return; }
-  if (d.t === 'start') { if (d.proto !== PROTO) { netStatus('Der Host nutzt eine andere Spielversion – bitte dieselbe Version verwenden.'); return; } NET.matchId = d.matchId; NET.lastSeq = -1; NET.pend = []; startClient(d); return; }
+  if (d.t === 'start') { if (d.proto !== PROTO) { netStatus('Der Host nutzt eine andere Spielversion – bitte dieselbe Version verwenden.'); return; } NET.matchId = d.matchId; NET.lastSeq = -1; NET.pend = []; if (NET.rejoin) msg('Wieder verbunden!'); NET.rejoin = false; netBanner(null); netSessSave(); startClient(d); return; }
   if (d.t === 's') {
     if (d.mid && NET.matchId && d.mid !== NET.matchId) return;            // snapshot of an older match
     if (!G || !G.umap || !G.ready) { NET.pend = NET.pend || []; NET.pend.push(d); if (NET.pend.length > 60) NET.pend.splice(0, NET.pend.length - 60); return; }
@@ -3494,7 +3568,7 @@ function startAsHost() {
   if (open.length) { G.netWait = true; G.netWaitT = 45; msg('Warte, bis alle Mitspieler geladen haben …'); }
   const init = { t: 'start', proto: PROTO, matchId: NET.matchId, cfg: CFG, Ts: Array.from(G.T).join(''), Hs: Array.from(G.H, v => Math.round(v * 100)).join(','), players: NET.players.map(p => ({ name: p.name })) };
   NET.conns.forEach(c => { if (c.open) c.send({ ...init, you: NET.players.findIndex(p => p.id === c.peer) }); });
-  NET.bSnapT = 0; NET.lastB = -1;
+  NET.bSnapT = 0; NET.lastB = -1; netSessSave(); setTimeout(netSaveNow, 3000);
 }
 async function startClient(d) {
   await loadImages();
@@ -5727,6 +5801,7 @@ function selectBuildingOf(type) {
 let pausedSpeed = null;
 function openPause() {
   renderSaves();
+  const ni = $('#netInfo'); if (ni) ni.innerHTML = NET.mode !== 'single' && NET.code ? `<div class="m" style="text-align:left">Spiel-Code: <b class="code">${NET.code}</b><br>Fliegt jemand raus: Seite neu laden (die Adresse enthält den Code) – oder „Beitreten“ mit diesem Code und demselben Namen. Auch der Host kann neu laden; der Stand wird alle 15 Sekunden gesichert.</div><button class="btn" onclick="copyNetLink()">Link kopieren</button>` : '';
   $('#pause').classList.remove('hidden');
   if (NET.mode !== 'client' && G.speed) { pausedSpeed = G.speed; setSpeed(0); }
 }
@@ -5796,7 +5871,7 @@ $$('#allySeg button').forEach(b => b.onclick = () => { CFG.ally = b.dataset.a; s
 $$('#modeSeg button').forEach(b => b.onclick = () => {
   if (NET.peer) { try { NET.peer.destroy(); } catch (e) { } NET.peer = null; NET.conns = []; }
   $$('#modeSeg button').forEach(x => x.classList.toggle('on', x === b));
-  NET.mode = 'single'; NET.me = 0; NET.players = [];
+  NET.mode = 'single'; NET.me = 0; NET.players = []; NET.code = ''; NET.rejoin = false; if (b.dataset.m === 'single') netSessClear();
   $('#joinBox').classList.toggle('hidden', b.dataset.m !== 'join');
   $('#hostBox').classList.toggle('hidden', b.dataset.m !== 'host');
   $('#go').classList.toggle('hidden', b.dataset.m === 'join');
@@ -5805,13 +5880,14 @@ $$('#modeSeg button').forEach(b => b.onclick = () => {
   syncLobbyUI(); renderPlist();
 });
 $('#joinBtn').onclick = joinGame;
-$('#pname').oninput = () => { if (NET.mode === 'host' && NET.players[0]) { NET.players[0].name = $('#pname').value; lobbyChanged(); } renderPlist(); };
+try { const nm = sessionStorage.getItem('kf_name') || localStorage.getItem('kf_name'); if (nm) $('#pname').value = nm; } catch (e) { }
+$('#pname').oninput = () => { for (const st of kfStores()) try { st.setItem('kf_name', $('#pname').value); } catch (e) { } if (NET.mode === 'host' && NET.players[0]) { NET.players[0].name = $('#pname').value; lobbyChanged(); } renderPlist(); };
 
 function guardLeave() {   // a stray back-swipe must not end the game
   if (window.__guard) return; window.__guard = 1;
   try { history.pushState({ kf: 1 }, ''); } catch (e) { }
   addEventListener('popstate', () => { if (G && G.teams && !G.over) { try { history.pushState({ kf: 1 }, ''); } catch (e) { } openPause(); msg('Zurück-Taste abgefangen – zum Verlassen im Menü „Hauptmenü“ wählen.', 1); } });
-  addEventListener('beforeunload', e => { if (G && G.teams && !G.over) { autosave(true); e.preventDefault(); e.returnValue = ''; return ''; } });
+  addEventListener('beforeunload', e => { if (G && G.teams && !G.over) { autosave(true); netSaveNow(); e.preventDefault(); e.returnValue = ''; return ''; } });
 }
 function bootUI() {
   try { uiLoad(); } catch (e) { }
@@ -5827,6 +5903,7 @@ function bootUI() {
   msg('Willkommen, Mylord! Baue Holzfäller, Apfelhaine und Hütten.');
   msg('Truppen: auswählen, dann Linksklick aufs Ziel. Rechtsklick hebt die Auswahl auf.');
   if (!window.__loop) { window.__loop = 1; requestAnimationFrame(frame); }
+  netChip();
 }
 $('#go').onclick = async () => {
   $('#go').textContent = 'Lade …';
@@ -6002,8 +6079,25 @@ window.loadSlot = i => { if (G && G.teams && !G.over) { if (confirm('Spielstand 
 
 setInterval(() => { if (G && G.teams && !G.over && G.speed > 0) { const m = Math.floor(G.t / 120); if (m !== G.autoM) { if (G.autoM != null) autosave(true); G.autoM = m; } } }, 5000);
 window.ingameLoaded = () => { buildCats(); refreshInfo(); updateHUD(); const me = T(); if (me && me.keep) centerOn(me.keep.x + 4, me.keep.y + 3); closePause(); msg('Spielstand geladen.'); };
+window.leaveToMenu = () => { netSessClear(); try { localStorage.removeItem('wf_save_net'); } catch (e) { } location.replace(location.pathname + location.search); };
+(function netResumeOffer() {   // page opened with #spiel=CODE: offer to go straight back in
+  const m = /spiel=([A-Z0-9]{5})/i.exec(location.hash); if (!m || !$('.lobby .lcol')) return;
+  const code = m[1].toUpperCase(), s = netSessGet(), host = !!(s && s.role === 'host' && s.code === code);
+  const box = document.createElement('div'); box.id = 'resumeBox'; box.className = 'resume';
+  box.innerHTML = `<b>Mehrspieler-Spiel ${code}</b><div class="m">${host ? 'Ihr wart Host. Es geht mit dem zuletzt gesicherten Stand weiter (höchstens 15 Sekunden alt); Eure Mitspieler verbinden sich von selbst neu.' : 'Wieder beitreten mit dem Namen oben – derselbe Name wie vorher, dann bekommt Ihr Eure Burg zurück.'}</div>
+    <div style="display:flex;gap:6px;margin-top:6px"><button class="big" id="resumeBtn">${host ? 'Spiel als Host fortsetzen' : 'Wieder beitreten'}</button><button class="btn" id="resumeNo">Nein</button></div>`;
+  const col = $('.lobby .lcol'); col.insertBefore(box, col.children[1] || null);
+  $('#resumeNo').onclick = () => { netSessClear(); box.remove(); };
+  $('#resumeBtn').onclick = () => {
+    $('#resumeBtn').disabled = true;
+    if (host) { resumeHost(code); return; }
+    const jb = [...$$('#modeSeg button')].find(b => b.dataset.m === 'join'); if (jb) jb.click();
+    $('#jcode').value = code; joinGame();
+  };
+})();
 window.lobbyLoad = async i => { await loadImages(); NET.mode = 'single'; if (await loadGame(i)) { bootUI(); msg('Spielstand geladen.'); } };
 function showEnd(win) {
+  netSessClear();
   setTimeout(() => {
     $('#endTitle').textContent = win ? 'Sieg!' : 'Niederlage';
     $('#endText').textContent = win ? 'Eure Feinde sind gefallen. Die Wüste gehört Euch.' : 'Euer Burgherr ist gefallen. Die Feste ist verloren.';
