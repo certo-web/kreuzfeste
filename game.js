@@ -1407,9 +1407,10 @@ function updateUnit(u, dt) {
     u.repath -= dt;
     const tc = t.kind === 'b' ? bCenter(t) : t;
     if (!u.path || u.repath <= 0 || u.pi >= u.path.length) {
-      const reach = d.siege ? d.range - 1 : Math.max(1, Math.min(rangeOf(u), 5));
-      const goal = t.kind === 'b' && !d.siege ? goalB(t) : goalNear(tc.x, tc.y, reach, 0);
-      if (!pathTo(u, goal, tc.x, tc.y, { breach: !G.teams[u.team].human || u.ordered })) { if (t.kind === 'u') { u.noReach = t; u.noReachT = G.t + 6; } u.target = null; return; }
+      const reach = d.siege ? d.range - 1 : Math.max(1, Math.min(rangeOf(u), 5)), close = d.minRange && dd < d.minRange;
+      const goal = close ? (x, y, L) => L === 0 && dist(x + .5, y + .5, tc.x, tc.y) >= d.minRange + .6 && dist(x + .5, y + .5, tc.x, tc.y) <= reach : t.kind === 'b' && !d.siege ? goalB(t) : goalNear(tc.x, tc.y, reach, 0);
+      const away = close ? { x: u.x + (u.x - tc.x) / Math.max(.1, dd) * (d.minRange + 1), y: u.y + (u.y - tc.y) / Math.max(.1, dd) * (d.minRange + 1) } : tc;   // too close: roll back to the minimum range
+      if (!pathTo(u, goal, away.x, away.y, { breach: !G.teams[u.team].human || u.ordered })) { if (t.kind === 'u') { u.noReach = t; u.noReachT = G.t + 6; } u.target = null; return; }
     }
     const r = moveAlong(u, dt);
     if (typeof r === 'object') attack(u, r);
@@ -3443,7 +3444,7 @@ function onClientData(d) {
   }
 }
 const PK = ['arrow', 'stone', 'fire', 'oil', 'cow'];
-const PROTO = 12;
+const PROTO = 13;
 function takeSnapshot(d) {
   if (d.seq != null && d.seq <= (NET.lastSeq ?? -1)) return;               // stale or duplicate
   if (!G.gotFull && !(d.b && d.tr)) return;                                // wait for the first complete snapshot
@@ -4861,9 +4862,10 @@ function render() {
     for (const [px, py, dx, dy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]) { ctx.moveTo(px + dx * c, py); ctx.lineTo(px, py); ctx.lineTo(px, py + dy * c); }
     ctx.stroke(); ctx.lineCap = 'butt';
   }
-  if (cursorInfo && input.onCv !== false) label(input.mx, input.my - 20, cursorInfo[0], cursorInfo[1]);
+  if (FLK < .5) drawRangeUI();
+  if (input.mode === 'ground') { }   // the range preview carries its own hints
+  else if (cursorInfo && input.onCv !== false) label(input.mx, input.my - 20, cursorInfo[0], cursorInfo[1]);
   else if (input.mode === 'amove') label(input.mx, input.my - 18, 'Angriffsbewegung – Ziel anklicken', '#ffb38a');
-  else if (input.mode === 'ground' && input.onCv !== false) { const w = toWorld(input.mx, input.my), p = toScreen(w.x, w.y); groundMark(p.x, p.y, 1); label(input.mx, input.my - 22, 'Stelle beschießen – Punkt anklicken', '#ffb38a'); }
   else if (input.mode && input.mode.startsWith('tac:')) { if (input.onCv !== false) drawTacPreview(); }
   else if (input.mode === 'demolish') label(input.mx, input.my - 18, input.demStart ? 'Loslassen: ' + demBox(input.demStart, input.hover).length + ' Gebäude abreißen' : 'Abreißen – anklicken oder Rahmen ziehen für mehrere', '#ffb38a');
   else if (!G.build && G.hoverObj && !input.drag) {
@@ -5413,6 +5415,47 @@ function drawRally() {
     drawFlagAt(x, y, z, false, !tg); drawGhosts(x, y, z, types);
   }
 }
+function worldRing(cx, cy, r) {   // a circle on the ground, as the isometric view shows it
+  ctx.beginPath(); for (let i = 0; i <= 56; i++) { const a = i / 56 * Math.PI * 2, p = toScreen(cx + Math.cos(a) * r, cy + Math.sin(a) * r); if (i) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y); } ctx.closePath();
+}
+const aimRadius = u => { const d = U[u.type]; return d.tw ? 2.3 : d.siege || d.firepot ? 2 : 1; };   // where the shots of this unit land around the chosen spot
+function drawRangeUI() {   // reach of the selected shooters: always for siege engines, for everyone while aiming (A)
+  const aim = input.mode === 'ground';
+  const sh = G.selUnits.filter(u => u.team === ME && !u.dead && canShootGround(u) && (aim || U[u.type].siege || U[u.type].tw));
+  if (!sh.length) return;
+  const z = Math.max(.85, cam.z), ho = !aim && G.hoverObj && G.hoverObj !== true && hostile(G.hoverObj.team, ME) ? G.hoverObj : null;
+  const w = aim && input.onCv !== false ? toWorld(input.mx, input.my) : ho ? (ho.kind === 'b' ? bCenter(ho) : { x: ho.x, y: ho.y }) : null;
+  const dTo = u => !w ? 0 : ho && ho.kind === 'b' ? distToB(u.x, u.y, ho) : dist(u.x, u.y, w.x, w.y);
+  const fits = u => { const dd = dTo(u), mr = U[u.type].minRange || 0; return dd <= rangeOf(u) && dd >= mr; };
+  ctx.save(); ctx.lineJoin = 'round';
+  const duo = (col, lw) => { ctx.lineWidth = lw + 2.4 * z; ctx.strokeStyle = 'rgba(35,18,6,.55)'; ctx.stroke(); ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.stroke(); };   // dark edge under every line: readable on bright sand
+  const shown = sh.slice(0, 12), one = new Set();
+  for (const u of shown) {
+    const r = rangeOf(u), mr = U[u.type].minRange || 0, key = Math.round(u.x) + ',' + Math.round(u.y) + ',' + r; if (one.has(key)) continue; one.add(key);
+    const out = w && !fits(u);
+    worldRing(u.x, u.y, r); ctx.fillStyle = aim ? 'rgba(40,150,140,.13)' : 'rgba(40,150,140,.07)'; ctx.fill();
+    ctx.setLineDash(out ? [9 * z, 6 * z] : []); if (aim || out) duo(out ? '#ff4630' : '#ffd27a', 2.4 * z); else { ctx.lineWidth = 1.8 * z; ctx.strokeStyle = 'rgba(255,214,130,.8)'; ctx.stroke(); }
+    if (mr) { worldRing(u.x, u.y, mr); ctx.setLineDash([4 * z, 4 * z]); duo('rgba(255,90,60,.85)', 1.4 * z); }
+    ctx.setLineDash([]);
+    if (shown.length <= 3) { const tp = toScreen(u.x - r * .7071, u.y - r * .7071); label(clamp(tp.x, 90, innerWidth - 90), clamp(tp.y + 16 * z, 90, innerHeight - 220), r + ' Felder Reichweite' + (mr ? ' (ab ' + mr + ')' : ''), out ? '#ff9a80' : '#f0c46e'); }
+  }
+  if (w) {
+    let best = sh[0], bd = 1e9; for (const u of sh) { const dd = dTo(u); if (dd < bd) { bd = dd; best = u; } }
+    const n = sh.filter(fits).length, p0 = toScreen(best.x, best.y), p1 = toScreen(w.x, w.y), ok = n === sh.length;
+    ctx.setLineDash([6 * z, 5 * z]); ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p1.x, p1.y); duo('rgba(255,250,235,.95)', 1.6 * z); ctx.setLineDash([]);
+    label((p0.x + p1.x) / 2, (p0.y + p1.y) / 2 - 8 * z, Math.round(bd) + ' Felder', '#fff4dc');
+    if (aim) {
+      const tr = Math.max(...sh.map(aimRadius)), col = n ? '#6fe0c8' : '#ff4630';
+      worldRing(w.x, w.y, tr); ctx.fillStyle = n ? 'rgba(60,200,175,.35)' : 'rgba(200,30,20,.3)'; ctx.fill(); ctx.setLineDash(n ? [] : [7 * z, 5 * z]); duo(col, 2.6 * z); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(p1.x - 14 * z, p1.y); ctx.lineTo(p1.x - 5 * z, p1.y); ctx.moveTo(p1.x + 5 * z, p1.y); ctx.lineTo(p1.x + 14 * z, p1.y); ctx.moveTo(p1.x, p1.y - 8 * z); ctx.lineTo(p1.x, p1.y - 3 * z); ctx.moveTo(p1.x, p1.y + 3 * z); ctx.lineTo(p1.x, p1.y + 8 * z); duo(col, 2 * z);
+      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(p1.x, p1.y, 2 * z, 0, 7); ctx.fill();
+      const fixed = sh.filter(u => !fits(u) && U[u.type].fixed).length, tooClose = sh.filter(u => dTo(u) < (U[u.type].minRange || 0)).length;
+      const txt = ok ? 'Hier angreifen – Linksklick' : !n && tooClose === sh.length ? 'Zu nah – Mindestabstand ' + Math.max(...sh.map(u => U[u.type].minRange || 0)) + ' Felder' : fixed === sh.length ? 'Außer Reichweite – fest stehende Geräte können nicht vorrücken' : n ? n + ' von ' + sh.length + ' in Reichweite – die übrigen rücken bis an ihre Reichweite vor' : 'Außer Reichweite – rücken nur bis an ihre Reichweite vor';
+      label(input.mx, input.my - 30, txt, ok ? '#7fe8d2' : '#ff9a80'); label(input.mx, input.my + 40, 'Linksklick bestätigen · Esc abbrechen', '#e8dcc0');
+    }
+  }
+  ctx.restore();
+}
 function groundMark(x, y, a) {   // a red target cross on the ground
   const z = cam.z; ctx.save(); ctx.globalAlpha = a; ctx.strokeStyle = '#ff5a3c'; ctx.lineWidth = 2.2 * z; ctx.beginPath(); ctx.ellipse(x, y, 16 * z, 8 * z, 0, 0, 7); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(x - 20 * z, y); ctx.lineTo(x + 20 * z, y); ctx.moveTo(x, y - 10 * z); ctx.lineTo(x, y + 10 * z); ctx.stroke(); ctx.restore();
@@ -5597,7 +5640,8 @@ addEventListener('keydown', e => {
   if (k === 'r' && G.build && GATES.includes(G.build) && !e.metaKey && !e.ctrlKey) { const bo = buildOrigin(G.build); G.buildRot = 1 - (G.buildRot ?? gateRot(bo.x, bo.y, B[G.build].s, ME)); click(400); msg('Tor gedreht (R).'); refreshInfo(); return; }
   input.keys[k] = true;
   if (G.edit) { if (k === 'r') KFEditor.isoKey('r'); if (e.key === 'Escape') KFEditor.isoKey('Escape'); else if ((e.ctrlKey || e.metaKey) && k === 'z') { KFEditor.isoKey('undo'); e.preventDefault(); } return; }
-  if (e.key === 'Escape') { if (!$('#pause').classList.contains('hidden')) return closePause(); if (!$('#hall').classList.contains('hidden')) return closeHall(); if (!$('#team').classList.contains('hidden')) return closeTeam(); if (input.mode === 'flag' || input.mode === 'flagmove' || (input.mode && input.mode.startsWith('tac:'))) { input.mode = null; G.flagPlace = null; G.flagAsk = 0; refreshInfo(); renderTactics(); return; }   // cancel placing, keep the selection
+  if (e.key === 'Escape') { if (!$('#pause').classList.contains('hidden')) return closePause(); if (!$('#hall').classList.contains('hidden')) return closeHall(); if (!$('#team').classList.contains('hidden')) return closeTeam(); if (input.mode === 'ground' || input.mode === 'amove') { input.mode = null; refreshInfo(); return; }   // stop aiming, keep the selection
+    if (input.mode === 'flag' || input.mode === 'flagmove' || (input.mode && input.mode.startsWith('tac:'))) { input.mode = null; G.flagPlace = null; G.flagAsk = 0; refreshInfo(); renderTactics(); return; }   // cancel placing, keep the selection
     if (!G.build && !input.mode && !input.wallStart && !G.selUnits.length && !G.selB && !G.selFlag) return openPause(); G.build = null; input.mode = null; input.wallStart = null; G.selB = null; G.selFlag = null; G.selUnits = []; buildCats(); refreshInfo(); }
   else if (e.key === ' ') { e.preventDefault(); if (!e.repeat) { G.flat = !G.flat; click(G.flat ? 380 : 300); } }
   else if (k === 'p') { setSpeed(G.speed ? 0 : (G.lastSpeed || 1)); }
