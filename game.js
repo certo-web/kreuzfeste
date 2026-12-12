@@ -144,7 +144,7 @@ const B = {
   church2:    { name: 'Kirche', s: 4, hp: 800, cost: { stone: 40, gold: 500 }, req: 'church', desc: 'Zweite Stufe (braucht eine Kapelle). Segnet bis zu 50 Bauern, +1 Beliebtheit zusätzlich.', k: 0.95 },
   cathedral:  { name: 'Kathedrale', s: 5, hp: 1500, cost: { stone: 120, gold: 1000 }, req: 'church2', desc: 'Höchste Stufe (braucht eine Kirche). Segnet bis zu 120 Bauern, +2 Beliebtheit zusätzlich – Euer Volk ist tief religiös.', k: 1.0 },
   pitchrig:   { name: 'Pechsieder', s: 2, hp: 200, cost: { wood: 20 }, workers: 1, desc: 'Auf oder neben einem schwarzen Pechfeld bauen. Schöpft Pech und bringt es ins Lager – daraus werden Pechgräben.', k: 0.95, wood: 1 },
-  kennel:     { name: 'Kriegshunde-Käfig', s: 2, hp: 300, cost: { wood: 10, iron: 5, gold: 100 }, wood: 1, desc: 'Eisenbeschlagener Käfig mit 4 Kampfhunden. Kommt ein Feind auf 12 Felder heran, springt das Gitter auf und die Hunde jagen ihn – eigene Leute lassen sie in Ruhe. Danach kehren sie zurück, verlorene Hunde wachsen nach (alle 40 s).', k: 0.86 },
+  kennel:     { name: 'Kriegshunde-Käfig', s: 1, hp: 300, cost: { wood: 10, iron: 5, gold: 100 }, wood: 1, desc: 'Eisenbeschlagener Käfig mit 4 Kampfhunden. Kommt ein Feind auf 12 Felder heran, springt das Gitter auf und die Hunde jagen ihn – eigene Leute lassen sie in Ruhe. Danach kehren sie zurück, verlorene Hunde wachsen nach (alle 40 s).', k: 0.95 },
   maypole:    { name: 'Maibaum', s: 3, hp: 150, cost: { gold: 25 }, good: 1, fun: 1, show: [12, 35, 75, 5, 12], watch: 0, wood: 1, desc: 'Kinder tanzen ab und zu mit den Bändern um den Mast. Hebt die Stimmung (Furcht-Faktor +).', k: 0.95 },
   bearpit:    { name: 'Tanzbär', s: 2, hp: 120, cost: { gold: 20 }, good: 1, fun: 1, show: [9, 45, 90, 8, 18], watch: 2, wood: 1, desc: 'Ein Musikant trommelt, der Bär richtet sich auf und tanzt. Hebt die Stimmung (Furcht-Faktor +).', k: 0.9 },
   stage:      { name: 'Gauklerbühne', s: 3, hp: 200, cost: { gold: 45 }, good: 2, fun: 1, show: [15, 55, 110, 10, 20], watch: 4, wood: 1, desc: 'Ein fahrender Gaukler tritt auf und jongliert. Hebt die Stimmung deutlich (Furcht-Faktor ++).', k: 0.98 },
@@ -1705,7 +1705,7 @@ function impact(p) {
   }
 }
 function igniteB(b) {
-  if (b.burn > 0) return;
+  if (b.burn > 0 || (WALK_Z[b.type] != null && !B[b.type].wood) || b.type === 'stairs') return;   // stone walls, towers and gates do not burn
   const wellNear = G.buildings.some(w => w.type === 'well' && w.team === b.team && dist(w.x, w.y, b.x, b.y) < 8);
   b.burn = wellNear ? 3.5 : (B[b.type].wood ? 14 : 7);
   if (G.teams[b.team] && G.teams[b.team].human) notify(b.team, 'Feuer! ' + B[b.type].name + ' brennt.', 1, 'adv_fire', 30);
@@ -3989,7 +3989,7 @@ function drawGroundPlan(b, k) {   // flat view: every building becomes a low blo
   ctx.strokeStyle = b.team === ME ? 'rgba(40,24,8,.75)' : myTeamCol(b.team); ctx.lineWidth = 1.2 * z; ctx.stroke();
   if (castle && b.type === 'wall') { ctx.fillStyle = 'rgba(90,70,45,.5)'; const m = P(b.x + .5, b.y + .5); ctx.fillRect(m.x - 3 * z, m.y - hh - 1.5 * z, 6 * z, 2 * z); }
   if (b.s >= 2 && IMG[b.type]) { const m = P(b.x + b.s / 2, b.y + b.s / 2), iw = b.s * TW * z * .42; ctx.globalAlpha = k * .9; drawImg(b.type, m.x, m.y - hh + iw * .28, iw, k * .9); }
-  if (b.burn > 0) { const m = P(b.x + b.s / 2, b.y + b.s / 2); drawFlames(m.x, m.y - hh, z * .8, b.id); }
+  if (b.burn > 0 && !castle) { const m = P(b.x + b.s / 2, b.y + b.s / 2); drawFlames(m.x, m.y - hh, z * .8, b.id); }
   ctx.globalAlpha = 1;
 }
 function drawTether(b, ghost, alpha = 1) {   // a tethering post with rope and iron ring, a heap of hay and a small water trough
@@ -4624,28 +4624,41 @@ function drawProj(p) {
   if (p.t < 0) return;
   const a = toScreen(p.x, p.y, p.z), s = cam.z;
   if (p.kind !== 'arrow') {
-    const sm = p.small ? .42 : 1;
+    const sm = p.small ? (p.kind === 'fire' ? .3 : .42) : 1;
     ctx.fillStyle = 'rgba(40,20,5,.2)'; const gsh = toScreen(p.x, p.y); ctx.beginPath(); ctx.ellipse(gsh.x, gsh.y, 6 * s * sm, 3 * s * sm, 0, 0, 7); ctx.fill();
     if (p.kind === 'cow' && IMG.cow) { ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(p.rot); ctx.drawImage(IMG.cow, -15 * s, -12 * s, 30 * s, 30 * s * IMG.cow.height / IMG.cow.width); ctx.restore(); return; }
     ctx.fillStyle = p.kind === 'stone' ? '#9b9184' : p.kind === 'fire' ? '#6b3a1a' : '#1e1a16';
     ctx.beginPath(); ctx.arc(a.x, a.y, 6 * s * sm, 0, 7); ctx.fill();
-    if (p.kind !== 'stone') { ctx.fillStyle = 'rgba(255,140,30,.8)'; ctx.beginPath(); ctx.arc(a.x, a.y - 4 * s * sm, ((p.small ? 3 : 4) * s + Math.sin(G.t * 30) * 1.5 * s) * sm, 0, 7); ctx.fill(); }
+    if (p.kind !== 'stone') { ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgba(255,140,30,.7)'; ctx.beginPath(); ctx.arc(a.x, a.y - 3 * s * sm, ((p.small ? 2.6 : 4) * s + Math.sin(G.t * 30) * 1 * s) * sm, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255,230,150,.85)'; ctx.beginPath(); ctx.arc(a.x, a.y - 3 * s * sm, (p.small ? 1.1 : 1.8) * s * sm, 0, 7); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
     return;
   }
   const q = { ...p, t: Math.min(p.dur, p.t + p.dur * .05) }; projPos(q);
   const b = toScreen(q.x, q.y, q.z);
   let dx = b.x - a.x, dy = b.y - a.y; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
   if (p.stone) { ctx.fillStyle = '#5a5046'; ctx.beginPath(); ctx.arc(a.x, a.y, 3.2 * s, 0, 7); ctx.fill(); ctx.fillStyle = '#a89a88'; ctx.beginPath(); ctx.arc(a.x - .9 * s, a.y - .9 * s, 1.2 * s, 0, 7); ctx.fill(); return; }
-  ctx.strokeStyle = '#2a1b0e'; ctx.lineWidth = (p.bolt ? 2.6 : 1.4) * s;
-  ctx.beginPath(); ctx.moveTo(a.x - dx * (p.bolt ? 13 : 8) * s, a.y - dy * (p.bolt ? 13 : 8) * s); ctx.lineTo(a.x + dx * 5 * s, a.y + dy * 5 * s); ctx.stroke();
-  if (p.fire) { ctx.globalCompositeOperation = 'lighter'; const fl = 2.6 + Math.sin(G.t * 40 + p.sx) * .8; ctx.fillStyle = 'rgba(255,150,40,.85)'; ctx.beginPath(); ctx.arc(a.x + dx * 5 * s, a.y + dy * 5 * s, fl * s, 0, 7); ctx.fill(); ctx.fillStyle = 'rgba(255,230,140,.9)'; ctx.beginPath(); ctx.arc(a.x + dx * 5 * s, a.y + dy * 5 * s, fl * .45 * s, 0, 7); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; }
+  const L = (p.bolt ? 8 : 10) * s, px = -dy, py = dx, tl = { x: a.x - dx * L * .7, y: a.y - dy * L * .7 }, tip = { x: a.x + dx * L * .3, y: a.y + dy * L * .3 };
+  ctx.save(); ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(255,250,235,.16)'; ctx.lineWidth = .9 * s; ctx.beginPath(); ctx.moveTo(tl.x - dx * 7 * s, tl.y - dy * 7 * s); ctx.lineTo(tl.x, tl.y); ctx.stroke();   // a faint streak in the air
+  ctx.strokeStyle = '#2a1b0e'; ctx.lineWidth = (p.bolt ? 2 : 1.5) * s; ctx.beginPath(); ctx.moveTo(tl.x, tl.y); ctx.lineTo(tip.x, tip.y); ctx.stroke();
+  ctx.strokeStyle = p.bolt ? '#6e5236' : '#9a7448'; ctx.lineWidth = (p.bolt ? 1.1 : .8) * s; ctx.beginPath(); ctx.moveTo(tl.x, tl.y); ctx.lineTo(tip.x, tip.y); ctx.stroke();
+  const hb = { x: tip.x - dx * 2 * s, y: tip.y - dy * 2 * s }, hw = (p.bolt ? 1.2 : .95) * s;
+  ctx.fillStyle = '#c9ccd0'; ctx.strokeStyle = 'rgba(20,20,25,.7)'; ctx.lineWidth = .5 * s; ctx.beginPath(); ctx.moveTo(tip.x + dx * .6 * s, tip.y + dy * .6 * s); ctx.lineTo(hb.x + px * hw, hb.y + py * hw); ctx.lineTo(hb.x - px * hw, hb.y - py * hw); ctx.closePath(); ctx.fill(); ctx.stroke();
+  ctx.strokeStyle = p.bolt ? '#4a3626' : '#efe6d2'; ctx.lineWidth = .8 * s;   // fletching
+  for (const sg of [1, -1]) { ctx.beginPath(); ctx.moveTo(tl.x + dx * 2.4 * s, tl.y + dy * 2.4 * s); ctx.lineTo(tl.x - dx * .3 * s + px * sg * 1.2 * s, tl.y - dy * .3 * s + py * sg * 1.2 * s); ctx.stroke(); }
+  if (p.fire) {   // a small flame at the tip
+    ctx.globalCompositeOperation = 'lighter'; const fl = 1.25 + Math.sin(G.t * 40 + p.sx) * .35;
+    ctx.fillStyle = 'rgba(255,140,40,.75)'; ctx.beginPath(); ctx.ellipse(tip.x - dx * 1.2 * s, tip.y - dy * 1.2 * s - .6 * s, fl * 1.1 * s, fl * .8 * s, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,235,150,.9)'; ctx.beginPath(); ctx.arc(tip.x - dx * 1.2 * s, tip.y - dy * 1.2 * s - .5 * s, fl * .45 * s, 0, 7); ctx.fill();
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.restore();
 }
 function drawHazards() {
   for (const f of G.fires) {
     const p = toScreen(f.x, f.y), s = cam.z;
     { const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, f.r * TW / 2 * s); g.addColorStop(0, 'rgba(25,14,8,.55)'); g.addColorStop(1, 'rgba(40,24,12,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(p.x, p.y, f.r * TW / 2 * s, f.r * TH / 2 * s, 0, 0, 7); ctx.fill(); }
     const n = Math.ceil(f.r * 3);
-    for (let i = 0; i < n; i++) { const a = i / n * 6.28 + f.x, rr = (i % 2 ? .5 : .2) * f.r; const q = toScreen(f.x + Math.cos(a) * rr, f.y + Math.sin(a) * rr); drawFlames(q.x, q.y, s, i + f.x * 3, .85, i === 0, .75); }
+    for (let i = 0; i < n; i++) { const a = i / n * 6.28 + f.x, rr = (i % 2 ? .5 : .2) * f.r; const q = toScreen(f.x + Math.cos(a) * rr, f.y + Math.sin(a) * rr); drawFlames(q.x, q.y, s * (f.r < 1.2 ? .42 : .75), i + f.x * 3, .85, i === 0, .75); }   // small fires from pots and arrows stay small
   }
   for (const c of G.clouds) {
     const fade = Math.min(1, (c.life - c.t) / 3);
@@ -5817,7 +5830,7 @@ function migrateGame(g) {
     const d = B[b.type]; if (!d) continue;
     if (d.hp && b.maxhp !== d.hp && b.type !== 'keep') { const f = b.maxhp ? b.hp / b.maxhp : 1; b.maxhp = d.hp; b.hp = Math.max(1, Math.round(d.hp * f)); }   // tougher walls etc. keep their damage share
     b.workers = Array.isArray(b.workers) ? b.workers.filter(Boolean) : [];
-    if (b.burn == null) b.burn = 0; if (b.flash == null) b.flash = 0;
+    if (b.burn == null) b.burn = 0; if (b.flash == null) b.flash = 0; if (WALK_Z[b.type] != null && !B[b.type].wood) b.burn = 0;
     if (b.type === 'dairy') delete b.cows;   // the new herd starts fresh in the yard
   }
   for (const u of g.units) { if (!U[u.type]) u.dead = true; if (!Number.isFinite(u.hp)) u.hp = U[u.type] ? U[u.type].hp : 1; if (!u.maxhp) u.maxhp = U[u.type] ? U[u.type].hp : 1; }
