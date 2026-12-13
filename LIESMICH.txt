@@ -417,3 +417,8 @@ v121
 
 v122
   - Tunnel: die wandernde Erdwölbung ist kleiner, flacher und dezenter, die Spur dahinter feiner.
+
+v123
+  - Zecher: Wenn die Schenke Bier ausschenkt, torkeln 1–3 Betrunkene eine Weile vor der Schenke herum
+    (mit „hicks!“ und „Prost!“) – auch wenn alle Bauern Arbeit haben. Kommen Feinde, verschwinden sie.
+    Arbeitslose Bauern werden wie bisher zusätzlich betrunken.

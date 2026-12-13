@@ -980,6 +980,30 @@ function jesterTick(dt) {
     j.path = findPath(j.x, j.y, 0, goalNear(g.x, g.y, 1, 0), g.x, g.y, j.team, { ground: true, max: 6000 }); j.pi = 0; j.st = j.path && !j.path.partial ? 'go' : 'idle'; if (j.st === 'idle') j.t = rnd(8, 15);
   }
 }
+// ---- revellers: when the inn pours, a few tipsy folk stagger about in front of it for a while (scenery, no workers lost)
+function innFront(b) { const [bw, bh] = bWH(b); return { x: b.x + bw / 2, y: b.y + bh + .9 }; }
+function spawnZecher(b, team, n) {
+  G.drunks = G.drunks || []; const have = G.drunks.filter(z => z.bid === b.id).length;
+  for (let i = 0; i < Math.min(n, 3 - have); i++) { const f = innFront(b), p = freeNear(f.x + rnd(-1, 1), f.y + rnd(-.5, .8), team);
+    G.drunks.push({ id: nextId++, team, bid: b.id, x: p.x, y: p.y, tx: p.x, ty: p.y, face: Math.random() < .5 ? 1 : -1, anim: Math.random() * 8, life: 35 + rnd(0, 25), moving: false, pause: rnd(0, 2) }); }
+}
+function zecherTick(dt) {
+  if (!G.drunks || !G.drunks.length) return;
+  for (let i = G.drunks.length - 1; i >= 0; i--) {
+    const z = G.drunks[i], b = G.buildings.find(q => q.id === z.bid);
+    z.life -= dt; if (!b || z.life <= 0 || unitsNear(z.x, z.y, 8, u => hostile(u.team, z.team) && !u.dead && u.type !== 'peasant')) { G.drunks.splice(i, 1); continue; }   // home they go – or they sober up fast when soldiers come
+    const dx = z.tx - z.x, dy = z.ty - z.y, l = Math.hypot(dx, dy);
+    if (l < .1) { z.moving = false; if ((z.pause -= dt) > 0) continue;   // stand and sway, then lurch to a new spot near the door
+      const f = innFront(b); for (let k = 0; k < 6; k++) { const tx = f.x + rnd(-2.8, 2.8), ty = f.y + rnd(-.6, 2.6); if (inb(Math.floor(tx), Math.floor(ty)) && walkCost(Math.floor(tx), Math.floor(ty), 0, z.team, false) > 0) { z.tx = tx; z.ty = ty; break; } }
+      z.pause = rnd(1.5, 5); if (Math.random() < .35 && G.teams[z.team] && G.teams[z.team].human) fxAdd({ type: 'text', x: z.x, y: z.y, z: 1.2, life: 1.2, txt: ['hicks!', '♪', 'Prost!', '♪♪'][Math.random() * 4 | 0], team: z.team }); continue; }
+    const sp = .55 * dt, wob = Math.sin(G.t * 3 + z.id) * .35, nx = dx / l, ny = dy / l;   // zigzag: a sideways wobble on the way
+    const mx = (nx - ny * wob) * sp, my = (ny + nx * wob) * sp, X = z.x + mx, Y = z.y + my;
+    if (walkCost(Math.floor(X), Math.floor(Y), 0, z.team, false) > 0) { z.x = X; z.y = Y; } else { z.tx = z.x; z.ty = z.y; }
+    if (Math.abs(mx - my) > .001) z.face = mx - my > 0 ? 1 : -1; z.anim += dt * 6; z.moving = true;
+  }
+}
+const ZECHER = {};   // drawing stand-ins with the fields drawUnit expects
+function drawZecher(z) { const u = ZECHER[z.id] || (ZECHER[z.id] = { kind: 'u', type: 'peasant', L: 0, z: 0, hp: 1, maxhp: 1, drunk: 1 }); Object.assign(u, { id: z.id, team: z.team, x: z.x, y: z.y, face: z.face, anim: z.anim, moving: z.moving }); drawUnit(u); }
 function drawJester(j) {
   const z = cam.z * US, p = toScreen(j.x, j.y), trick = j.st === 'trick', im = trick ? IMG.jester_trick : IMG.jester_walk;
   ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.ellipse(p.x, p.y + 1 * z, 8 * z, 3 * z, 0, 0, 7); ctx.fill();
@@ -2581,7 +2605,7 @@ function updatePeasant(u, dt) {
       if (FARMS[b.type]) b.grow = 0;   // harvested: the field is bare again until the next cycle
       if (J.mode === 'tree' && u.tree) { u.tree.wood -= J.n; if (u.tree.wood <= 0) removeTree(u.tree); else u.tree.claimed = false; u.tree = null; }
       if (J.serve) { for (const p of peasants(u.team)) if (!p.job && !p.drunk && Math.random() < .35 && dist(p.x, p.y, b.x + 1.5, b.y + 1.5) < 30) p.drunk = 25 + Math.random() * 30;
-        tm.aleServed = (tm.aleServed || 0) + J.inN; if (!tm.innMsg) { tm.innMsg = 1; notify(u.team, 'Die Schenke schenkt Bier aus.', 0, 'adv_inn'); } u.st = 'start'; u.timer = .5; break; }
+        tm.aleServed = (tm.aleServed || 0) + J.inN; spawnZecher(b, u.team, 1 + (Math.random() * 3 | 0)); if (!tm.innMsg) { tm.innMsg = 1; notify(u.team, 'Die Schenke schenkt Bier aus.', 0, 'adv_inn'); } u.st = 'start'; u.timer = .5; break; }
       if (J.extra) { b.herd = (b.herd || 0) + 1; if (b.herd % 2 === 0) { res.cows++; fxAdd({ type: 'text', x: b.x + 1.5, y: b.y + 1.5, z: 1.5, life: 1.3, txt: '+1 Kuh', team: u.team }); } }
       if (!u.order) u.order = { out: J.out, n: J.n, b: b.id };
       if ((b.type === 'quarry' || b.type === 'ironmine') && hasOx(u.team) && (b.pile || 0) + u.order.n <= PILE_MAX) {   // the ox fetches it: drop it on the pile; when the pile is full the worker carries it himself
@@ -3853,7 +3877,7 @@ function update(dt) {
   for (const tm of G.teams) if (tm) wrapRes(tm);
   LCAUSE = 'Wirtschaft';
   for (const tm of G.teams) if (tm && tm.alive) { if (tm.human) economyTick(tm, dt); else if (tm.ai && tm.keep) aiEconTick(tm, dt); }
-  LCAUSE = 'KI-Heer'; aiTick(dt); reqTick(); outpostTick(dt); treeTick(dt); armyThreatTick(dt); ecoTick(); kennelTick(dt); showTick(); jesterTick(dt);
+  LCAUSE = 'KI-Heer'; aiTick(dt); reqTick(); outpostTick(dt); treeTick(dt); armyThreatTick(dt); ecoTick(); kennelTick(dt); showTick(); jesterTick(dt); zecherTick(dt);
   if (CFG.peace > 0 && !G.peaceDone && !inPeace()) { G.peaceDone = 1; notifyHumans('⚔ Die Friedenszeit ist vorbei – ab jetzt darf angegriffen werden!', 1, 'adv_peace_end'); for (const h of G.teams) if (h && h.human) fxAdd({ type: 'snd', name: 'horn', team: h.id }); }
   LCAUSE = 'Belagerung'; siegeTick(dt);
   LCAUSE = 'Einheiten';
@@ -4339,6 +4363,7 @@ function encodeSnap(full, trees = full) {
   s.f = G.fires.map(f => [+f.x.toFixed(2), +f.y.toFixed(2), f.r, +(f.life - f.t).toFixed(2)]);
   s.c = G.clouds.map(c => [+c.x.toFixed(2), +c.y.toFixed(2), c.r, +(c.life - c.t).toFixed(2)]);
   s.rq = (G.reqs || []).map(q => [q.id, q.from, q.to, q.r, q.n, q.kind || 0]);
+  s.zc = (G.drunks || []).map(z => [z.id, z.team, Math.round(z.x * 100), Math.round(z.y * 100), z.face, z.moving ? 1 : 0]);
   s.je = (G.jesters || []).map(j => [j.id, j.team, Math.round(j.x * 100), Math.round(j.y * 100), j.face, j.st === 'trick' ? 1 : 0, j.moving ? 1 : 0]);
   s.pa = (G.pacts || []).map(p => [p.a, p.b, Math.round(p.until)]);
   s.tm = G.teams.map(t => t && { stats: t.stats, charge: t.charge, res: t.res, pop: t.pop, ration: t.ration, tax: t.tax, month: t.month, monthT: t.monthT, alive: t.alive, per: t.per, flags: t.human ? t.flags : null, rass: t.human ? t.rass : null, peas: peasants(t.id).length, idle: peasants(t.id).filter(p => !p.job).length, housing: housing(t.id), lordId: t.lord && t.lord.id, keepId: t.keep && t.keep.id, campfire: t.campfire, fx: t.human ? popEffects(t.id) : null, name: t.name, alliance: t.alliance, human: t.human, slot: t.slot, ai: t.ai, color: t.color, lk: t.lk, ff: t.human ? ffOf(t.id) : 0, aiWaveT: t.aiS ? t.aiS.waveT : null, aiWave: t.aiS ? t.aiS.wave : null });
@@ -4443,6 +4468,7 @@ function applySnapshot(s) {
     });
   }
   if (s.tr) G.trees = s.tr.map(a => ({ kind: 'tree', x: a[0], y: a[1], id: a[2], ...(a[3] != null ? { grow: a[3] } : {}) }));
+  if (s.zc) { const old = new Map((G.drunks || []).map(z => [z.id, z])); G.drunks = s.zc.map(a => { const z = old.get(a[0]) || { id: a[0], anim: 0 }; if (a[5]) z.anim += .15; return Object.assign(z, { team: a[1], x: a[2] / 100, y: a[3] / 100, face: a[4], moving: !!a[5] }); }); }
   if (s.je) G.jesters = s.je.map(a => ({ id: a[0], team: a[1], x: a[2] / 100, y: a[3] / 100, face: a[4], st: a[5] ? 'trick' : 'walk', moving: !!a[6] }));
   if (s.rq) G.reqs = s.rq.map(a => ({ id: a[0], from: a[1], to: a[2], r: a[3], n: a[4], kind: a[5] || undefined }));
   if (s.pa) G.pacts = s.pa.map(a => ({ a: a[0], b: a[1], until: a[2] }));
@@ -5763,6 +5789,7 @@ function render() {
   const list = [];
   for (const b of G.buildings) if (!B[b.type].flat && b.type !== 'stockpile') { const [bw, bh] = bWH(b); if (vis(b.x, b.y) || vis(b.x + bw, b.y + bh) || vis(b.x + bw, b.y) || vis(b.x, b.y + bh)) list.push([wallUnderGate(b) ?? (b.x + b.y + bw + bh - 1.2 + (b.on ? .06 : 0)), 0, b]); }
   for (const j of G.jesters || []) if (vis(Math.floor(j.x), Math.floor(j.y))) list.push([j.x + j.y, 11, j]);
+  for (const z of G.drunks || []) if (vis(Math.floor(z.x), Math.floor(z.y))) list.push([z.x + z.y, 14, z]);
   for (const o of G.oxen || []) if (vis(Math.floor(o.x), Math.floor(o.y))) list.push([o.x + o.y, 10, o]);
   for (const b of G.buildings) if (b.type === 'stockpile' && b.slots && (vis(b.x, b.y) || vis(b.x + 3, b.y + 3))) b.slots.forEach((s, i) => { if (s) { const p = slotPos(b, i); list.push([p.x + p.y + .2, 7, b, i]); } });
   for (const l of G.ladders || []) if (vis(l.x, l.y)) list.push([Math.max(l.x + l.y + 1, l.wx + l.wy + .95), 6, l]);
@@ -5809,6 +5836,7 @@ function render() {
       case 9: drawCliff(it[2], it[3], it[4]); break;
       case 12: drawMassif(it[2], it[3]); break;
       case 11: drawJester(it[2]); break;
+      case 14: drawZecher(it[2]); break;
       case 10: drawOx(it[2]); break;
     }
   }
