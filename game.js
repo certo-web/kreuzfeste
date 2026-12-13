@@ -5756,8 +5756,8 @@ function buildCats() {
   const box = $('#btns'); box.innerHTML = '';
   for (const t of CATS[G.tab][2]) {
     const d = B[t];
-    const el = document.createElement('div'); el.className = 'bb' + (G.build === t ? ' sel' : ''); el.dataset.t = t;
-    el.innerHTML = `<img src="${imgSrc(t)}" alt=""><b>${d.name}</b><div class="c">${costHtml(d.cost)}</div>`;
+    const el = document.createElement('div'); el.className = 'bb' + (G.build === t ? ' sel' : '') + (bbName(d.name) !== d.name || d.name.length > 12 ? ' two' : ''); el.dataset.t = t;
+    el.innerHTML = `<img src="${imgSrc(t)}" alt=""><b>${bbName(d.name)}</b><div class="c">${costHtml(d.cost)}</div>`;
     el.onclick = () => { G.build = G.build === t ? null : t; input.mode = null; G.selB = null; G.selUnits = []; input.wallStart = null; click(600); buildCats(); refreshInfo(); };
     el.onmouseenter = () => { $('#hint').textContent = `${d.name} — ${d.desc || ''}${d.workers ? ' · Arbeiter: ' + d.workers : ''}`; };
     el.onmouseleave = () => { $('#hint').textContent = ''; };
@@ -5765,6 +5765,7 @@ function buildCats() {
   }
   updateAffordable();
 }
+const bbName = n => n.length > 11 && !/[ -]/.test(n) ? n.replace(/(speicher|kammer|schmied|gilde|zelt|posten|bühne|platz|gespann|werkstatt|hütte|haus|turm|farm)$/i, '\u00AD$1') : n;   // long compound names break at a sensible joint with a hyphen
 function updateAffordable() { const me = T(); if (!me || G.edit) return; for (const el of $$('.bb')) if (B[el.dataset.t]) el.classList.toggle('no', !affordable(B[el.dataset.t].cost, me.res)); }
 function bindTips(root) {
   root.querySelectorAll('[data-tip]').forEach(el => {

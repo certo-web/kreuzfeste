@@ -379,3 +379,7 @@ v115
 v116
   - Schärfere Beinamen in der Lobby, die den Spielstil sofort zeigen, z. B. „Feigling mit Lanzen, früh und schwach“,
     „Kolben und Bolzen“, „Rammbock-Draufgänger“, „Festung, seltene Riesenwellen“, „Mönchsmassen mit Katapulten“.
+
+v117
+  - Baumenü: lange Namen (Tunnelgräbergilde, Ingenieursgilde, Waffenkammer …) brechen mit Bindestrich um
+    statt in den Nachbarn zu laufen; mehr Abstand zwischen den Gebäuden.
