@@ -400,3 +400,14 @@ v119
   - Computer-Gegner setzen ihre Tunnelgräber jetzt tatsächlich ein (sie werden vor den Soldaten rekrutiert).
   - Laufende Tunnel bleiben beim Speichern und Laden erhalten.
   Mehrspieler: alle brauchen v119.
+
+v120
+  - Belagerungsgeräte drehen sich in 8 Richtungen (vorher 4): Katapult, Rammbock, Belagerungsturm, Schutzschild,
+    Tribok und Ballista zeigen beim Fahren und Zielen ihre Front in die richtige Richtung (neue Seiten-, Vorder- und
+    Rückansichten). Der Schutzschild fuhr bisher verkehrt herum – behoben.
+  - Turmgeschütze (Ballista, Mangonel) stehen jetzt mittig auf dem Großen Turm und sind kleiner; Bogenschützen
+    passen weiterhin auf den Turm. Abbauen: im Turm- oder Geschütz-Fenster „Geschütz abbauen“ oder mit dem
+    Abreißen-Werkzeug aufs Geschütz klicken (halbes Gold zurück, der Ingenieur steigt ab). Fällt der Turm,
+    fällt das Geschütz mit.
+  - Einheiten auf dem Großen Turm stehen sichtbar auf der Plattform statt auf dem hinteren Zinnenrand.
+  Mehrspieler: alle brauchen v120.

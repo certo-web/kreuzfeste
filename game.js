@@ -238,8 +238,8 @@ const U = {
   mantlet:   { crew: 1, bt: 8, name: 'Schutzschild', hp: 500, dmg: 0, range: 0, speed: 1.3, cd: 9, bld: 0, sight: 3, cost: { gold: 5 }, h: 50, shield: 1, w: 70 },
   engineer:  { name: 'Ingenieur', hp: 40, dmg: 2, range: 1.2, speed: 1.65, cd: 1.4, bld: 1, sight: 2, cost: { gold: 30 }, h: 43, eng: 1 },
   tunneler:  { name: 'Tunnelgräber', hp: 70, dmg: 7, range: 1.25, speed: 1.75, cd: 1.2, bld: 1, sight: 5, cost: { gold: 30 }, h: 44, tunnel: 1 },
-  mangonel:  { crew: 1, name: 'Mangonel', hp: 300, dmg: 16, range: 10, minRange: 2, speed: 0, cd: 5, bld: 20, sight: 11, cost: { gold: 150 }, h: 60, siege: 1, fixed: 1, tw: 1, w: 84 },
-  ballista:  { crew: 1, name: 'Ballista', hp: 300, dmg: 70, range: 16, minRange: 2, speed: 0, cd: 4, bld: 10, sight: 17, cost: { gold: 150 }, h: 60, siege: 1, fixed: 1, tw: 1, antiSiege: 1, w: 84 },
+  mangonel:  { crew: 1, name: 'Mangonel', hp: 300, dmg: 16, range: 10, minRange: 2, speed: 0, cd: 5, bld: 20, sight: 11, cost: { gold: 150 }, h: 46, siege: 1, fixed: 1, tw: 1, w: 58 },
+  ballista:  { crew: 1, name: 'Ballista', hp: 300, dmg: 70, range: 16, minRange: 2, speed: 0, cd: 4, bld: 10, sight: 17, cost: { gold: 150 }, h: 46, siege: 1, fixed: 1, tw: 1, antiSiege: 1, w: 58 },
   ox:        { name: 'Ochse', hp: 80, dmg: 0, range: 0, speed: 1.35, cd: 9, bld: 0, sight: 0, h: 40, mounted: 1 },
   dog:       { name: 'Kampfhund', hp: 55, dmg: 10, range: 1.1, speed: 3.1, cd: .8, bld: 0, sight: 9, h: 22, dog: 1 },
 };
@@ -560,8 +560,9 @@ function lordVoice(team, key) {
 function maxHumans() { return (MAPS[CFG.map] || MAPS.oase).slots.length; }
 
 // ================================================================ images
-const SPRITES = ['stable', 'wheatfarm', 'mill', 'bakery', 'hopfarm', 'brewery', 'inn', 'garden', 'stocks', 'mercpost', 'ram', 'keep', 'stockpile', 'granary', 'armory', 'hovel', 'woodcutter', 'quarry', 'ironmine', 'orchard', 'hunter', 'market', 'fletcher', 'poleturner', 'blacksmith', 'church', 'barracks', 'wall', 'stairs', 'tower', 'gate', 'palm', 'rock', 'ironrock', 'shrub', 'dairy', 'siege', 'well', 'oilpot', 'catapult', 'cow', 'tunguild', 'siegetent', 'trebuchet', 'siegetower', 'mantlet', 'tanner', 'armourer', 'wheatfarm_0', 'wheatfarm_1', 'wheatfarm_2', 'hopfarm_0', 'hopfarm_1', 'hopfarm_2', 'orchard_0', 'orchard_1', 'orchard_2', 'gazelle_dead', 'cliff1', 'cliff2', 'cliff3', 'cliff4', 'gate_open', 'biggate', 'biggate_open', 'drawbridge', 'lowwall', 'lookout', 'greattower', 'brazier', 'apothecary', 'church2', 'cathedral', 'oxtether', 'mangonel', 'ballista', 'pitchrig', 'kennel', 'outpost', 'wall_stone', 'wall_top', 'rubble', 'tower_dmg', 'gate_dmg', 'greattower_dmg', 'dog_walk', 'dog_attack', 'kennel_empty', 'biggate_dmg', 'ui/ping_flag', 'ui/noworker', 'ram_up', 'siegetower_up', 'mantlet_up', 'catapult_up', 'maypole', 'bearplace', 'stage', 'tilt', 'wood_planks', 'cage', 'cage_open', 'wardog_run', 'wardog_attack', 'bear_dance', 'juggler_juggle', 'child_run', 'jester_walk', 'jester_trick', 'tunnel_pit', 'tunnel_bump', 'tunnel_closed'];
+const SPRITES = ['stable', 'wheatfarm', 'mill', 'bakery', 'hopfarm', 'brewery', 'inn', 'garden', 'stocks', 'mercpost', 'ram', 'keep', 'stockpile', 'granary', 'armory', 'hovel', 'woodcutter', 'quarry', 'ironmine', 'orchard', 'hunter', 'market', 'fletcher', 'poleturner', 'blacksmith', 'church', 'barracks', 'wall', 'stairs', 'tower', 'gate', 'palm', 'rock', 'ironrock', 'shrub', 'dairy', 'siege', 'well', 'oilpot', 'catapult', 'cow', 'tunguild', 'siegetent', 'trebuchet', 'siegetower', 'mantlet', 'tanner', 'armourer', 'wheatfarm_0', 'wheatfarm_1', 'wheatfarm_2', 'hopfarm_0', 'hopfarm_1', 'hopfarm_2', 'orchard_0', 'orchard_1', 'orchard_2', 'gazelle_dead', 'cliff1', 'cliff2', 'cliff3', 'cliff4', 'gate_open', 'biggate', 'biggate_open', 'drawbridge', 'lowwall', 'lookout', 'greattower', 'brazier', 'apothecary', 'church2', 'cathedral', 'oxtether', 'mangonel', 'ballista', 'pitchrig', 'kennel', 'outpost', 'wall_stone', 'wall_top', 'rubble', 'tower_dmg', 'gate_dmg', 'greattower_dmg', 'dog_walk', 'dog_attack', 'kennel_empty', 'biggate_dmg', 'ui/ping_flag', 'ui/noworker', 'ram_up', 'siegetower_up', 'mantlet_up', 'catapult_up', 'maypole', 'bearplace', 'stage', 'tilt', 'wood_planks', 'cage', 'cage_open', 'wardog_run', 'wardog_attack', 'bear_dance', 'juggler_juggle', 'child_run', 'jester_walk', 'jester_trick', 'tunnel_pit', 'tunnel_bump', 'tunnel_closed', ...['catapult', 'ram', 'siegetower', 'mantlet', 'trebuchet', 'ballista'].flatMap(t => [t + '_e', t + '_s', t + '_n']), 'trebuchet_up', 'ballista_up'];
 const ENGINES = ['catapult', 'trebuchet', 'ram', 'siegetower', 'mantlet'];
+const octOf = (sx, sy) => (Math.round(Math.atan2(sy, sx) / (Math.PI / 4)) + 8) % 8;   // screen direction in eight steps
 const ENGINE_UP = u => !!IMG[u.type + '_up'];   // engines with a rear view: driving away from the viewer shows their back
 const ANIMS = { engineer: ['walk_se', 'walk_ne', 'work_se'], tunneler: ['walk_se', 'walk_ne', 'work_se'], knight: ['walk_se', 'walk_ne', 'attack_se'], templar: ['walk_se', 'walk_ne', 'attack_se'], monk: ['walk_se', 'walk_ne', 'attack_se'], arabarcher: ['walk_se', 'walk_ne', 'attack_se'], slinger: ['walk_se', 'walk_ne', 'attack_se'], horsearcher: ['walk_se', 'walk_ne', 'attack_se'], saracen: ['walk_se', 'walk_ne', 'attack_se'], firethrower: ['walk_se', 'walk_ne', 'attack_se'], crossbowman: ['walk_se', 'walk_ne', 'attack_se', 'reload_se'], pikeman: ['walk_se', 'walk_ne', 'attack_se'], maceman: ['walk_se', 'walk_ne', 'attack_se'], desertwarrior: ['walk_se', 'walk_ne', 'attack_se'], firestarter: ['walk_se', 'walk_ne', 'attack_se'], assassin: ['walk_se', 'walk_ne', 'attack_se'], ladderman: ['walk_se', 'walk_ne'], peasant: ['walk_se', 'walk_ne', 'work_se'], archer: ['walk_se', 'walk_ne', 'attack_se'], spearman: ['walk_se', 'walk_ne', 'attack_se'], swordsman: ['walk_se', 'walk_ne', 'attack_se'], lord: ['walk_se', 'walk_ne', 'attack_se'] };
 const IMG = {}, SHEET = {}, FLATSRC = {};
@@ -1175,7 +1176,7 @@ function destroyBuilding(b, silent) {
   { const [bw, bh] = bWH(b); for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) if (G.occ[(b.y + j) * N + b.x + i] === b) G.occ[(b.y + j) * N + b.x + i] = null; }
   if (B[b.type].show) for (const u of G.units) if (u.watch === b.id) { u.watch = null; u.watchT = 0; }
   for (const w of b.workers) { w.job = null; w.st = 'idle'; w.path = null; }
-  for (const u of G.units.slice()) if (u.L === 1 && u.x >= b.x && u.x < b.x + b.s && u.y >= b.y && u.y < b.y + b.s) { u.L = 0; u.path = null; damage(u, 15); }
+  for (const u of G.units.slice()) if (u.L === 1 && u.x >= b.x && u.x < b.x + b.s && u.y >= b.y && u.y < b.y + b.s) { if (U[u.type].tw) { u.silent = true; killUnit(u); continue; } u.L = 0; u.path = null; damage(u, 15); }
   const c = bCenter(b);
   for (let i = 0; i < 6 + b.s * 4; i++) fxAdd({ type: 'dust', x: c.x + rnd(-b.s / 2, b.s / 2), y: c.y + rnd(-b.s / 2, b.s / 2), z: rnd(0, 1.5), life: rnd(.8, 1.8), r: rnd(6, 16) });
   fxAdd({ type: 'snd', name: 'collapse', x: c.x, y: c.y, v: .7 });
@@ -1524,6 +1525,7 @@ function moveAlong(u, dt) {
   const sdx = dx - dy, sdy = dx + dy;
   if (Math.abs(sdx) > .02) u.face = sdx > 0 ? 1 : -1;
   if (Math.abs(sdy) > .02) u.up = sdy < 0;
+  if (Math.abs(sdx) + Math.abs(sdy) > .03) u.oct = octOf(sdx, sdy / 2);
   u.anim += dt * 11 * U[u.type].speed / 1.6; u.moving = true;
   return 'moving';
 }
@@ -1618,7 +1620,7 @@ function attack(u, tgt) {
   if (u.cd > 0) return;
   u.cd = d.cd * rnd(.9, 1.1);
   const tc = tgt.kind === 'b' ? bCenter(tgt) : tgt.kind === 'g' ? { x: tgt.x + rnd(-.7, .7), y: tgt.y + rnd(-.7, .7) } : tgt;   // shooting at a spot scatters a little
-  u.face = (tc.x - tc.y) - (u.x - u.y) > 0 ? 1 : -1; u.up = ENGINE_UP(u) ? (tc.x + tc.y) - (u.x + u.y) < -.05 : false;   // engines turn their front to the target
+  u.face = (tc.x - tc.y) - (u.x - u.y) > 0 ? 1 : -1; u.up = ENGINE_UP(u) ? (tc.x + tc.y) - (u.x + u.y) < -.05 : false; u.oct = octOf((tc.x - tc.y) - (u.x - u.y), ((tc.x + tc.y) - (u.x + u.y)) / 2);   // engines turn their front to the target
   u.atkT = ATK_DUR;
   const dd = tgt.kind === 'b' ? distToB(u.x, u.y, tgt) : dist(u.x, u.y, tgt.x, tgt.y), mul = dmgMul(u.team);
   if (d.ladder) { if (tgt.kind === 'b' && WALK_Z[tgt.type] != null) placeLadder(u, tgt); return; }
@@ -1701,6 +1703,7 @@ function updateUnit(u, dt) {
     const o = G.occ[Math.floor(u.target.y) * N + Math.floor(u.target.x)];
     u.target = o && o.kind === 'b' && hostile(o.team, u.team) && u.ordered ? o : null;
   }
+  if (d.tw) { if (u.towerB == null && u.L === 1) { const o = G.occ[Math.floor(u.y) * N + Math.floor(u.x)]; if (o && o.kind === 'b' && o.type === 'greattower') u.towerB = o.id; } const tb = u.towerB != null && bById(u.towerB); if (tb) { u.x = tb.x + tb.s / 2; u.y = tb.y + tb.s / 2; u.path = null; } }   // a tower engine sits in the middle of its tower
   if (d.crew && (u.crew ?? d.crew) < d.crew) { u.target = null; u.path = null; u.st = 'idle'; return; }   // no crew: the engine stands still
   if (d.eng) { u.working = false; if (u.task && engTask(u, dt)) return; }
   if (d.tunnel && tunnelTick(u, dt)) return;
@@ -2906,7 +2909,7 @@ const CMD_SCHEMA = {
   demolishMany: { ids: 'ids' }, persona: { v: 'str' }, taunt: { v: 'str' }, ground: { ids: 'ids', x: 'num', y: 'num' }, tdig: { ids: 'ids', x: 'tile', y: 'tile' }, show: { id: 'int' }, ping: { x: 'num', y: 'num' }, tribute: { to: 'int', r: 'res', n: 'amt' }, pact: { to: 'int', min: 'int' },
   repair: { id: 'int' }, disband: { ids: 'ids' }, towall: { ids: 'ids' },
   gift: { to: 'int', r: 'res', n: 'amt' }, ask: { to: 'int', r: 'res', n: 'amt' }, askans: { id: 'int', v: 'bool' },
-  gate: { id: 'int', v: 'bool' }, bridge: { id: 'int', v: 'bool' }, towereng: { id: 'int', eng: 'utype' },
+  gate: { id: 'int', v: 'bool' }, bridge: { id: 'int', v: 'bool' }, towereng: { id: 'int', eng: 'utype' }, towerengdel: { id: 'int' },
   tent: { eng: 'utype', x: 'tile', y: 'tile', ids: 'ids?' }, totent: { ids: 'ids', id: 'int' }, man: { ids: 'ids', id: 'int' }, unman: { ids: 'ids' },
 };
 function validateCmd(team, c) {
@@ -3111,8 +3114,16 @@ function execRaw(team, c) {
       const b = bById(c.id); if (!b || b.type !== 'greattower' || b.built < 1 || !TOWER_ENG.includes(c.eng)) return reject(team, 'Nur auf einem fertigen Großen Turm.', 1);
       if (G.units.some(u => U[u.type].tw && u.team === team && u.L === 1 && u.x >= b.x && u.x < b.x + b.s && u.y >= b.y && u.y < b.y + b.s)) return reject(team, 'Auf diesem Turm steht schon ein Geschütz.', 1);
       const cost = U[c.eng].cost; if (!affordable(cost, res)) return reject(team, 'Nicht genug Gold: ' + costStr(cost), 1, 'adv_gold', 8);
-      pay(cost, res); const u = spawnOnTop(b, c.eng, b.x + 1, b.y + 1); u.crew = 0; u.home = null; tm.stats.built++;
+      pay(cost, res); const u = spawnOnTop(b, c.eng, b.x + 1, b.y + 1); u.x = b.x + b.s / 2; u.y = b.y + b.s / 2; u.towerB = b.id; u.crew = 0; u.home = null; tm.stats.built++;
       notify(team, U[c.eng].name + ' steht auf dem Turm – wähle einen Ingenieur und klicke auf das Geschütz, damit er es bedient.', 0, 'sg_unmanned', 3);
+      break;
+    }
+    case 'towerengdel': {   // take the engine down again: half the gold back, its engineer climbs off
+      const u = G.units.find(v => v.id === c.id && v.team === team && U[v.type].tw && !v.dead); if (!u) return reject(team, 'Kein Turmgeschütz.', 1);
+      res.gold += Math.floor((U[u.type].cost.gold || 0) / 2);
+      const tb = u.towerB != null && bById(u.towerB); for (let i = 0; i < (u.crew || 0); i++) { const e = tb ? spawnOnTop(tb, 'engineer') : spawnUnit('engineer', team, u.x, u.y); guard(e); }
+      u.silent = true; killUnit(u); if (G.selUnits) G.selUnits = G.selUnits.filter(v => v !== u);
+      fxAdd({ type: 'snd', name: 'build', x: u.x, y: u.y, team, v: .7 }); if (tm.human) notify(team, U[u.type].name + ' abgebaut – die Hälfte des Goldes ist zurück.', 0, null, 3);
       break;
     }
     case 'product': { const b = bById(c.id); if (b && b.team === team && PRODUCTS[b.type] && PRODUCTS[b.type][c.v]) b.product = c.v; break; }
@@ -4305,7 +4316,7 @@ function snapFor(c, s) {   // the first picture complete, afterwards only the ch
   d.tmd = deltaTm(c.dTm, s.tm);
   return JSON.stringify(d).slice(1);
 }
-const PROTO = 17;
+const PROTO = 18;
 function takeSnapshot(d) {
   if (d.seq != null && d.seq <= (NET.lastSeq ?? -1)) return;               // stale or duplicate
   if (!G.gotFull && !(d.b && d.tr)) return;                                // wait for the first complete snapshot
@@ -4315,7 +4326,7 @@ function takeSnapshot(d) {
 }
 function encodeSnap(full, trees = full) {
   const s = { t: 's', time: G.t, rt: Math.round(performance.now()), sp: G.speed, seq: (NET.seq = (NET.seq || 0) + 1), mid: NET.matchId, wait: G.netWait ? 1 : 0 };
-  s.u = G.units.map(u => [u.id, UTYPES.indexOf(u.type), u.team, Math.round(u.x * 100), Math.round(u.y * 100), Math.round(u.z * 100), Math.ceil(u.hp), (u.up ? 1 : 0) | (u.moving ? 2 : 0) | (u.working ? 4 : 0) | (u.sick > 0 ? 8 : 0) | (u.face < 0 ? 16 : 0), u.L, u.carry ? RES.indexOf(u.carry) : -1, Math.round(Math.max(0, u.atkT) * 100), u.maxhp, u.ammo === 'stone' ? 0 : Object.keys(AMMO).indexOf(u.ammo), ['aggr', 'def', 'hold'].indexOf(u.stance || 'def'), u.shots ?? 20, u.crew ?? -1, u.under ? 1 : 0]);
+  s.u = G.units.map(u => [u.id, UTYPES.indexOf(u.type), u.team, Math.round(u.x * 100), Math.round(u.y * 100), Math.round(u.z * 100), Math.ceil(u.hp), (u.up ? 1 : 0) | (u.moving ? 2 : 0) | (u.working ? 4 : 0) | (u.sick > 0 ? 8 : 0) | (u.face < 0 ? 16 : 0), u.L, u.carry ? RES.indexOf(u.carry) : -1, Math.round(Math.max(0, u.atkT) * 100), u.maxhp, u.ammo === 'stone' ? 0 : Object.keys(AMMO).indexOf(u.ammo), ['aggr', 'def', 'hold'].indexOf(u.stance || 'def'), u.shots ?? 20, u.crew ?? -1, u.under ? 1 : 0, u.oct ?? -1]);
   if (full) {
     s.b = G.buildings.map(b => [b.id, BTYPES.indexOf(b.type), b.team, b.x, b.y, Math.ceil(b.hp), Math.round(b.built * 100) / 100, b.burn > 0 ? 1 : 0, b.nWorkers ?? b.workers.length, b.warn || '', b.product || '', b.prog || 0, b.eng || '', b.need || 0, Math.round((b.grow || 0) * 100) / 100, (b.lock ? 1 : 0) | (b.up ? 2 : 0) | (b.open ? 4 : 0) | (b.rot ? 8 : 0), b.pile || 0, b.pileR === 'iron' ? 1 : 0, b.on || 0, b.showS >= 0 ? Math.round(b.showS * 100) / 100 : -1, b.showV || 0, b.dogs ?? -1]);
   }
@@ -4454,7 +4465,7 @@ function applySnapshot(s) {
     if (!u) { u = { kind: 'u', id: a[0], anim: Math.random() * 8, x: a[3] / 100, y: a[4] / 100, z: a[5] / 100, face: a[7] & 16 ? -1 : 1 }; G.umap.set(a[0], u); }
     const prevHp = u.hp;
     histPush(u, rt, a[3] / 100, a[4] / 100, a[5] / 100, a[7] & 16 ? -1 : 1);
-    Object.assign(u, { type: UTYPES[a[1]], team: a[2], hp: a[6], up: !!(a[7] & 1), moving: !!(a[7] & 2), working: !!(a[7] & 4), sick: a[7] & 8 ? 1 : 0, L: a[8], carry: a[9] >= 0 ? RES[a[9]] : null, atkT: a[10] / 100, maxhp: a[11], ammo: Object.keys(AMMO)[a[12]] || 'stone', stance: ['aggr', 'def', 'hold'][a[13]] || 'def', shots: a[14], crew: a[15] >= 0 ? a[15] : undefined, under: !!a[16] });
+    Object.assign(u, { type: UTYPES[a[1]], team: a[2], hp: a[6], up: !!(a[7] & 1), moving: !!(a[7] & 2), working: !!(a[7] & 4), sick: a[7] & 8 ? 1 : 0, L: a[8], carry: a[9] >= 0 ? RES[a[9]] : null, atkT: a[10] / 100, maxhp: a[11], ammo: Object.keys(AMMO)[a[12]] || 'stone', stance: ['aggr', 'def', 'hold'][a[13]] || 'def', shots: a[14], crew: a[15] >= 0 ? a[15] : undefined, under: !!a[16], oct: a[17] >= 0 ? a[17] : undefined });
     if (prevHp != null && u.hp < prevHp) u.flash = .15;
     seen.add(a[0]);
   }
@@ -5457,6 +5468,13 @@ function drawDog(u, p, z) {   // a lean desert hound: painted animation if prese
   ctx.fillStyle = myTeamCol(u.team); ctx.fillRect(4, -10.5 + run * .4, 2, 3);
   ctx.restore();
 }
+const ENG_INV = { mantlet: 1, trebuchet_e: 1, trebuchet_up: 1 };   // pictures drawn facing the other way round
+const ENG_VIEW = [['_e', 0], ['', 0], ['_s', 0], ['', 1], ['_e', 1], ['_up', 1], ['_n', 0], ['_up', 0]];   // per screen direction: picture and mirror
+function engineView(u) {   // eight directions; the old four (front/back, mirrored) when a picture is missing
+  const t = u.type, o = u.oct;
+  if (o != null && t !== 'mangonel') { const [sfx, fl] = ENG_VIEW[o], nm = t + sfx; if (IMG[nm]) return [nm, !fl !== !ENG_INV[nm]]; }
+  const bk = u.up && IMG[t + '_up'], nm = bk ? t + '_up' : t; return [nm, (u.face < 0) !== !!ENG_INV[nm]];
+}
 function drawUnit(u) {
   if (u.under || u.inKeep > 0) return;
   if ((u.sink > 0 || u.working) && u.pitX != null && !u._sk) {   // going down into the pit: back edge under him, front lip over his legs
@@ -5465,7 +5483,8 @@ function drawUnit(u) {
     if (t) drawPitFront(t, cam.z, t.ph === 'open' ? clamp(t.t / TUN.open, 0, 1) : 1); return;
   }
   if (u.inGate && G.buildings.includes(u.inGate) && FLK < .5) { const g0 = u.inGate; u.inGate = null; ctx.save(); gateClip(g0); drawUnit(u); ctx.restore(); u.inGate = g0; return; }
-  const z = cam.z * US, p = toScreen(u.x, u.y, u.z * FL()), d = U[u.type];
+  const onGT = u.L === 1 && (G.occ[Math.floor(u.y) * N + Math.floor(u.x)] || {}).type === 'greattower';   // the painted platform of the great tower lies a little lower than its walking height
+  const z = cam.z * US, p = toScreen(u.x, u.y, (u.z - (onGT ? .8 : 0)) * FL()), d = U[u.type];
   const sel = G.selUnits.includes(u) || G.selPeasant === u, hov = G.hoverObj === u, box = !sel && inDragBox(u, p), rk = d.crew ? d.w / 60 : 1;
   if (sel) selRing(p.x, p.y, 11 * z * rk, 5.5 * z * rk, '#f6df8e', 'rgba(30,16,4,.7)');
   else if (box || (hov && u.team === ME)) selRing(p.x, p.y, 11 * z * rk, 5.5 * z * rk, 'rgba(255,245,210,.75)', 'rgba(30,16,4,.35)');
@@ -5481,8 +5500,8 @@ function drawUnit(u) {
   if (d.crew) {
     const ph = u.atkT > 0 ? Math.sin((1 - u.atkT / ATK_DUR) * Math.PI) : 0, kick = ph * 4 * z, push = d.ram ? ph * 6 * z * u.face : 0;
     const rock = u.moving ? Math.sin(G.t * 9 + u.id) * 1.2 * z : 0;
-    { const bk = u.up && IMG[u.type + '_up'] && IMG[u.type], nm = bk ? u.type + '_up' : u.type, wk = bk ? (IMG[nm].width / IMG[nm].height) / (IMG[u.type].width / IMG[u.type].height) : 1;   // rear view at the same height
-      drawImg(nm, p.x + push, p.y + 4 * z - (d.siege ? kick : 0) + rock - (d.ram && u.up ? ph * 3 * z : 0), d.w * z * wk, 1, 1, u.face < 0); }
+    { const [nm, flip] = engineView(u), wk = IMG[nm] && IMG[u.type] ? (IMG[nm].width / IMG[nm].height) / (IMG[u.type].width / IMG[u.type].height) : 1;   // every view at the same height
+      drawImg(nm, p.x + push, p.y + 4 * z - (d.siege ? kick : 0) + rock - (d.ram && u.up ? ph * 3 * z : 0), d.w * z * wk, 1, 1, flip); }
     ctx.fillStyle = myTeamCol(u.team); ctx.fillRect(p.x - 4 * z, p.y - hgt + 6 * z, 8 * z, 5 * z);
     const cr = u.crew ?? d.crew;
     if (cr < d.crew && !hostile(u.team, ME)) bubble(p.x, p.y - hgt - 10 * z, 'Unbemannt ' + cr + ' / ' + d.crew);
@@ -5971,7 +5990,7 @@ function extraPanel(b) {
   if (b.type === 'drawbridge') return `<div class="row"><b>Zugbrücke:</b><button class="btn ${!b.up ? 'on' : ''}" onclick="bridgeUI(false)">Herablassen</button><button class="btn ${b.up ? 'on' : ''}" onclick="bridgeUI(true)">Hochziehen</button></div><div class="m">${b.up ? 'Hochgezogen: niemand kommt über den Graben.' : 'Unten: auch der Feind kann hinüber!'}</div>`;
   if (b.type === 'greattower') {
     const eng = G.units.find(u => U[u.type].tw && u.team === ME && u.L === 1 && u.x >= b.x && u.x < b.x + b.s && u.y >= b.y && u.y < b.y + b.s);
-    if (eng) return `<div class="m">Auf dem Turm: <b>${U[eng.type].name}</b> – ${(eng.crew ?? 1) >= 1 ? 'bemannt' : 'unbemannt (Ingenieur wählen, dann aufs Geschütz klicken)'}</div>`;
+    if (eng) return `<div class="m">Auf dem Turm: <b>${U[eng.type].name}</b> – ${(eng.crew ?? 1) >= 1 ? 'bemannt' : 'unbemannt (Ingenieur wählen, dann aufs Geschütz klicken)'} · Bogenschützen können weiterhin auf den Turm.</div><div class="row"><button class="btn" onclick="issue({k:'towerengdel',id:${eng.id}});setTimeout(refreshInfo,150)">Geschütz abbauen (½ Gold zurück)</button></div>`;
     return `<div style="margin-top:4px"><b>Turmgeschütz aufstellen</b><div class="unitrow" style="margin-top:3px">${TOWER_ENG.map(t => `<div class="uchip rec" style="${affordable(U[t].cost, res) && b.built >= 1 ? '' : 'opacity:.45'}" onclick="towerEngUI('${t}')"><img src="assets/${t}.png" alt=""><b>${U[t].name}</b><span class="m">${U[t].cost.gold} Gold · ${t === 'ballista' ? 'gegen Belagerungsgeräte, weit' : 'Steinhagel gegen Truppen'}</span></div>`).join('')}</div></div>`;
   }
   if (['church', 'church2', 'cathedral'].includes(b.type)) { const R = religionOf(ME), nxt = b.type === 'church' ? 'church2' : b.type === 'church2' ? 'cathedral' : null; return `<div class="m">Religion: <b>${Math.round(R.cov * 100)}%</b> des Volkes gesegnet · Beliebtheit <b>+${R.bonus}</b>${nxt ? ` · nächste Stufe: ${B[nxt].name} (${costStr(B[nxt].cost)})` : ' · höchste Stufe erreicht'}</div>${recruitRow(['monk'], b)}`; }
@@ -6106,9 +6125,10 @@ function updateInfo() {
     const engs = sel.filter(u => U[u.type].crew), crewTxt = engs.map(u => (u.crew ?? U[u.type].crew) + '/' + U[u.type].crew).join(' ');
     key = 'u' + JSON.stringify(c) + input.mode + onWall + (cats[0] ? cats[0].ammo + res.cows + res.stone + cats.map(u => u.shots).join() : '') + stance + crewTxt + (c.engineer ? Math.floor(res.gold / 5) : '');
     const engRow = c.engineer ? `<div style="margin-top:4px"><b>Belagerungsgerät errichten</b> <span class="m">(Zelt aufstellen – die Ingenieure bauen es und steigen danach ein)</span><div class="unitrow" style="margin-top:3px;gap:3px">${ENGINES.map(t => `<div class="uchip" style="width:66px;cursor:pointer;${affordable(U[t].cost, res) ? '' : 'opacity:.45'}" onclick="tentUI('${t}')" title="${U[t].name}: ${costStr(U[t].cost)}, ${U[t].crew} Ingenieur${U[t].crew > 1 ? 'e' : ''}"><img src="assets/${t}.png" alt="" style="height:30px"><b style="font-size:10px;line-height:1.05;text-align:center">${U[t].name}</b><span class="m" style="font-size:10px">${U[t].cost.gold}g · ${U[t].crew}×</span></div>`).join('')}</div></div>` : '';
+    const twSel = sel.filter(u => U[u.type].tw && u.team === ME), twRow = twSel.length ? `<div class="row"><button class="btn" onclick="for(const u of G.selUnits.filter(v=>U[v.type].tw&&v.team===ME))issue({k:'towerengdel',id:u.id});setTimeout(refreshInfo,150)">Geschütz abbauen (½ Gold zurück)</button></div>` : '';
     const crewRow = engs.length ? `<div class="row"><b>Besatzung:</b> ${engs.map(u => { const cr = u.crew ?? U[u.type].crew; return `<span class="${cr < U[u.type].crew ? 'neg' : ''}">${U[u.type].name} ${cr}/${U[u.type].crew}</span>`; }).join(' · ')}<button class="btn" ${engs.some(u => (u.crew ?? U[u.type].crew) > 0) ? '' : 'disabled'} onclick="issue({k:'unman',ids:G.selUnits.map(u=>u.id)});setTimeout(refreshInfo,150)">Besatzung aussteigen</button></div>` : '';
     html = `<h3>${sel.length} Einheit${sel.length > 1 ? 'en' : ''}</h3>${c.engineer ? engRow : ''}<div class="unitrow">` + Object.entries(c).map(([t, n]) => `<div class="uchip sel" onclick="selTypeUI('${t}',event)" title="${Object.keys(c).length > 1 ? 'Klick: nur ' + U[t].name + ' auswählen · Shift+Klick: abwählen' : U[t].name}"><img src="${unitImg(t)}" alt="" onerror="this.style.display='none'"><span><b>${n}×</b> ${U[t].name}</span></div>`).join('') +
-      `</div>${crewRow}${cats.length ? `<div class="row"><b>Geschosse:</b> ${cats.reduce((a, u) => a + (u.shots ?? 20), 0)} / ${cats.length * 20}<button class="btn" ${res.stone >= 10 && cats.some(u => (u.shots ?? 20) < 20) ? '' : 'disabled'} onclick="issue({k:'reload',ids:G.selUnits.map(u=>u.id)});setTimeout(refreshInfo,150)">Nachladen (10 Stein je Gerät)</button></div>` : ''}${cats.length ? `<div class="row"><b>Munition:</b>${Object.entries(AMMO).map(([k, n]) => `<button class="btn ${cats[0].ammo === k ? 'on' : ''}" onclick="ammoUI('${k}')">${n}${k === 'cow' ? ' (' + res.cows + ')' : ''}</button>`).join('')}</div>` : ''}
+      `</div>${crewRow}${twRow}${cats.length ? `<div class="row"><b>Geschosse:</b> ${cats.reduce((a, u) => a + (u.shots ?? 20), 0)} / ${cats.length * 20}<button class="btn" ${res.stone >= 10 && cats.some(u => (u.shots ?? 20) < 20) ? '' : 'disabled'} onclick="issue({k:'reload',ids:G.selUnits.map(u=>u.id)});setTimeout(refreshInfo,150)">Nachladen (10 Stein je Gerät)</button></div>` : ''}${cats.length ? `<div class="row"><b>Munition:</b>${Object.entries(AMMO).map(([k, n]) => `<button class="btn ${cats[0].ammo === k ? 'on' : ''}" onclick="ammoUI('${k}')">${n}${k === 'cow' ? ' (' + res.cows + ')' : ''}</button>`).join('')}</div>` : ''}
       <div class="cmdbar">${[['hold', 'st_hold', 'Stellung halten – bleiben stehen, schießen nur in Reichweite'], ['def', 'st_def', 'Verteidigen – greifen Feinde in der Nähe an und kehren zurück'], ['aggr', 'st_aggr', 'Angriffslustig – verfolgen jeden Feind in Sichtweite']].map(([k, ic, tt]) => `<button class="ibtn ${stance === k ? 'on' : ''}" onclick="stanceUI('${k}')" title="${tt}"><img src="assets/ui/${ic}.png" alt=""></button>`).join('')}<i class="sep"></i>${sel.length > 1 ? `<span class="forms">${Object.entries(FORMS).map(([k, n]) => `<button class="btn sm fbtn ${(G.form || 'clump') === k ? 'on' : ''}" onclick="formUI('${k}')" title="${{ clump: 'Haufen – alle eng um den Zielpunkt', line: 'Reihe – eine breite Linie quer zur Marschrichtung', wall: 'Schildwall – dichter Block, Nahkämpfer vorn, Schützen dahinter; im Stand −30 % Pfeilschaden', loose: 'Locker – weit auseinander, im Stand −15 % Pfeilschaden' }[k]}"><img src="assets/ui/form_${k}.png" alt="" onerror="this.remove()">${n}</button>`).join('')}</span><i class="sep"></i>` : ''}
         <button class="ibtn" onclick="stopUI()" title="Anhalten (X)"><img src="assets/ui/cmd_stop.png" alt=""></button><button class="ibtn ${input.mode === 'amove' ? 'on' : ''}" onclick="input.mode='amove';refreshInfo()" title="Angriffsbewegung (T) – greifen unterwegs alles an"><img src="assets/ui/cmd_amove.png" alt=""></button>${c.tunneler ? `<button class="ibtn ${input.mode === 'tdig' ? 'on' : ''}" onclick="input.mode='tdig';refreshInfo()" title="Graben – Wähle die Stelle, an der der Tunnel beginnen soll."><img src="assets/ui/cmd_dig.png" alt="" onerror="this.src='assets/ui/cur_dig.png'"></button>` : ''}${sel.some(canShootGround) ? `<button class="ibtn ${input.mode === 'ground' ? 'on' : ''}" onclick="input.mode='ground';refreshInfo()" title="Stelle beschießen (A) – Schützen und Geräte schießen auf einen frei gewählten Punkt, bis Ihr einen neuen Befehl gebt"><img src="assets/ui/cmd_ground.png" alt="" onerror="this.replaceWith('◎')"></button>` : ''}<button class="ibtn" ${sel.some(u => u.type !== 'lord' && !U[u.type].crew) ? '' : 'disabled'} onclick="disbandUI()" title="Auflösen – werden wieder Bauern, Waffen zurück in die Waffenkammer"><img src="assets/ui/cmd_disband.png" alt=""></button>${sel.some(u => u.type === 'lord') ? '<button class="btn" onclick="openHall()">Bergfried (K)</button>' : ''}</div>
       <div class="m">Haltung: <b>${{ hold: 'Stellung halten', def: 'Verteidigen', aggr: 'Angriffslustig' }[stance]}</b></div>
@@ -6541,7 +6561,7 @@ cv.addEventListener('mousedown', e => {
   if (input.mode === 'ground') { const w = toWorld(e.clientX, e.clientY), ids = G.selUnits.filter(u => u.team === ME && canShootGround(u)).map(u => u.id); if (ids.length) { issue({ k: 'ground', ids, x: w.x, y: w.y }); G.fx.push({ type: 'mark', x: w.x, y: w.y, t: 0, life: .7, col: '#ff6a4a' }); say('sol_yes1', 2); click(560); } input.mode = null; refreshInfo(); return; }
   if (input.mode === 'amove') { sendOrder(e.clientX, e.clientY, true); input.mode = null; return; }
   if (input.mode && input.mode.startsWith('tac:')) { tacClick(e.clientX, e.clientY); return; }
-  if (input.mode === 'demolish') { input.demStart = { ...input.hover }; return; }   // click: one building; drag: everything in the box
+  if (input.mode === 'demolish') { const eu = G.hoverObj && G.hoverObj.kind === 'u' && G.hoverObj.team === ME && U[G.hoverObj.type].tw ? G.hoverObj : null; if (eu) { issue({ k: 'towerengdel', id: eu.id }); click(400); return; } input.demStart = { ...input.hover }; return; }   // click: one building; drag: everything in the box
   if (G.build) {
     if (LINE_TYPES.includes(G.build)) { input.wallStart = { ...input.hover }; return; }
     const bo = buildOrigin(G.build), why = canPlace(G.build, bo.x, bo.y, ME, G.buildRot & 1);
