@@ -117,7 +117,8 @@ const B = {
   well:       { name: 'Brunnen', s: 1, hp: 200, cost: { wood: 10 }, workers: 1, desc: 'Ein Wasserträger eilt mit Eimern zu jedem Brand im Umkreis von 16 Feldern und löscht ihn.', k: 0.62 },
   barracks:   { name: 'Kaserne', s: 3, hp: 500, cost: { stone: 15 }, desc: 'Rekrutiert Soldaten aus freien Bauern und Waffen. Rechtsklick (Kaserne gewählt) setzt den Sammelpunkt.', k: 1.0 },
   siege:      { name: 'Ingenieursgilde', s: 3, hp: 400, cost: { wood: 10, gold: 100 }, desc: 'Bildet Ingenieure aus (30 Gold + 1 Bauer). Ingenieure errichten Belagerungszelte im Feld, bauen darin Katapulte, Triboke, Rammböcke, Belagerungstürme und Schutzschilde – und bemannen sie.', k: 0.84, wood: 1 },
-  tunguild:   { name: 'Tunnelgräbergilde', s: 3, hp: 300, cost: { wood: 10, gold: 100 }, desc: 'Bildet Tunnelgräber aus (30 Gold + 1 Bauer). Sie graben unter feindliche Mauern und Türme und bringen sie zum Einsturz – nicht unter Wasser oder Burggräben.', k: 0.95, wood: 1 },
+  tunguild:   { name: 'Tunnelgräbergilde', s: 3, hp: 300, cost: { wood: 10, gold: 100 }, desc: 'Bildet Tunnelgräber aus (30 Gold + 1 Bauer). Tunnelgräber wählen, „Graben“ drücken und den Startpunkt anklicken – unter der Erde suchen sie selbst die nächste feindliche Mauer, das Torhaus oder einen kleinen Turm. Nicht unter Wasser, Burggraben oder große Türme.', k: 0.95, wood: 1 },
+  tunnelpit:  { name: 'Tunneleingang', s: 1, hp: 90, cost: {}, flat: 'tunnel', desc: 'Hier gräbt sich ein Tunnelgräber unter die Erde. Wird der Eingang zerstört, ist der Tunnelgräber verloren.', k: 1 },
   siegetent:  { name: 'Belagerungszelt', s: 2, hp: 160, cost: {}, desc: 'Hier bauen Ingenieure ein Belagerungsgerät zusammen.', k: 1.05, wood: 1, nomenu: 1 },
   oilpot:     { name: 'Ölkessel', s: 1, hp: 250, cost: { iron: 5, gold: 60 }, desc: 'Gießt brennendes Öl auf Feinde, die sich auf 3 Felder nähern. Neben Mauern setzen.', k: 0.66 },
   wall:       { name: 'Mauer', s: 1, hp: 800, cost: { stone: 1 }, desc: 'Ziehen für eine Linie, mit Shift als Rechteck. Soldaten können darauf stehen.', k: 1.25 },
@@ -559,7 +560,7 @@ function lordVoice(team, key) {
 function maxHumans() { return (MAPS[CFG.map] || MAPS.oase).slots.length; }
 
 // ================================================================ images
-const SPRITES = ['stable', 'wheatfarm', 'mill', 'bakery', 'hopfarm', 'brewery', 'inn', 'garden', 'stocks', 'mercpost', 'ram', 'keep', 'stockpile', 'granary', 'armory', 'hovel', 'woodcutter', 'quarry', 'ironmine', 'orchard', 'hunter', 'market', 'fletcher', 'poleturner', 'blacksmith', 'church', 'barracks', 'wall', 'stairs', 'tower', 'gate', 'palm', 'rock', 'ironrock', 'shrub', 'dairy', 'siege', 'well', 'oilpot', 'catapult', 'cow', 'tunguild', 'siegetent', 'trebuchet', 'siegetower', 'mantlet', 'tanner', 'armourer', 'wheatfarm_0', 'wheatfarm_1', 'wheatfarm_2', 'hopfarm_0', 'hopfarm_1', 'hopfarm_2', 'orchard_0', 'orchard_1', 'orchard_2', 'gazelle_dead', 'cliff1', 'cliff2', 'cliff3', 'cliff4', 'gate_open', 'biggate', 'biggate_open', 'drawbridge', 'lowwall', 'lookout', 'greattower', 'brazier', 'apothecary', 'church2', 'cathedral', 'oxtether', 'mangonel', 'ballista', 'pitchrig', 'kennel', 'outpost', 'wall_stone', 'wall_top', 'rubble', 'tower_dmg', 'gate_dmg', 'greattower_dmg', 'dog_walk', 'dog_attack', 'kennel_empty', 'biggate_dmg', 'ui/ping_flag', 'ui/noworker', 'ram_up', 'siegetower_up', 'mantlet_up', 'catapult_up', 'maypole', 'bearplace', 'stage', 'tilt', 'wood_planks', 'cage', 'cage_open', 'wardog_run', 'wardog_attack', 'bear_dance', 'juggler_juggle', 'child_run', 'jester_walk', 'jester_trick'];
+const SPRITES = ['stable', 'wheatfarm', 'mill', 'bakery', 'hopfarm', 'brewery', 'inn', 'garden', 'stocks', 'mercpost', 'ram', 'keep', 'stockpile', 'granary', 'armory', 'hovel', 'woodcutter', 'quarry', 'ironmine', 'orchard', 'hunter', 'market', 'fletcher', 'poleturner', 'blacksmith', 'church', 'barracks', 'wall', 'stairs', 'tower', 'gate', 'palm', 'rock', 'ironrock', 'shrub', 'dairy', 'siege', 'well', 'oilpot', 'catapult', 'cow', 'tunguild', 'siegetent', 'trebuchet', 'siegetower', 'mantlet', 'tanner', 'armourer', 'wheatfarm_0', 'wheatfarm_1', 'wheatfarm_2', 'hopfarm_0', 'hopfarm_1', 'hopfarm_2', 'orchard_0', 'orchard_1', 'orchard_2', 'gazelle_dead', 'cliff1', 'cliff2', 'cliff3', 'cliff4', 'gate_open', 'biggate', 'biggate_open', 'drawbridge', 'lowwall', 'lookout', 'greattower', 'brazier', 'apothecary', 'church2', 'cathedral', 'oxtether', 'mangonel', 'ballista', 'pitchrig', 'kennel', 'outpost', 'wall_stone', 'wall_top', 'rubble', 'tower_dmg', 'gate_dmg', 'greattower_dmg', 'dog_walk', 'dog_attack', 'kennel_empty', 'biggate_dmg', 'ui/ping_flag', 'ui/noworker', 'ram_up', 'siegetower_up', 'mantlet_up', 'catapult_up', 'maypole', 'bearplace', 'stage', 'tilt', 'wood_planks', 'cage', 'cage_open', 'wardog_run', 'wardog_attack', 'bear_dance', 'juggler_juggle', 'child_run', 'jester_walk', 'jester_trick', 'tunnel_pit', 'tunnel_bump', 'tunnel_closed'];
 const ENGINES = ['catapult', 'trebuchet', 'ram', 'siegetower', 'mantlet'];
 const ENGINE_UP = u => !!IMG[u.type + '_up'];   // engines with a rear view: driving away from the viewer shows their back
 const ANIMS = { engineer: ['walk_se', 'walk_ne', 'work_se'], tunneler: ['walk_se', 'walk_ne', 'work_se'], knight: ['walk_se', 'walk_ne', 'attack_se'], templar: ['walk_se', 'walk_ne', 'attack_se'], monk: ['walk_se', 'walk_ne', 'attack_se'], arabarcher: ['walk_se', 'walk_ne', 'attack_se'], slinger: ['walk_se', 'walk_ne', 'attack_se'], horsearcher: ['walk_se', 'walk_ne', 'attack_se'], saracen: ['walk_se', 'walk_ne', 'attack_se'], firethrower: ['walk_se', 'walk_ne', 'attack_se'], crossbowman: ['walk_se', 'walk_ne', 'attack_se', 'reload_se'], pikeman: ['walk_se', 'walk_ne', 'attack_se'], maceman: ['walk_se', 'walk_ne', 'attack_se'], desertwarrior: ['walk_se', 'walk_ne', 'attack_se'], firestarter: ['walk_se', 'walk_ne', 'attack_se'], assassin: ['walk_se', 'walk_ne', 'attack_se'], ladderman: ['walk_se', 'walk_ne'], peasant: ['walk_se', 'walk_ne', 'work_se'], archer: ['walk_se', 'walk_ne', 'attack_se'], spearman: ['walk_se', 'walk_ne', 'attack_se'], swordsman: ['walk_se', 'walk_ne', 'attack_se'], lord: ['walk_se', 'walk_ne', 'attack_se'] };
@@ -659,6 +660,7 @@ function pumpVoice() {
 let sfxCount = 0;
 function sfx(name, x, y, vol = 1) {
   if (!AUD.started || sfxCount > 6) return;
+  if (name[0] === '@') { let v = AUD.vol.sfx * vol; if (x != null) { const p = toScreen(x, y); if (p.x < -80 || p.x > W + 80 || p.y < -80 || p.y > H + 80) return; v *= clamp(cam.z, .5, 1.2); } const L = TSND[name.slice(1)]; if (L && L.length) { const f = L[Math.random() * L.length | 0]; return sfx(f, x, y, vol * (TGAIN[f] || 1)); } return procSnd(name.slice(1), v); }   // tunnel sounds: recorded ones if present, else made on the spot; hidden movement stays silent
   let v = AUD.vol.sfx * vol;
   if (x != null) { const p = toScreen(x, y); const off = Math.max(0, Math.hypot(p.x - W / 2, p.y - H / 2) - Math.max(W, H) * .4); v *= Math.max(0, 1 - off / 600) * clamp(cam.z, .5, 1.2); }
   if (v < .03) return;
@@ -668,7 +670,7 @@ function sfx(name, x, y, vol = 1) {
       if (sfxCount > 10) return;
       try {
         const src = actx.createBufferSource(), g = actx.createGain(), t = actx.currentTime;
-        src.buffer = b; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(clamp(v, 0, 1), t + .006);
+        src.buffer = b; src.playbackRate.value = .94 + Math.random() * .12; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(clamp(v, 0, 6), t + .006);
         src.connect(g).connect(sfxOut()); sfxCount++; src.onended = () => sfxCount--; src.start(t); return;
       } catch (e) { }
     } else if (!SFXL[name]) { SFXL[name] = 1; fetch(`assets/audio/${name}.mp3`).then(r => r.arrayBuffer()).then(x => actx.decodeAudioData(x)).then(buf => { SFXB[name] = buf; }).catch(() => { }); }
@@ -678,6 +680,8 @@ function sfx(name, x, y, vol = 1) {
   a.onended = a.onerror = fin; a.play().catch(fin);
 }
 let actx = null, sfxBus = null;
+const TSND = { scrape: ['tun_scrape'], drop: ['tun_drop'], descend: ['tun_descend'], under: ['tun_under'], shift: ['tun_shift'], close: ['tun_close'], crack: ['tun_crack'], debris: ['tun_debris'] };   // tunnel sounds (Higgsfield recordings)
+const TGAIN = { tun_scrape: 5, tun_drop: 2.2, tun_descend: 10, tun_under: 3, tun_shift: 6, tun_close: .8, tun_crack: 2.5, tun_debris: 4.5 };   // evens out the recording levels
 const SFXB = {}, SFXL = {};
 function sfxOut() {   // one soft limiter in front of the speakers
   if (!sfxBus) { const c = actx.createDynamicsCompressor(); c.threshold.value = -12; c.knee.value = 10; c.ratio.value = 12; c.attack.value = .003; c.release.value = .25; c.connect(actx.destination); sfxBus = c; }
@@ -1161,6 +1165,7 @@ function place(type, x, y, team, instant, rot) {
 }
 function removeTree(t) { const i = G.trees.indexOf(t); if (i >= 0) G.trees.splice(i, 1); if (G.occ[t.y * N + t.x] === t) G.occ[t.y * N + t.x] = null; G.tver++; }
 function destroyBuilding(b, silent) {
+  if (b.type === 'tunnelpit') for (const t of G.tunnels || []) if (t.pid === b.id && t.ph !== 'closed') t.lost = true;   // the entrance falls: the order ends, no damage later
   if (RECRUIT[b.type]) { const tm = G.teams[b.team]; if (tm && tm.rass) { tm.rass = tm.rass.filter(a => a.bid !== b.id); flagGC(tm); } }   // only this building's entries go
   if (!G.buildings.includes(b)) return;
   for (const q of G.buildings.slice()) if (q.on === b.id) destroyBuilding(q, true);
@@ -1841,13 +1846,8 @@ function siegeTick(dt) {
     if (at && Math.random() < dt * 1.2) fxAdd({ type: 'snd', name: 'build', x: b.x + 1, y: b.y + 1, team: b.team, v: .25 });
     if ((b.prog || 0) >= 1 && at >= need) finishTent(b, ws.filter(u => u.working));
   }
-  for (let i = G.tunnels.length - 1; i >= 0; i--) {
-    const t = G.tunnels[i], u = G.units.find(v => v.id === t.uid), tgt = bById(t.bid);
-    if (!u || u.dead || !tgt) { G.tunnels.splice(i, 1); if (u && !u.dead) surface(u, t); continue; }
-    t.prog = Math.min(1, t.prog + dt / t.dur / workMul(u.team));
-    if (Math.random() < dt * .8) fxAdd({ type: 'dust', x: t.x + rnd(-.3, .3), y: t.y + rnd(-.3, .3), z: 0, life: 1, r: 6, team: t.team });
-    if (t.prog >= 1) { G.tunnels.splice(i, 1); collapseTunnel(t, tgt); surface(u, t); }
-  }
+  tunnelSimTick(dt);
+
 }
 function finishTent(b, ws) {
   const c = bCenter(b), team = b.team, type = b.eng, aw = b.aiWave;
@@ -1891,48 +1891,6 @@ function towerTick(u, dt) {
   for (const h of G.teams) if (h && h.human && hostile(h.id, u.team) && w.team === h.id && distToB(u.x, u.y, w) < 14) notify(h.id, null, 1, 'sg_enemytower', 90);
   if (!walkTo(u, goalB(w), w.x + .5, w.y + .5, dt)) u.target = null;
 }
-const TUNNEL_T = b => b && b.type !== 'keep' && b.type !== 'stairs' && WALK_Z[b.type] != null;
-function tunnelBlocked(x0, y0, x1, y1) {
-  const n = Math.ceil(dist(x0, y0, x1, y1) * 3);
-  for (let i = 0; i <= n; i++) { const x = Math.floor(x0 + (x1 - x0) * i / n), y = Math.floor(y0 + (y1 - y0) * i / n); if (!inb(x, y)) return true; const t = G.T[y * N + x], o = G.occ[y * N + x]; if (t === WATER || t === ROCK || (o && o.kind === 'b' && ((o.type === 'moat' && o.built >= 1) || o.type === 'keep'))) return true; }
-  return false;
-}
-function tunnelTick(u, dt) {
-  u.working = false;
-  if (u.dig) { if (u.digStart > 0) { u.digStart -= dt; u.working = true; u.under = false; } else u.under = true; return true; }
-  let b = u.target && u.target.kind === 'b' && TUNNEL_T(u.target) && G.buildings.includes(u.target) ? u.target : null;
-  if (!b && (u.st === 'wave' || u.st === 'amove') && !u.noTunnel) { b = wallNear(u, 90); if (b) u.target = b; }
-  if (!b) return false;
-  const d = distToB(u.x, u.y, b);
-  if (d <= 5 && walkCost(Math.floor(u.x), Math.floor(u.y), 0, u.team, false) > 0) {
-    const tx = clamp(u.x, b.x + .5, b.x + b.s - .5), ty = clamp(u.y, b.y + .5, b.y + b.s - .5);
-    if (tunnelBlocked(u.x, u.y, tx, ty)) {
-      if (G.teams[u.team] && G.teams[u.team].human) notify(u.team, 'Unter Wasser, Fels oder einem Burggraben kann nicht gegraben werden.', 1, null, 10);
-      u.target = null; u.ordered = false; u.noTunnel = true; return false;
-    }
-    const t = { id: nextId++, x: u.x, y: u.y, tx, ty, prog: 0, dur: 8 + dist(u.x, u.y, tx, ty) * 3, team: u.team, uid: u.id, bid: b.id };
-    G.tunnels.push(t); u.dig = t.id; u.digStart = 2.2; u.path = null; u.target = null;
-    u.face = (tx - ty) - (u.x - u.y) > 0 ? 1 : -1; u.up = false;
-    G.selUnits = G.selUnits.filter(v => v !== u);
-    fxAdd({ type: 'snd', name: 'build', x: u.x, y: u.y, team: u.team, v: .5 });
-    if (G.teams[u.team] && G.teams[u.team].human) notify(u.team, 'Die Tunnelgräber graben sich unter ' + B[b.type].name + '.', 0, 'sg_digging', 30, { x: u.x, y: u.y });
-    return true;
-  }
-  if (!walkTo(u, goalNear(b.x + b.s / 2, b.y + b.s / 2, 4, 0), b.x + b.s / 2, b.y + b.s / 2, dt)) { u.target = null; u.ordered = false; }
-  return true;
-}
-function surface(u, t) { u.under = false; u.dig = null; u.x = t.x; u.y = t.y; u.target = null; u.ordered = false; u.st = 'idle'; u.path = null; guard(u); }
-function collapseTunnel(t, tgt) {
-  const hit = G.buildings.filter(b => hostile(b.team, t.team) && b.type !== 'keep' && !B[b.type].flat && distToB(t.tx, t.ty, b) < 1.3);
-  if (!hit.includes(tgt)) hit.push(tgt);
-  const owner = tgt.team;
-  for (const b of hit) { if (b.type === 'gate' || b.type === 'tower') damage(b, b.maxhp * .75, { team: t.team }); else destroyBuilding(b); }
-  for (let i = 0; i < 14; i++) fxAdd({ type: 'dust', x: t.tx + rnd(-1.4, 1.4), y: t.ty + rnd(-1.4, 1.4), z: rnd(0, 2), life: rnd(1, 2.2), r: rnd(10, 22) });
-  fxAdd({ type: 'snd', name: 'collapse', x: t.tx, y: t.ty, v: 1 });
-  if (G.teams[owner] && G.teams[owner].human) notify(owner, 'Ein Tunnel ist eingestürzt – die Mauer ist gefallen!', 1, 'sg_collapse', 15, { x: t.tx, y: t.ty });
-  if (G.teams[t.team] && G.teams[t.team].human) notify(t.team, 'Der Tunnel ist eingestürzt – Bresche geschlagen!', 0, null, 5, { x: t.tx, y: t.ty });
-  for (const v of G.units) if (v.team === t.team && (v.st === 'wave' || v.st === 'amove')) v.repath = 0;
-}
 function unitGold(type) { const c = U[type].cost || {}; let g = c.gold || 0; for (const k in c) if (k !== 'gold') g += (PRICES[k] ? PRICES[k][0] : 20) * c[k]; return g; }
 function aiPay(tm, cost) {   // the AI pays real prices; missing goods are bought at market price
   if (affordable(cost, tm.res)) { pay(cost, tm.res); return true; }
@@ -1956,21 +1914,224 @@ function aiSiegeTent(tm, type, target, ammo) {
   }
   return false;
 }
-function drawTunnels(vis) {
-  for (const t of G.tunnels || []) {
-    if (!vis(Math.floor(t.x), Math.floor(t.y))) continue;
-    const mine = !hostile(t.team, ME), z = cam.z, a = toScreen(t.x, t.y);
-    if (mine) {
-      const hx = t.x + (t.tx - t.x) * t.prog, hy = t.y + (t.ty - t.y) * t.prog, b = toScreen(hx, hy);
-      ctx.setLineDash([5 * z, 4 * z]); ctx.strokeStyle = 'rgba(80,50,25,.75)'; ctx.lineWidth = 3 * z;
-      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(120,85,45,.8)'; ctx.beginPath(); ctx.ellipse(b.x, b.y, 4 * z, 2 * z, 0, 0, 7); ctx.fill();
+// ---------------------------------------------------------------- tunnels (Kreuzfeste profile, V18.2)
+// The player picks only the start; the entrance is a real (flat) map object, the burrow moves underground along a path the
+// simulation chooses itself towards the nearest allowed enemy fortification – no range, no preview, no target shown.
+const TUN = { maxLen: 24, open: 2.4, down: 1.1, perTile: 1.5, pause: .6, collapse: 2.5, closed: 22 };   // tiles / seconds – Kreuzfeste's own values
+const TUNNEL_OK = ['wall', 'lowwall', 'gate', 'biggate', 'tower', 'lookout'];   // great towers, keep and everything else stand firm
+const TUNNEL_T = b => b && TUNNEL_OK.includes(b.type);
+const tunnelPass = (x, y) => { if (!inb(x, y)) return false; const t = G.T[y * N + x], o = G.occ[y * N + x]; return t !== WATER && t !== ROCK && !(o && o.kind === 'b' && ((o.type === 'moat' && o.built >= 1) || o.type === 'keep' || o.type === 'greattower')); };
+function digSpotOk(team, x, y, uid) {   // free, walkable ground – no water, building, wall or other pit
+  if (!inb(x, y)) return false;
+  const t = G.T[y * N + x], o = G.occ[y * N + x];
+  if (t === WATER || t === ROCK || t === STONE || t === IRON || (o && o.kind === 'b') || walkCost(x, y, 0, team, false) <= 0) return false;
+  if (G.units.some(u => u.id !== uid && u.digAt && Math.floor(u.digAt.x) === x && Math.floor(u.digAt.y) === y)) return false;
+  return true;
+}
+function tunnelRoute(team, sx, sy) {   // cheapest underground way to the nearest allowed enemy fortification (ties: lowest id)
+  const lim = TUN.maxLen * 1.6, best = new Map(), prev = new Map(), open = [[0, sx, sy]], key = (x, y) => y * N + x; best.set(key(sx, sy), 0);
+  let hit = null;
+  while (open.length) {
+    let bi = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[bi][0]) bi = i;
+    const [c, x, y] = open.splice(bi, 1)[0]; if (c > (best.get(key(x, y)) ?? 1e9)) continue;
+    if (hit && c > hit.c) break;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dy) continue; const X = x + dx, Y = y + dy; if (!inb(X, Y)) continue;
+      if (dx && dy && (!tunnelPass(x + dx, y) || !tunnelPass(x, y + dy))) continue;   // no squeezing between two blocked corners
+      const nc = c + (dx && dy ? 1.414 : 1), o = G.occ[key(X, Y)];
+      if (o && o.kind === 'b' && TUNNEL_T(o) && hostile(o.team, team) && o.built >= 1) {
+        if (!hit || nc < hit.c - 1e-6 || (Math.abs(nc - hit.c) < 1e-6 && o.id < hit.b.id)) hit = { c: nc, b: o, x, y, X, Y };
+        continue;
+      }
+      if (!tunnelPass(X, Y) || nc > lim || nc >= (best.get(key(X, Y)) ?? 1e9)) continue;
+      best.set(key(X, Y), nc); prev.set(key(X, Y), key(x, y)); open.push([nc, X, Y]);
     }
-    ctx.fillStyle = '#a07a4a'; ctx.beginPath(); ctx.ellipse(a.x + 7 * z, a.y - 1 * z, 9 * z, 5 * z, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#8a6438'; ctx.beginPath(); ctx.ellipse(a.x + 9 * z, a.y - 3 * z, 5 * z, 3 * z, 0, 0, 7); ctx.fill();
-    ctx.fillStyle = '#1c1208'; ctx.beginPath(); ctx.ellipse(a.x, a.y, 8 * z, 4 * z, 0, 0, 7); ctx.fill();
-    ctx.strokeStyle = '#5a3d22'; ctx.lineWidth = 2 * z; ctx.beginPath(); ctx.moveTo(a.x - 7 * z, a.y); ctx.lineTo(a.x - 7 * z, a.y - 8 * z); ctx.lineTo(a.x + 7 * z, a.y - 8 * z); ctx.lineTo(a.x + 7 * z, a.y); ctx.stroke();
   }
+  if (!hit) return { pts: [], len: 0, bid: null, ok: false };
+  const tiles = []; for (let k = key(hit.x, hit.y); k != null; k = prev.get(k)) tiles.unshift([k % N + .5, Math.floor(k / N) + .5]);
+  const raw = [...tiles, [(hit.x + hit.X) / 2 + .5, (hit.y + hit.Y) / 2 + .5]];   // the head stops at the outer face of the wall
+  const pts = [raw[0]];   // straighten where the ground allows, so the burrow does not hop from tile to tile
+  for (let i = 1; i < raw.length; i++) { const a = pts[pts.length - 1], nx = raw[i + 1]; if (nx && tunnelLine(a, nx)) continue; pts.push(raw[i]); }
+  let len = 0; for (let i = 1; i < pts.length; i++) len += dist(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]);
+  return { pts, len, bid: hit.b.id, ok: len <= TUN.maxLen };
+}
+function tunnelLine(a, b) { const n = Math.ceil(dist(a[0], a[1], b[0], b[1]) * 3); for (let i = 1; i < n; i++) { const x = Math.floor(a[0] + (b[0] - a[0]) * i / n), y = Math.floor(a[1] + (b[1] - a[1]) * i / n); const o = G.occ[y * N + x]; if (!tunnelPass(x, y) || (o && o.kind === 'b' && TUNNEL_T(o))) return false; } return true; }
+function tunnelAt(t, d) {   // position along the route after d tiles
+  const p = t.pts; if (!p || !p.length) return { x: t.x, y: t.y };
+  for (let i = 1; i < p.length; i++) { const l = dist(p[i - 1][0], p[i - 1][1], p[i][0], p[i][1]); if (d <= l) { const k = l ? d / l : 0; return { x: p[i - 1][0] + (p[i][0] - p[i - 1][0]) * k, y: p[i - 1][1] + (p[i][1] - p[i - 1][1]) * k }; } d -= l; }
+  return { x: p[p.length - 1][0], y: p[p.length - 1][1] };
+}
+const tunnelById = id => (G.tunnels || []).find(t => t.id === id);
+function tunnelTick(u, dt) {   // the tunneler himself: march to the chosen spot, then he belongs to his tunnel
+  u.working = false;
+  if (u.dig != null) {
+    const t = tunnelById(u.dig);
+    if (!t || t.ph === 'closed') { u.dig = null; u.sink = 0; u.under = false; return false; }
+    u.path = null; u.target = null; u.x = t.x - .1; u.y = t.y - .1; u.pitX = t.x; u.pitY = t.y;
+    u.working = t.ph === 'open'; u.sink = t.ph === 'down' ? clamp(t.t / TUN.down, 0, 1) : t.ph === 'open' ? 0 : 1; u.under = t.ph !== 'open' && t.ph !== 'down';
+    return true;
+  }
+  if (!u.digAt && u.st === 'wave' && G.teams[u.team] && G.teams[u.team].ai && !u.noTunnel) {   // a computer lord's tunneler starts digging near the enemy wall
+    const w = wallNear(u, 11);
+    if (w && TUNNEL_T(w)) { const x = Math.floor(u.x), y = Math.floor(u.y); if (digSpotOk(u.team, x, y, u.id)) u.digAt = { x: x + .5, y: y + .5 }; else { const f = freeNear(u.x, u.y, u.team); if (digSpotOk(u.team, Math.floor(f.x), Math.floor(f.y), u.id)) u.digAt = { x: Math.floor(f.x) + .5, y: Math.floor(f.y) + .5 }; else u.noTunnel = true; } }
+  }
+  if (!u.digAt) return false;
+  const { x, y } = u.digAt, tx = Math.floor(x), ty = Math.floor(y);
+  if (dist(u.x, u.y, x, y) < .45) {
+    if (!digSpotOk(u.team, tx, ty, u.id)) { u.digAt = null; u.ordered = false; if (G.teams[u.team] && G.teams[u.team].human) notify(u.team, 'Hier kann nicht gegraben werden – der Platz ist inzwischen belegt.', 1, null, 4); return false; }
+    startTunnel(u, tx, ty); return true;
+  }
+  if (!walkTo(u, goalNear(x, y, .5, 0), x, y, dt)) { u.digAt = null; u.ordered = false; if (G.teams[u.team] && G.teams[u.team].human) notify(u.team, 'Der Tunnelgräber kommt dort nicht hin.', 1, null, 4); return false; }
+  return true;
+}
+function startTunnel(u, x, y) {   // first spade: from now on the order is bound
+  const pit = place('tunnelpit', x, y, u.team, true);
+  const t = { id: nextId++, team: u.team, uid: u.id, pid: pit.id, x: x + .5, y: y + .5, ph: 'open', t: 0, d: 0, pts: null, len: 0, bid: null, ok: false, snd: 0 };
+  G.tunnels.push(t); u.dig = t.id; u.digAt = null; u.path = null; u.target = null; u.ordered = false; u.up = false;
+  u.face = Math.random() < .5 ? 1 : -1;
+  fxAdd({ type: 'snd', name: '@scrape', x: t.x, y: t.y });
+  if (G.teams[u.team] && G.teams[u.team].human) notify(u.team, 'Der Tunnelgräber hat mit dem Graben begonnen.', 0, 'sg_digging', 30, { x: t.x, y: t.y });
+}
+function tunnelSimTick(dt) {
+  for (let i = G.tunnels.length - 1; i >= 0; i--) {
+    const t = G.tunnels[i], u = G.units.find(v => v.id === t.uid), pit = G.buildings.find(b => b.id === t.pid);
+    t.t += dt;
+    if (t.ph === 'closed') { if (t.t > TUN.closed) G.tunnels.splice(i, 1); continue; }
+    if (!pit || t.lost || !u || u.dead) { endTunnel(t, u, pit, 'lost'); continue; }   // losses at the entrance come first
+    if (t.ph === 'open') {
+      if (Math.floor((t.t - dt) / .55) !== Math.floor(t.t / .55)) fxAdd({ type: 'snd', name: Math.random() < .5 ? '@scrape' : '@drop', x: t.x, y: t.y, v: .8 });
+      if (Math.random() < dt * 3) fxAdd({ type: 'dust', x: t.x + rnd(-.3, .4), y: t.y + rnd(-.3, .4), z: 0, life: .7, r: 4, soil: 1 });
+      if (t.t >= TUN.open) { t.ph = 'down'; t.t = 0; fxAdd({ type: 'snd', name: '@descend', x: t.x, y: t.y }); }
+    } else if (t.ph === 'down') {
+      if (t.t >= TUN.down) {   // the head is gone: only now the way and the target are decided – and kept
+        const r = tunnelRoute(t.team, Math.floor(t.x), Math.floor(t.y));
+        t.pts = r.pts; t.len = r.ok ? r.len : Math.min(r.len, TUN.maxLen); t.bid = r.bid; t.ok = r.ok; t.ph = 'under'; t.t = 0;
+        G.selUnits = G.selUnits.filter(v => v !== u);
+      }
+    } else if (t.ph === 'under') {
+      if (t.len <= 0) { endTunnel(t, u, pit, 'fail'); continue; }
+      const step = t.pts && t.pts.length > 1 ? dt / TUN.perTile / workMul(t.team) : 0, d0 = t.d; t.d = Math.min(t.len, t.d + step);
+      if (Math.floor(d0 / 1.6) !== Math.floor(t.d / 1.6)) { fxAdd({ type: 'snd', name: '@under', x: t.x, y: t.y, v: .55 }); const h = tunnelAt(t, t.d); fxAdd({ type: 'snd', name: '@shift', x: h.x, y: h.y, v: .5, near: 1 }); }
+      if (t.d >= t.len - 1e-6) { if (t.ok) { t.ph = 'arrive'; t.t = 0; } else endTunnel(t, u, pit, 'fail'); }
+    } else if (t.ph === 'arrive') {
+      if (t.t >= TUN.pause) {
+        const b = G.buildings.find(q => q.id === t.bid), h = tunnelAt(t, t.len);
+        if (!b || !hostile(b.team, t.team) || !TUNNEL_T(b)) { endTunnel(t, u, pit, 'fail'); continue; }   // gone or allied meanwhile: no damage elsewhere
+        t.hx = h.x; t.hy = h.y; t.ph = 'collapse'; t.t = 0; t.full = b.type === 'wall' || b.type === 'lowwall' || b.hp <= b.maxhp * .7;
+        fxAdd({ type: 'snd', name: '@crack', x: h.x, y: h.y });
+        for (let k = 0; k < 4; k++) fxAdd({ type: 'dust', x: h.x + rnd(-.3, .3), y: h.y + rnd(-.3, .3), z: rnd(.5, 1.5), life: .5, r: 4, stone: 1 });
+      }
+    } else if (t.ph === 'collapse') {
+      const b = G.buildings.find(q => q.id === t.bid);
+      if (!t.applied && t.t >= .4) {   // the result is applied exactly once
+        t.applied = 1;
+        if (b && hostile(b.team, t.team)) {
+          const owner = b.team, c = bCenter(b);
+          if (t.full) { destroyBuilding(b); sfx('collapse', c.x, c.y, 1); fxAdd({ type: 'snd', name: 'collapse', x: c.x, y: c.y, v: 1 }); }
+          else { damage(b, b.maxhp * .55, { team: t.team }); fxAdd({ type: 'snd', name: '@crack', x: c.x, y: c.y }); }
+          for (let k = 0; k < (t.full ? 12 : 4); k++) fxAdd({ type: 'dust', x: c.x + rnd(-1, 1), y: c.y + rnd(-1, 1), z: rnd(0, t.full ? 1.2 : .6), life: rnd(1, 2.2), r: rnd(8, t.full ? 20 : 10), stone: 1 });
+          if (G.teams[owner] && G.teams[owner].human) notify(owner, t.full ? 'Ein Tunnel ist eingestürzt – ' + B[b.type].name + ' ist gefallen!' : 'Ein Tunnel hat ' + B[b.type].name + ' schwer beschädigt!', 1, 'sg_collapse', 15, c);
+          if (G.teams[t.team] && G.teams[t.team].human) notify(t.team, t.full ? 'Der Tunnel ist eingestürzt – Bresche geschlagen!' : 'Der Tunnel hat das Bauwerk beschädigt.', 0, null, 5, c);
+          for (const v of G.units) if (v.team === t.team && (v.st === 'wave' || v.st === 'amove')) v.repath = 0;
+        }
+      }
+      if (t.applied && t.t >= .9 && !t.tail) { t.tail = 1; fxAdd({ type: 'snd', name: '@debris', x: t.hx, y: t.hy, v: .8 }); }
+      if (t.t >= TUN.collapse) endTunnel(t, u, pit, 'done');
+    }
+  }
+}
+function endTunnel(t, u, pit, why) {   // close the entrance: soft earth slides in; the tunneler does not come back
+  if (t.ph === 'closed') return;
+  const was = t.ph; t.ph = 'closed'; t.t = 0; t.why = why;
+  if (pit && G.buildings.includes(pit)) destroyBuilding(pit, true);
+  if (u && !u.dead) { u.silent = true; killUnit(u); }
+  fxAdd({ type: 'snd', name: '@close', x: t.x, y: t.y, v: .9 });
+  for (let k = 0; k < 5; k++) fxAdd({ type: 'dust', x: t.x + rnd(-.4, .4), y: t.y + rnd(-.4, .4), z: 0, life: rnd(.6, 1.2), r: rnd(5, 9), soil: 1 });
+  if (why === 'fail' && G.teams[t.team] && G.teams[t.team].human) notify(t.team, was === 'under' && t.len > 0 ? 'Der Tunnel ist zu lang geworden und eingestürzt – kein Schaden.' : 'Der Tunnel fand kein Ziel und ist eingestürzt – kein Schaden.', 1, null, 4, { x: t.x, y: t.y });
+  if (why === 'lost' && G.teams[t.team] && G.teams[t.team].human) notify(t.team, 'Der Tunneleingang ist verloren – der Tunnelgräber mit ihm.', 1, null, 4, { x: t.x, y: t.y });
+}
+// ---- drawing: dark pit with a lit back rim and spoil, one flat bump wandering through the ground, a short settling trail
+function groundTone(x, y) { const t = inb(Math.floor(x), Math.floor(y)) ? G.T[Math.floor(y) * N + Math.floor(x)] : SAND; return t === GRASS ? [96, 120, 52] : [206, 168, 112]; }
+const PIT_HX = .613, PIT_HY = .475, PIT_LIP = .64, PIT_W = 1.75;   // hole centre and front lip in the painted pit (fractions of the picture)
+function pitImg(t, z, open, front) {   // front: only the part below the hole's front edge, drawn again over the digger's legs
+  const im = IMG.tunnel_pit; if (!im) return false;
+  const a = toScreen(t.x, t.y), s = .45 + .55 * open, w = TW * z * PIT_W * s, h = w * im.height / im.width, x0 = a.x - w * PIT_HX, y0 = a.y - h * PIT_HY;
+  if (front) { const ly = y0 + h * PIT_LIP; ctx.save(); ctx.beginPath(); ctx.rect(x0 - 2, ly, w + 4, h); ctx.clip(); ctx.drawImage(im, x0, y0, w, h); ctx.restore(); }
+  else ctx.drawImage(im, x0, y0, w, h);
+  return true;
+}
+function drawPitBack(t, z, open) {
+  if (pitImg(t, z, open)) return;
+  const a = toScreen(t.x, t.y), [r, g, b] = groundTone(t.x, t.y), s = .35 + .65 * open, w = 15 * z * s, h = 7.5 * z * s;
+  const mix = (k, o = 1) => `rgba(${Math.round(r * k)},${Math.round(g * k)},${Math.round(b * k)},${o})`;
+  ctx.fillStyle = mix(.78, .55); ctx.beginPath(); ctx.ellipse(a.x + 2 * z, a.y + 1 * z, w * 1.55, h * 1.55, 0, 0, 7); ctx.fill();   // scuffed, lighter-dark ring of churned soil
+  for (let i = 0; i < 3; i++) { const ang = 2.4 + i * .5 + hs(t.id, i) * .3, dd = w * (1.25 + hs(i, t.id) * .3); ctx.fillStyle = mix(i % 2 ? .9 : .7, .95); ctx.beginPath(); ctx.ellipse(a.x + Math.cos(ang) * dd, a.y + Math.sin(ang) * dd * .5, w * (.32 + .1 * open), h * (.42 + .1 * open), 0, 0, 7); ctx.fill(); }   // spoil heaps on the sun side
+  ctx.fillStyle = mix(1.12, .9); ctx.beginPath(); ctx.ellipse(a.x, a.y - h * .25, w * 1.02, h * .95, 0, Math.PI, 0); ctx.fill();   // bright back edge
+  const gr = ctx.createRadialGradient(a.x, a.y + h * .2, 1, a.x, a.y, w); gr.addColorStop(0, 'rgba(14,9,4,.98)'); gr.addColorStop(.6, 'rgba(46,28,12,.95)'); gr.addColorStop(1, mix(.45, .9));
+  ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(a.x, a.y, w * .9, h * .85, 0, 0, 7); ctx.fill();
+}
+function drawPitFront(t, z, open) {
+  if (pitImg(t, z, open, true)) return;
+  const a = toScreen(t.x, t.y), [r, g, b] = groundTone(t.x, t.y), s = .35 + .65 * open, w = 15 * z * s, h = 7.5 * z * s;
+  ctx.fillStyle = `rgb(${Math.round(r * .82)},${Math.round(g * .8)},${Math.round(b * .78)})`;
+  ctx.beginPath(); ctx.ellipse(a.x, a.y + h * .35, w * .98, h * .62, 0, 0, Math.PI); ctx.lineTo(a.x - w * .98, a.y + h * .35); ctx.fill();
+  ctx.fillStyle = `rgba(${Math.min(255, r + 20)},${Math.min(255, g + 16)},${Math.min(255, b + 10)},.85)`; ctx.beginPath(); ctx.ellipse(a.x - w * .35, a.y + h * .55, w * .3, h * .22, 0, 0, 7); ctx.fill();   // one corner higher, the other trodden flat
+}
+function drawTunnels(vis) {
+  const z = cam.z;
+  for (const t of G.tunnels || []) {
+    const inView = vis(Math.floor(t.x), Math.floor(t.y));
+    if (t.ph === 'closed') {   // a slumped, darker patch – no collision, fades away
+      if (!inView) continue; const a = toScreen(t.x, t.y), k = 1 - t.t / TUN.closed, [r, g, b] = groundTone(t.x, t.y);
+      if (IMG.tunnel_closed) { const im = IMG.tunnel_closed, w = TW * z * 1.5, h = w * im.height / im.width; ctx.globalAlpha = Math.min(1, k * 1.6); ctx.drawImage(im, a.x - w / 2, a.y - h / 2, w, h); ctx.globalAlpha = 1; continue; }
+      ctx.fillStyle = `rgba(${r * .55 | 0},${g * .5 | 0},${b * .45 | 0},${(.55 * k).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(a.x, a.y, 15 * z, 7 * z, 0, 0, 7); ctx.fill();
+      continue;
+    }
+    const open = t.ph === 'open' ? clamp(t.t / TUN.open, 0, 1) : 1;
+    if (inView) { drawPitBack(t, z, open); if (t.ph !== 'open' && t.ph !== 'down') drawPitFront(t, z, open); }
+    if ((t.ph === 'under' || t.ph === 'arrive') && t.pts && t.pts.length > 1) {   // the wandering bump: lifted ground, light shoulder north-west, thin shadow south-east
+      const rise = t.ph === 'under' ? Math.min(1, t.d / .6) : Math.max(0, 1 - t.t / TUN.pause);
+      for (let k = 4; k >= 1; k--) {   // just behind it the earth settles back within about a second
+        const back = t.d - k * .3; if (back <= .2) continue; const p = tunnelAt(t, back); if (!vis(Math.floor(p.x), Math.floor(p.y))) continue;
+        const q = toScreen(p.x, p.y), [r, g, b] = groundTone(p.x, p.y);
+        ctx.fillStyle = `rgba(${Math.min(255, r + 18)},${Math.min(255, g + 14)},${Math.min(255, b + 8)},${(.22 * (1 - k / 5)).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(q.x, q.y, (9 - k) * z, (4.5 - k * .5) * z, 0, 0, 7); ctx.fill();
+      }
+      const h = tunnelAt(t, t.d); if (!vis(Math.floor(h.x), Math.floor(h.y))) continue;
+      const q = toScreen(h.x, h.y), [r, g, b] = groundTone(h.x, h.y), wob = Math.sin(t.d * 9) * .08, R = (10 + wob * 10) * z * rise;
+      if (IMG.tunnel_bump) {   // the painted bump, squashed flat and breathing a little as it rises, peaks and sinks
+        const im = IMG.tunnel_bump, w = TW * z * (1.15 + wob) * rise, hh = w * im.height / im.width * (.55 + .12 * Math.sin(t.d * 4.3));
+        ctx.drawImage(im, q.x - w / 2, q.y - hh * .72, w, hh);
+        for (let i = 0; i < 3; i++) { const ph = (t.d * 2.3 + i / 3) % 1, ang = hs(i, t.id) * 6.28; ctx.fillStyle = `rgba(${r * .7 | 0},${g * .65 | 0},${b * .55 | 0},${(1 - ph).toFixed(2)})`; ctx.beginPath(); ctx.arc(q.x + Math.cos(ang) * w * .4 * (.7 + ph * .6), q.y + Math.sin(ang) * w * .15 * (.7 + ph * .6), 1.3 * z, 0, 7); ctx.fill(); }
+        continue;
+      }
+      ctx.fillStyle = `rgba(${r * .62 | 0},${g * .58 | 0},${b * .5 | 0},.55)`; ctx.beginPath(); ctx.ellipse(q.x + 2 * z, q.y + 2 * z, R * 1.05, R * .5, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = `rgb(${Math.min(255, r + 14)},${Math.min(255, g + 10)},${Math.min(255, b + 4)})`; ctx.beginPath(); ctx.ellipse(q.x, q.y - 1.5 * z * rise, R, R * .48, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = `rgba(255,240,205,${(.35 * rise).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(q.x - R * .3, q.y - 2.4 * z * rise, R * .5, R * .2, -.2, 0, 7); ctx.fill();
+      for (let i = 0; i < 3; i++) { const ph = (t.d * 2.3 + i / 3) % 1, ang = hs(i, t.id) * 6.28; ctx.fillStyle = `rgba(${r * .7 | 0},${g * .65 | 0},${b * .55 | 0},${(1 - ph).toFixed(2)})`; ctx.beginPath(); ctx.arc(q.x + Math.cos(ang) * R * (.7 + ph * .6), q.y + Math.sin(ang) * R * .35 * (.7 + ph * .6), 1.4 * z, 0, 7); ctx.fill(); }   // crumbs rolling off
+    }
+  }
+}
+// ---- sounds made on the spot (no files): earth scraping, clods, muffled work underground, cracking stone, rolling debris
+let NOISE = null;
+function procSnd(kind, v) {
+  if (!actx || actx.state !== 'running') return;
+  if (!NOISE) { NOISE = actx.createBuffer(1, actx.sampleRate * 2, actx.sampleRate); const d = NOISE.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const t0 = actx.currentTime, out = sfxOut();
+  const burst = (at, len, type, f, q, gain, sweep) => {
+    const s = actx.createBufferSource(), fl = actx.createBiquadFilter(), g = actx.createGain();
+    s.buffer = NOISE; s.playbackRate.value = .8 + Math.random() * .4; fl.type = type; fl.frequency.value = f; fl.Q.value = q; if (sweep) fl.frequency.exponentialRampToValueAtTime(sweep, t0 + at + len);
+    g.gain.setValueAtTime(0, t0 + at); g.gain.linearRampToValueAtTime(gain * v, t0 + at + Math.min(.02, len / 4)); g.gain.exponentialRampToValueAtTime(.0005, t0 + at + len);
+    s.connect(fl).connect(g).connect(out); s.start(t0 + at, Math.random() * 1.2, len + .05);
+  };
+  const r = Math.random;
+  if (kind === 'scrape') { const n = 3 + (r() * 3 | 0); for (let i = 0; i < n; i++) burst(i * .07 + r() * .03, .08 + r() * .06, 'bandpass', 1400 + r() * 1400, 1.2, .5); burst(n * .07, .12, 'highpass', 3500, .7, .18); }
+  else if (kind === 'drop') { burst(0, .18, 'lowpass', 260, 1, .9); burst(.05, .3, 'highpass', 2500, .6, .14); }
+  else if (kind === 'descend') { burst(0, .7, 'lowpass', 1600, .8, .45, 300); burst(.1, .45, 'bandpass', 900, 1.5, .2); }
+  else if (kind === 'under') { burst(0, .14, 'lowpass', 150, 1.5, .7); if (r() < .6) burst(.18 + r() * .2, .25, 'lowpass', 500, .8, .25); }
+  else if (kind === 'shift') { for (let i = 0; i < 4; i++) burst(i * .09 + r() * .05, .05, 'bandpass', 2200 + r() * 1500, 2, .12); }
+  else if (kind === 'close') { burst(0, .8, 'lowpass', 900, .9, .6, 200); burst(.35, .4, 'bandpass', 220, 6, .35); }
+  else if (kind === 'crack') { for (let i = 0; i < 3; i++) burst(i * .045 + r() * .02, .04, 'highpass', 2800 + r() * 2000, 1, .8); }
+  else if (kind === 'debris') { for (let i = 0; i < 9; i++) { const at = .1 + i * .17 + r() * .1; burst(at, .05 + r() * .04, 'bandpass', 1200 + r() * 2200, 2, .5 * (1 - i / 10)); } }
 }
 // ---------------------------------------------------------------- wildlife
 const ANIMAL_CAP = 34;
@@ -2742,7 +2903,7 @@ const CMD_SCHEMA = {
   product: { id: 'int', v: 'str' }, stance: { ids: 'ids', v: 'str' }, recruit: { type: 'utype', bid: 'int', n: 'qty?' },
   reload: { ids: 'ids' }, dig: { ids: 'ids', id: 'int' }, surrender: {}, tactic: { id: 'str', x: 'num', y: 'num', nonce: 'int?', flag: 'bool?' }, stop: { ids: 'ids' }, ammo: { ids: 'ids', ammo: 'str' },
   order: { ids: 'ids', x: 'num', y: 'num', tu: 'int?', tb: 'int?', amove: 'bool?', form: 'str?' },
-  demolishMany: { ids: 'ids' }, persona: { v: 'str' }, taunt: { v: 'str' }, ground: { ids: 'ids', x: 'num', y: 'num' }, show: { id: 'int' }, ping: { x: 'num', y: 'num' }, tribute: { to: 'int', r: 'res', n: 'amt' }, pact: { to: 'int', min: 'int' },
+  demolishMany: { ids: 'ids' }, persona: { v: 'str' }, taunt: { v: 'str' }, ground: { ids: 'ids', x: 'num', y: 'num' }, tdig: { ids: 'ids', x: 'tile', y: 'tile' }, show: { id: 'int' }, ping: { x: 'num', y: 'num' }, tribute: { to: 'int', r: 'res', n: 'amt' }, pact: { to: 'int', min: 'int' },
   repair: { id: 'int' }, disband: { ids: 'ids' }, towall: { ids: 'ids' },
   gift: { to: 'int', r: 'res', n: 'amt' }, ask: { to: 'int', r: 'res', n: 'amt' }, askans: { id: 'int', v: 'bool' },
   gate: { id: 'int', v: 'bool' }, bridge: { id: 'int', v: 'bool' }, towereng: { id: 'int', eng: 'utype' },
@@ -2985,6 +3146,15 @@ function execRaw(team, c) {
     case 'reload': { for (const u of byIds(team, c.ids)) if (U[u.type].siege && (u.shots ?? 20) < 20) { if (res.stone < 10) { notify(team, 'Nicht genug Stein zum Nachladen (10 nötig).', 1, 'adv_nores', 8); break; } res.stone -= 10; u.shots = 20; } break; }
     case 'surrender': if (tm.lord && !tm.lord.dead) { tm.lord.hp = 0; killUnit(tm.lord); } break;
     case 'tactic': useTactic(team, c); break;
+    case 'tdig': {   // tunnel start: the nearest free tunneler of the selection walks there; nothing else is chosen by the player
+      if (inPeace()) return reject(team, 'Friedenszeit – Tunnel erst danach.', 1);
+      const x = Math.floor(+c.x), y = Math.floor(+c.y);
+      if (!digSpotOk(team, x, y)) return reject(team, 'Hier kann nicht gegraben werden.', 1);
+      const cand = byIds(team, c.ids).filter(u => !u.dead && U[u.type].tunnel && u.dig == null && !u.under).sort((a, b) => dist(a.x, a.y, x + .5, y + .5) - dist(b.x, b.y, x + .5, y + .5) || a.id - b.id);
+      const u = cand.find(v => !v.digAt) || cand[0]; if (!u) return reject(team, 'Kein Tunnelgräber verfügbar.', 1);
+      if (u.docked) undock(u); u.task = null; u.target = null; u.path = null; u.st = 'idle'; u.ordered = true; u.noTunnel = false; u.digAt = { x: x + .5, y: y + .5 };
+      break;
+    }
     case 'ground': {
       if (inPeace()) return reject(team, 'Friedenszeit – angreifen geht erst danach.', 1);
       const x = clamp(+c.x, 0, N - .01), y = clamp(+c.y, 0, N - .01); let n = 0;
@@ -3079,8 +3249,8 @@ function formationSpots(sel, x, y, form, team) {   // rows across the direction 
 }
 function orderUnits(team, c) { PF_BIG = true; try { orderUnits0(team, c); } finally { PF_BIG = false; } }
 function orderUnits0(team, c) {
-  let sel = byIds(team, c.ids).filter(u => !u.dead && !u.under);
-  for (const u of sel) { if (u.task) u.task = null; if (u.docked) undock(u); u.noTunnel = false; }
+  let sel = byIds(team, c.ids).filter(u => !u.dead && !u.under && u.dig == null);   // a tunneler at work is bound to his tunnel
+  for (const u of sel) { if (u.task) u.task = null; if (u.docked) undock(u); u.noTunnel = false; u.digAt = null; }
   const idle = sel.filter(u => U[u.type].crew && (u.crew ?? U[u.type].crew) < U[u.type].crew);
   if (idle.length) notify(team, 'Das Gerät hat keine Besatzung – wähle Ingenieure und klicke auf das Gerät.', 1, 'sg_unmanned', 8);
   sel = sel.filter(u => !idle.includes(u));
@@ -3304,8 +3474,11 @@ function aiTeamTick(tm, dt) {
       { const cost = mix.reduce((a, t) => a + unitGold(t), 0) / mix.length * n, eager = ((LORDS[tm.lk] || LORDS.kadar).r[1] || 3) >= 4;   // a patient lord waits until he can field the whole army, a hothead marches anyway
         if (tm.res.gold < cost * (eager ? .35 : .6) && (A.waitN || 0) < (eager ? 2 : 3)) { A.waitN = (A.waitN || 0) + 1; A.wave--; A.waveT = 35; A.warned = true; aiLog(tm, 'Welle wartet auf Mittel (' + Math.floor(tm.res.gold) + ' von ' + Math.round(cost) + ' Gold)'); return; }
         A.waitN = 0; }
+      const tun = w >= (S.tunneler[0] ? (CFG.extreme ? Math.min(S.tunneler[0], 2) : S.tunneler[0]) : 1e9) ? Math.min(S.tunneler[1], 2 + Math.floor(w / 2)) : 0;
+      for (let i = 0; i < tun; i++) mk('tunneler');   // specialists first, so the money does not run out on them
+      const tunMade = made;
       for (let i = 0; i < n; i++) mk(mix[i % mix.length]);
-      const soldiers = made;
+      const soldiers = made - tunMade;
       const extra = [];
       const from = e => S[e][0] ? (CFG.extreme ? Math.min(S[e][0], 2) : S[e][0]) : 1e9;
       const cats = w >= from('catapult') ? Math.min(S.catapult[1], (w - from('catapult') + 1) * Math.max(1, Math.round(CFG.aiPower / 2))) : 0;
@@ -3318,9 +3491,7 @@ function aiTeamTick(tm, dt) {
       const stw = w >= from('siegetower') ? Math.min(S.siegetower[1], 1 + Math.floor((w - from('siegetower')) / 2)) : 0;
       for (let i = 0; i < stw; i++) { if (aiSiegeTent(tm, 'siegetower', target)) tents++; }
       if (stw) extra.push(stw + ' Belagerungstürme');
-      const tun = w >= from('tunneler') ? Math.min(S.tunneler[1], 2 + Math.floor(w / 2)) : 0;
-      for (let i = 0; i < tun; i++) mk('tunneler');
-      if (tun) extra.push(tun + ' Tunnelgräber');
+      if (tunMade) extra.push(tunMade + ' Tunnelgräber');
       if (tents) for (const h of G.teams) if (h && h.human && hostile(h.id, tm.id)) notify(h.id, 'Späher melden: ' + tm.name + ' errichtet ' + tents + ' Belagerungszelt' + (tents > 1 ? 'e' : '') + '!', 1, 'sg_enemysiege', 60, tm.spawn);
       const lad = w >= from('ladders') ? Math.max(2, Math.round(n * S.ladders[1])) : 0;
       for (let i = 0; i < lad; i++) mk('ladderman');
@@ -4134,7 +4305,7 @@ function snapFor(c, s) {   // the first picture complete, afterwards only the ch
   d.tmd = deltaTm(c.dTm, s.tm);
   return JSON.stringify(d).slice(1);
 }
-const PROTO = 16;
+const PROTO = 17;
 function takeSnapshot(d) {
   if (d.seq != null && d.seq <= (NET.lastSeq ?? -1)) return;               // stale or duplicate
   if (!G.gotFull && !(d.b && d.tr)) return;                                // wait for the first complete snapshot
@@ -4152,7 +4323,7 @@ function encodeSnap(full, trees = full) {
   s.l = G.ladders.map(l => [l.x, l.y, l.wx, l.wy, l.team]);
   s.ox = (G.oxen || []).map(o => [o.id, o.team, o.tether, Math.round(o.x * 100), Math.round(o.y * 100), o.load, o.r === 'iron' ? 1 : 0, o.face, o.moving ? 1 : 0]);
   s.an = (G.animals || []).map(a => [a.id, Math.round(a.x * 100), Math.round(a.y * 100), ['graze', 'walk', 'flee', 'dead'].indexOf(a.st), a.face, Math.round(a.rot ?? 150)]);
-  s.tn = G.tunnels.map(t => [+t.x.toFixed(2), +t.y.toFixed(2), +t.tx.toFixed(2), +t.ty.toFixed(2), +t.prog.toFixed(3), t.team]);
+  s.tn = G.tunnels.map(t => [t.id, t.x, t.y, ['open', 'down', 'under', 'arrive', 'collapse', 'closed'].indexOf(t.ph), +t.t.toFixed(2), +t.d.toFixed(3), t.team, t.uid, t.pts && t.ph !== 'closed' ? t.pts.map(q => [+q[0].toFixed(2), +q[1].toFixed(2)]) : 0]);
   s.p = G.proj.filter(p => p.t >= 0).map(p => [PK.indexOf(p.kind), +p.sx.toFixed(2), +p.sy.toFixed(2), +p.sz.toFixed(2), +p.tx.toFixed(2), +p.ty.toFixed(2), +p.tz.toFixed(2), +p.t.toFixed(3), +p.dur.toFixed(3)]);
   s.f = G.fires.map(f => [+f.x.toFixed(2), +f.y.toFixed(2), f.r, +(f.life - f.t).toFixed(2)]);
   s.c = G.clouds.map(c => [+c.x.toFixed(2), +c.y.toFixed(2), c.r, +(c.life - c.t).toFixed(2)]);
@@ -4274,7 +4445,8 @@ function applySnapshot(s) {
   G.ladders = (s.l || []).map(a => ({ x: a[0], y: a[1], wx: a[2], wy: a[3], team: a[4] }));
   if (s.ox) { const old = new Map((G.oxen || []).map(o => [o.id, o])); G.oxen = s.ox.map(a => { const o = old.get(a[0]) || { kind: 'ox', id: a[0], type: 'ox', x: a[3] / 100, y: a[4] / 100, z: 0, L: 0, st: 'idle', timer: 1, path: null, pi: 0, face: a[7] }; Object.assign(o, { team: a[1], tether: a[2], load: a[5], r: a[5] ? (a[6] ? 'iron' : 'stone') : null, moving: !!a[8] }); histPush(o, rt, a[3] / 100, a[4] / 100, 0, a[7]); return o; }); }
   if (s.an) { const old = new Map((G.animals || []).map(o => [o.id, o])); G.animals = s.an.map(a => { const o = old.get(a[0]) || { id: a[0], x: a[1] / 100, y: a[2] / 100, face: a[4] }; Object.assign(o, { st: ['graze', 'walk', 'flee', 'dead'][a[3]], rot: a[5] }); histPush(o, rt, a[1] / 100, a[2] / 100, 0, a[4]); return o; }); }
-  G.tunnels = (s.tn || []).map(a => ({ x: a[0], y: a[1], tx: a[2], ty: a[3], prog: a[4], team: a[5] }));
+  G.tunnels = (s.tn || []).filter(a => a.length > 8).map(a => ({ id: a[0], x: a[1], y: a[2], ph: ['open', 'down', 'under', 'arrive', 'collapse', 'closed'][a[3]] || 'closed', t: a[4], d: a[5], team: a[6], uid: a[7], pts: a[8] || null }));
+  for (const t of G.tunnels) { const u = G.umap && G.umap.get(t.uid); if (u) { u.pitX = t.x; u.pitY = t.y; u.sink = t.ph === 'down' ? clamp(t.t / TUN.down, 0, 1) : 0; } }
   const seen = new Set();
   for (const a of s.u || []) {
     if (!Array.isArray(a) || !U[UTYPES[a[1]]]) continue;
@@ -4661,6 +4833,7 @@ function drawStacks(b) {
 }
 function drawFlat(b, ghost, alpha = 1) {
   const kind = B[b.type].flat, z = cam.z;
+  if (kind === 'tunnel') return;   // drawn with its tunnel
   if (!ghost && kind === 'pit' && hostile(b.team, ME)) return;
   ctx.globalAlpha = (alpha ?? 1) * (ghost ? .7 : .35 + .65 * Math.min(1, b.built));
   if (kind === 'moat' && !ghost && b.built < 1) {   // marked: pegged outline, the dug earth darkens as the work goes on
@@ -5286,6 +5459,11 @@ function drawDog(u, p, z) {   // a lean desert hound: painted animation if prese
 }
 function drawUnit(u) {
   if (u.under || u.inKeep > 0) return;
+  if ((u.sink > 0 || u.working) && u.pitX != null && !u._sk) {   // going down into the pit: back edge under him, front lip over his legs
+    const t = (G.tunnels || []).find(q => q.uid === u.id), lip = toScreen(u.pitX, u.pitY).y + (IMG.tunnel_pit ? TW * cam.z * PIT_W * IMG.tunnel_pit.height / IMG.tunnel_pit.width * (PIT_LIP - PIT_HY) : 3 * cam.z);
+    u._sk = 1; ctx.save(); ctx.beginPath(); ctx.rect(-1e4, -1e4, 2e4, lip + 1e4); ctx.clip(); ctx.translate(0, (u.sink || 0) * U[u.type].h * cam.z * US * 1.05); drawUnit(u); ctx.restore(); u._sk = 0;
+    if (t) drawPitFront(t, cam.z, t.ph === 'open' ? clamp(t.t / TUN.open, 0, 1) : 1); return;
+  }
   if (u.inGate && G.buildings.includes(u.inGate) && FLK < .5) { const g0 = u.inGate; u.inGate = null; ctx.save(); gateClip(g0); drawUnit(u); ctx.restore(); u.inGate = g0; return; }
   const z = cam.z * US, p = toScreen(u.x, u.y, u.z * FL()), d = U[u.type];
   const sel = G.selUnits.includes(u) || G.selPeasant === u, hov = G.hoverObj === u, box = !sel && inDragBox(u, p), rk = d.crew ? d.w / 60 : 1;
@@ -5637,6 +5815,7 @@ function render() {
   if (FLK < .5) drawRangeUI();
   if (input.mode === 'ground') { }   // the range preview carries its own hints
   else if (cursorInfo && input.onCv !== false) label(input.mx, input.my - 20, cursorInfo[0], cursorInfo[1]);
+  else if (input.mode === 'tdig') label(input.mx, input.my - 18, 'Graben – Startpunkt anklicken', '#f3d9a4');
   else if (input.mode === 'amove') label(input.mx, input.my - 18, 'Angriffsbewegung – Ziel anklicken', '#ffb38a');
   else if (input.mode && input.mode.startsWith('tac:')) { if (input.onCv !== false) drawTacPreview(); }
   else if (input.mode === 'demolish') label(input.mx, input.my - 18, input.demStart ? 'Loslassen: ' + demBox(input.demStart, input.hover).length + ' Gebäude abreißen' : 'Abreißen – anklicken oder Rahmen ziehen für mehrere', '#ffb38a');
@@ -5931,9 +6110,9 @@ function updateInfo() {
     html = `<h3>${sel.length} Einheit${sel.length > 1 ? 'en' : ''}</h3>${c.engineer ? engRow : ''}<div class="unitrow">` + Object.entries(c).map(([t, n]) => `<div class="uchip sel" onclick="selTypeUI('${t}',event)" title="${Object.keys(c).length > 1 ? 'Klick: nur ' + U[t].name + ' auswählen · Shift+Klick: abwählen' : U[t].name}"><img src="${unitImg(t)}" alt="" onerror="this.style.display='none'"><span><b>${n}×</b> ${U[t].name}</span></div>`).join('') +
       `</div>${crewRow}${cats.length ? `<div class="row"><b>Geschosse:</b> ${cats.reduce((a, u) => a + (u.shots ?? 20), 0)} / ${cats.length * 20}<button class="btn" ${res.stone >= 10 && cats.some(u => (u.shots ?? 20) < 20) ? '' : 'disabled'} onclick="issue({k:'reload',ids:G.selUnits.map(u=>u.id)});setTimeout(refreshInfo,150)">Nachladen (10 Stein je Gerät)</button></div>` : ''}${cats.length ? `<div class="row"><b>Munition:</b>${Object.entries(AMMO).map(([k, n]) => `<button class="btn ${cats[0].ammo === k ? 'on' : ''}" onclick="ammoUI('${k}')">${n}${k === 'cow' ? ' (' + res.cows + ')' : ''}</button>`).join('')}</div>` : ''}
       <div class="cmdbar">${[['hold', 'st_hold', 'Stellung halten – bleiben stehen, schießen nur in Reichweite'], ['def', 'st_def', 'Verteidigen – greifen Feinde in der Nähe an und kehren zurück'], ['aggr', 'st_aggr', 'Angriffslustig – verfolgen jeden Feind in Sichtweite']].map(([k, ic, tt]) => `<button class="ibtn ${stance === k ? 'on' : ''}" onclick="stanceUI('${k}')" title="${tt}"><img src="assets/ui/${ic}.png" alt=""></button>`).join('')}<i class="sep"></i>${sel.length > 1 ? `<span class="forms">${Object.entries(FORMS).map(([k, n]) => `<button class="btn sm fbtn ${(G.form || 'clump') === k ? 'on' : ''}" onclick="formUI('${k}')" title="${{ clump: 'Haufen – alle eng um den Zielpunkt', line: 'Reihe – eine breite Linie quer zur Marschrichtung', wall: 'Schildwall – dichter Block, Nahkämpfer vorn, Schützen dahinter; im Stand −30 % Pfeilschaden', loose: 'Locker – weit auseinander, im Stand −15 % Pfeilschaden' }[k]}"><img src="assets/ui/form_${k}.png" alt="" onerror="this.remove()">${n}</button>`).join('')}</span><i class="sep"></i>` : ''}
-        <button class="ibtn" onclick="stopUI()" title="Anhalten (X)"><img src="assets/ui/cmd_stop.png" alt=""></button><button class="ibtn ${input.mode === 'amove' ? 'on' : ''}" onclick="input.mode='amove';refreshInfo()" title="Angriffsbewegung (T) – greifen unterwegs alles an"><img src="assets/ui/cmd_amove.png" alt=""></button>${sel.some(canShootGround) ? `<button class="ibtn ${input.mode === 'ground' ? 'on' : ''}" onclick="input.mode='ground';refreshInfo()" title="Stelle beschießen (A) – Schützen und Geräte schießen auf einen frei gewählten Punkt, bis Ihr einen neuen Befehl gebt"><img src="assets/ui/cmd_ground.png" alt="" onerror="this.replaceWith('◎')"></button>` : ''}<button class="ibtn" ${sel.some(u => u.type !== 'lord' && !U[u.type].crew) ? '' : 'disabled'} onclick="disbandUI()" title="Auflösen – werden wieder Bauern, Waffen zurück in die Waffenkammer"><img src="assets/ui/cmd_disband.png" alt=""></button>${sel.some(u => u.type === 'lord') ? '<button class="btn" onclick="openHall()">Bergfried (K)</button>' : ''}</div>
+        <button class="ibtn" onclick="stopUI()" title="Anhalten (X)"><img src="assets/ui/cmd_stop.png" alt=""></button><button class="ibtn ${input.mode === 'amove' ? 'on' : ''}" onclick="input.mode='amove';refreshInfo()" title="Angriffsbewegung (T) – greifen unterwegs alles an"><img src="assets/ui/cmd_amove.png" alt=""></button>${c.tunneler ? `<button class="ibtn ${input.mode === 'tdig' ? 'on' : ''}" onclick="input.mode='tdig';refreshInfo()" title="Graben – Wähle die Stelle, an der der Tunnel beginnen soll."><img src="assets/ui/cmd_dig.png" alt="" onerror="this.src='assets/ui/cur_dig.png'"></button>` : ''}${sel.some(canShootGround) ? `<button class="ibtn ${input.mode === 'ground' ? 'on' : ''}" onclick="input.mode='ground';refreshInfo()" title="Stelle beschießen (A) – Schützen und Geräte schießen auf einen frei gewählten Punkt, bis Ihr einen neuen Befehl gebt"><img src="assets/ui/cmd_ground.png" alt="" onerror="this.replaceWith('◎')"></button>` : ''}<button class="ibtn" ${sel.some(u => u.type !== 'lord' && !U[u.type].crew) ? '' : 'disabled'} onclick="disbandUI()" title="Auflösen – werden wieder Bauern, Waffen zurück in die Waffenkammer"><img src="assets/ui/cmd_disband.png" alt=""></button>${sel.some(u => u.type === 'lord') ? '<button class="btn" onclick="openHall()">Bergfried (K)</button>' : ''}</div>
       <div class="m">Haltung: <b>${{ hold: 'Stellung halten', def: 'Verteidigen', aggr: 'Angriffslustig' }[stance]}</b></div>
-      <div class="m">${sel.some(canShootGround) ? '<b>A</b>: Stelle beschießen · ' : ''}<b>Linksklick</b> auf Boden: marschieren · auf Feind: angreifen · auf eigene Mauer: hinaufsteigen${sel.some(u => digRate(u.type) > 0) && G.buildings.some(b => b.type === 'moat' && b.team === ME && b.built < 1) ? ' · <b>Abgesteckten Graben anklicken (Schaufel) = ausheben</b>' : ''}${c.ladderman ? ' · <b>Leiterträger: auf feindliche Mauer klicken</b>' : ''}${c.tunneler ? ' · <b>Tunnelgräber: auf feindliche Mauer, Turm oder Tor klicken</b> (nicht unter Wasser/Graben)' : ''}${c.siegetower ? ' · <b>Belagerungsturm: auf feindliche Mauer klicken</b>' : ''}${c.engineer ? ' · <b>Ingenieure: auf eigenes Gerät klicken = einsteigen, auf Zelt = mitbauen</b>' : ''}${c.trebuchet ? ' · Triboke sind ortsfest' : ''}${c.assassin ? ' · Assassinen klettern über Mauern' : ''} · <b>Rechtsklick</b>: Auswahl aufheben${onWall ? ' · <b>' + onWall + ' auf dem Wehrgang</b>' : ''}</div>`;
+      <div class="m">${sel.some(canShootGround) ? '<b>A</b>: Stelle beschießen · ' : ''}<b>Linksklick</b> auf Boden: marschieren · auf Feind: angreifen · auf eigene Mauer: hinaufsteigen${sel.some(u => digRate(u.type) > 0) && G.buildings.some(b => b.type === 'moat' && b.team === ME && b.built < 1) ? ' · <b>Abgesteckten Graben anklicken (Schaufel) = ausheben</b>' : ''}${c.ladderman ? ' · <b>Leiterträger: auf feindliche Mauer klicken</b>' : ''}${c.tunneler ? ' · <b>Tunnelgräber: „Graben“ drücken und den Startpunkt am Boden anklicken</b>' : ''}${c.siegetower ? ' · <b>Belagerungsturm: auf feindliche Mauer klicken</b>' : ''}${c.engineer ? ' · <b>Ingenieure: auf eigenes Gerät klicken = einsteigen, auf Zelt = mitbauen</b>' : ''}${c.trebuchet ? ' · Triboke sind ortsfest' : ''}${c.assassin ? ' · Assassinen klettern über Mauern' : ''} · <b>Rechtsklick</b>: Auswahl aufheben${onWall ? ' · <b>' + onWall + ' auf dem Wehrgang</b>' : ''}</div>`;
   } else {
     key = 'def' + Math.round(me.pop) + st.peas + st.housing + Object.values(st.fx).join();
     const enc = T().enclosed, wn = G.buildings.some(b => b.team === ME && (b.type === 'wall' || b.type === 'lowwall'));
@@ -6299,7 +6478,7 @@ function hoverTile() {
   const h = input.hover, o = inb(h.x, h.y) ? G.occ[h.y * N + h.x] : null;
   G.hoverObj = u || pickBuildingBySprite(input.mx, input.my) || (o && o.kind === 'b' && !(B[o.type].hidden && hostile(o.team, ME)) ? o : null);
   const bad = G.build && input.hover && canPlace(G.build, buildOrigin(G.build).x, buildOrigin(G.build).y, ME);
-  cv.style.cursor = CUR(input.pan ? 'grab' : input.mode === 'amove' ? 'target' : input.mode === 'demolish' ? 'demolish' : input.mode && input.mode.startsWith('tac:') ? 'target' : G.build ? (bad ? 'no' : 'build') :
+  cv.style.cursor = CUR(input.pan ? 'grab' : input.mode === 'amove' ? 'target' : input.mode === 'tdig' ? 'dig' : input.mode === 'demolish' ? 'demolish' : input.mode && input.mode.startsWith('tac:') ? 'target' : G.build ? (bad ? 'no' : 'build') :
     (haveSel && undug(G.hoverObj, ME) && G.selUnits.some(u => u.team === ME && digRate(u.type) > 0)) ? 'dig' : (G.hoverObj && hostile(G.hoverObj.team, ME) && haveSel) ? 'sword' : (haveSel && G.hoverObj && G.hoverObj.kind === 'b' && G.hoverObj.team === ME && WALK_Z[G.hoverObj.type] != null && G.hoverObj.built >= 1 && G.selUnits.some(u => u.team === ME && !U[u.type].mounted && !U[u.type].crew)) ? 'wall' : G.hoverObj ? 'ptr' : haveSel ? 'move' : 'ptr');
   if (CUR_HI.dig && cv.style.cursor.includes('cur_dig.png')) cv.style.cursor = CUR_HI.dig;
 }
@@ -6355,6 +6534,10 @@ cv.addEventListener('mousedown', e => {
     else issue({ k: 'flagMove', fid: G.selFlag.id, x: w.x, y: w.y });
     input.mode = null; G.flagPlace = null; click(420); setTimeout(refreshInfo, 150); return;
   }
+  if (input.mode === 'tdig') { const w = toWorld(e.clientX, e.clientY), x = Math.floor(w.x), y = Math.floor(w.y), ids = G.selUnits.filter(u => u.team === ME && U[u.type].tunnel).map(u => u.id);
+    if (!ids.length) { input.mode = null; refreshInfo(); return; }
+    if (!digSpotOk(ME, x, y)) { msg('Hier kann nicht gegraben werden', true); return; }   // stay in the mode
+    issue({ k: 'tdig', ids, x, y }); click(500); input.mode = null; refreshInfo(); return; }
   if (input.mode === 'ground') { const w = toWorld(e.clientX, e.clientY), ids = G.selUnits.filter(u => u.team === ME && canShootGround(u)).map(u => u.id); if (ids.length) { issue({ k: 'ground', ids, x: w.x, y: w.y }); G.fx.push({ type: 'mark', x: w.x, y: w.y, t: 0, life: .7, col: '#ff6a4a' }); say('sol_yes1', 2); click(560); } input.mode = null; refreshInfo(); return; }
   if (input.mode === 'amove') { sendOrder(e.clientX, e.clientY, true); input.mode = null; return; }
   if (input.mode && input.mode.startsWith('tac:')) { tacClick(e.clientX, e.clientY); return; }
@@ -6474,7 +6657,7 @@ addEventListener('keydown', e => {
   if (k === 'r' && G.build && GATES.includes(G.build) && !e.metaKey && !e.ctrlKey) { const bo = buildOrigin(G.build); G.buildRot = 1 - (G.buildRot ?? gateRot(bo.x, bo.y, B[G.build].s, ME)); click(400); msg('Tor gedreht (R).'); refreshInfo(); return; }
   input.keys[k] = true;
   if (G.edit) { if (k === 'r') KFEditor.isoKey('r'); if (e.key === 'Escape') KFEditor.isoKey('Escape'); else if ((e.ctrlKey || e.metaKey) && k === 'z') { KFEditor.isoKey('undo'); e.preventDefault(); } return; }
-  if (e.key === 'Escape') { if (!$('#pause').classList.contains('hidden')) return closePause(); if (!$('#hall').classList.contains('hidden')) return closeHall(); if (!$('#team').classList.contains('hidden')) return closeTeam(); if (input.mode === 'ground' || input.mode === 'amove') { input.mode = null; refreshInfo(); return; }   // stop aiming, keep the selection
+  if (e.key === 'Escape') { if (!$('#pause').classList.contains('hidden')) return closePause(); if (!$('#hall').classList.contains('hidden')) return closeHall(); if (!$('#team').classList.contains('hidden')) return closeTeam(); if (input.mode === 'ground' || input.mode === 'amove' || input.mode === 'tdig') { input.mode = null; refreshInfo(); return; }   // stop aiming, keep the selection
     if (input.mode === 'flag' || input.mode === 'flagmove' || (input.mode && input.mode.startsWith('tac:'))) { input.mode = null; G.flagPlace = null; G.flagAsk = 0; refreshInfo(); renderTactics(); return; }   // cancel placing, keep the selection
     if (!G.build && !input.mode && !input.wallStart && !G.selUnits.length && !G.selB && !G.selFlag) return openPause(); G.build = null; input.mode = null; input.wallStart = null; G.selB = null; G.selFlag = null; G.selUnits = []; buildCats(); refreshInfo(); }
   else if (e.key === ' ') { e.preventDefault(); if (!e.repeat) { G.flat = !G.flat; click(G.flat ? 380 : 300); } }
@@ -6796,7 +6979,7 @@ function applySave(S) {
   setMapSize(tl ? Math.round(Math.sqrt(tl)) : (S.cfg && S.cfg.size) || 128); CFG.size = N; ME = S.me || 0; nextId = S.nextId;
   const g = decodeGame(S);
   G = Object.assign(g, { selUnits: [], selB: null, build: null, hoverObj: null, miniBg: null, occ: new Array(NN).fill(null) });
-  G.groups = G.groups || {}; G.delayed = G.delayed || []; G.ladders = G.ladders || []; G.tunnels = G.tunnels || [];
+  G.groups = G.groups || {}; G.delayed = G.delayed || []; G.ladders = G.ladders || []; G.tunnels = (G.tunnels || []).filter(t => t.ph);
   migrateGame(G);
   for (const t of G.trees) G.occ[t.y * N + t.x] = t;
   for (const b of G.buildings) { const [bw, bh] = bWH(b); for (let j = 0; j < bh; j++) for (let k = 0; k < bw; k++) G.occ[(b.y + j) * N + b.x + k] = b; }
@@ -6905,7 +7088,7 @@ const GUIDE = [
 <li><b>Fernkämpfer</b> gehören auf Mauern und Türme (Linksklick auf die eigene Mauer). Speere und Piken halten Reiter, Schwertkämpfer und Ritter brechen Linien.</li>
 <li><b>Mauern</b> mit gedrückter Maus ziehen, Torhaus auf die Mauer setzen (R dreht). Geschlossene Mauern zählen als geschlossene Burg.</li>
 <li><b>Burggraben</b> nur abstecken – Truppen heben ihn mit der Schaufel aus. Pechgraben braucht Pech und wird mit Feuer entzündet.</li>
-<li><b>Belagerung:</b> Leiterträger an die Mauer, Rammbock ans Tor, Belagerungsturm an die Mauer, Katapulte gegen Türme, Tunnelgräber unter Mauern.</li>
+<li><b>Belagerung:</b> Leiterträger an die Mauer, Rammbock ans Tor, Belagerungsturm an die Mauer, Katapulte gegen Türme, Tunnelgräber: „Graben“ drücken und eine Startstelle wählen – unter der Erde suchen sie selbst die nächste Mauer.</li>
 <li><b>Fällt Euer Burgherr, ist das Spiel verloren.</b> Lasst ihn nicht allein vor die Mauer.</li></ul>
 <p class="m">F (oder das rote ! an der Minikarte) zeigt jeden Feind in Eurem Gebiet. Meldungen mit ➜ anklicken springt zum Ort.</p>`],
   ['Steuerung', `<table class="gt keys">

@@ -388,3 +388,15 @@ v118
   - Knöpfe „Bergfried“ und „Abreißen“: Symbol oben, Wort darunter – kein abgeschnittener Text mehr.
   - Baumenü: Kosten-Symbole wieder klein (v117 hatte sie bei langen Namen vergrößert), sehr lange Namen
     brechen zweimal um (Tunnel-/gräbergilde), weitere Namen wie Zinnen-/mauer brechen sauber.
+
+v119
+  - Tunnelgräber neu: Tunnelgräber wählen, „Graben“ (Schaufel-Knopf) drücken und eine Startstelle am Boden
+    anklicken. Er läuft hin, gräbt eine Grube, steigt hinab – eine Bodenwölbung wandert unter der Erde zur nächsten
+    feindlichen Mauer, zum Torhaus oder kleinen Turm. Dort stürzt das Mauerstück ein (Tore/Türme werden schwer
+    beschädigt). Nicht unter Wasser, Burggraben, Fels oder große Türme; ohne Ziel in Reichweite stürzt der Tunnel
+    folgenlos ein. Der Eingang kann zerstört werden – dann ist der Tunnelgräber verloren.
+  - Neue Grafiken (Grube, Erdwölbung, zugeschüttete Mulde, Schaufel-Knopf) und Geräusche (Scharren, Aushub,
+    Abstieg, Graben unter der Erde, Einsturz, Steinbruch, Geröll).
+  - Computer-Gegner setzen ihre Tunnelgräber jetzt tatsächlich ein (sie werden vor den Soldaten rekrutiert).
+  - Laufende Tunnel bleiben beim Speichern und Laden erhalten.
+  Mehrspieler: alle brauchen v119.
