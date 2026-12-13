@@ -212,6 +212,8 @@ canvas#view{position:fixed;inset:0;display:block}
 .card li{margin:2px 0}
 .big{font:800 21px Cinzel,serif;background:linear-gradient(#c23a30,#7a1a14);color:#fff3d6;border:2px solid #f3d58a;border-radius:8px;padding:11px 32px;cursor:url(assets/ui/cur_ptr.png) 1 1,pointer;margin:10px;box-shadow:0 4px 18px rgba(0,0,0,.6)}
 .big:hover{filter:brightness(1.15)}
+#tKeep,#tDem{flex-direction:column;justify-content:center;gap:1px;line-height:1;font-size:10px;padding:0 4px;flex:none;min-width:72px;height:46px}   /* icon on top, word below: long words fit */
+#tKeep img{height:20px;display:block!important} #tDem i{font-style:normal;font-size:15px;line-height:1}
 .diff{margin-top:10px}
 .hidden{display:none!important}
 #tools{min-width:0;overflow-x:auto;scrollbar-width:none}
@@ -283,7 +285,7 @@ kbd{font:700 11px monospace;background:#fff7e2;border:1px solid #8a6a44;border-b
 .bb.sel{background:radial-gradient(ellipse at 50% 60%,rgba(255,200,90,.8),transparent 72%);box-shadow:none}
 .bb b{color:#3a1a08;text-shadow:0 1px 0 rgba(255,245,215,.8);max-width:100%;hyphens:manual;overflow-wrap:anywhere}
 .bb img{filter:drop-shadow(1px 3px 2px rgba(60,30,5,.45))}
-.bb.two img{height:40px}.bb.two b{line-height:1}
+.bb.two>img{height:40px}.bb.two b{line-height:1}
 .uchip{background:none;border-radius:0;border-bottom:1px solid rgba(90,55,25,.35)}
 .uchip:hover{background:radial-gradient(ellipse at 50% 40%,rgba(255,230,160,.7),transparent 72%)}
 .stock{background:none;border-radius:0;border-bottom:1px solid rgba(90,55,25,.3)}
@@ -553,7 +555,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="game.js?v=117"></script>
-<script src="editor.js?v=117"></script>
+<script src="game.js?v=118"></script>
+<script src="editor.js?v=118"></script>
 </body>
 </html>

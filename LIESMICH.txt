@@ -383,3 +383,8 @@ v116
 v117
   - Baumenü: lange Namen (Tunnelgräbergilde, Ingenieursgilde, Waffenkammer …) brechen mit Bindestrich um
     statt in den Nachbarn zu laufen; mehr Abstand zwischen den Gebäuden.
+
+v118
+  - Knöpfe „Bergfried“ und „Abreißen“: Symbol oben, Wort darunter – kein abgeschnittener Text mehr.
+  - Baumenü: Kosten-Symbole wieder klein (v117 hatte sie bei langen Namen vergrößert), sehr lange Namen
+    brechen zweimal um (Tunnel-/gräbergilde), weitere Namen wie Zinnen-/mauer brechen sauber.

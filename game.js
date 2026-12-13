@@ -5738,8 +5738,8 @@ function buildCats() {
   const tools = document.createElement('div'); tools.id = 'tools';
   const client = NET.mode === 'client';
   tools.innerHTML = `
-    <div class="tool tex-wood" id="tKeep" data-tip="Bergfried betreten (K)"><img src="assets/keep.png" style="height:28px" alt="">Bergfried</div>
-    <div class="tool tex-wood ${input.mode === 'demolish' ? 'on' : ''}" id="tDem" data-tip="Abreißen: eigenes Gebäude anklicken oder mit gedrückter Maustaste einen Rahmen über mehrere ziehen (halbe Kosten zurück)">⚒ Abreißen</div>
+    <div class="tool tex-wood" id="tKeep" data-tip="Bergfried betreten (K)"><img src="assets/keep.png" alt=""><span>Bergfried</span></div>
+    <div class="tool tex-wood ${input.mode === 'demolish' ? 'on' : ''}" id="tDem" data-tip="Abreißen: eigenes Gebäude anklicken oder mit gedrückter Maustaste einen Rahmen über mehrere ziehen (halbe Kosten zurück)"><i>⚒</i><span>Abreißen</span></div>
     <div class="tool tex-wood ${G.speed === 0 ? 'on' : ''} ${client ? 'dis' : ''}" data-speed="0" data-tip="Pause (Leertaste)">❚❚</div>
     <div class="tool tex-wood ${G.speed === 1 ? 'on' : ''} ${client ? 'dis' : ''}" data-speed="1">1×</div>
     <div class="tool tex-wood ${G.speed === 2 ? 'on' : ''} ${client ? 'dis' : ''}" data-speed="2">2×</div>
@@ -5756,16 +5756,17 @@ function buildCats() {
   const box = $('#btns'); box.innerHTML = '';
   for (const t of CATS[G.tab][2]) {
     const d = B[t];
-    const el = document.createElement('div'); el.className = 'bb' + (G.build === t ? ' sel' : '') + (bbName(d.name) !== d.name || d.name.length > 12 ? ' two' : ''); el.dataset.t = t;
+    const el = document.createElement('div'); el.className = 'bb' + (G.build === t ? ' sel' : ''); el.dataset.t = t;
     el.innerHTML = `<img src="${imgSrc(t)}" alt=""><b>${bbName(d.name)}</b><div class="c">${costHtml(d.cost)}</div>`;
     el.onclick = () => { G.build = G.build === t ? null : t; input.mode = null; G.selB = null; G.selUnits = []; input.wallStart = null; click(600); buildCats(); refreshInfo(); };
     el.onmouseenter = () => { $('#hint').textContent = `${d.name} — ${d.desc || ''}${d.workers ? ' · Arbeiter: ' + d.workers : ''}`; };
     el.onmouseleave = () => { $('#hint').textContent = ''; };
     box.appendChild(el);
+    const nb = el.querySelector('b'); if (nb && nb.offsetHeight > 16) el.classList.add('two');   // the name took two lines: smaller picture, so the costs stay visible
   }
   updateAffordable();
 }
-const bbName = n => n.length > 11 && !/[ -]/.test(n) ? n.replace(/(speicher|kammer|schmied|gilde|zelt|posten|bühne|platz|gespann|werkstatt|hütte|haus|turm|farm)$/i, '\u00AD$1') : n;   // long compound names break at a sensible joint with a hyphen
+const bbName = n => n.length > 9 && !/[ -]/.test(n) ? n.replace(/(speicher|kammer|schmied|gilde|zelt|posten|bühne|platz|gespann|werkstatt|hütte|haus|turm|farm|mauer|graben|brücke|stand|garten|händler|macher|drechsler|brauerei|bäckerei|mühle|lager|fäller|bruch|becken|sieder)$/i, '\u00AD$1').replace(/^(Tunnel|Belagerungs)(?=\S{9})/, '$1\u00AD') : n;   // long compound names break at a sensible joint with a hyphen
 function updateAffordable() { const me = T(); if (!me || G.edit) return; for (const el of $$('.bb')) if (B[el.dataset.t]) el.classList.toggle('no', !affordable(B[el.dataset.t].cost, me.res)); }
 function bindTips(root) {
   root.querySelectorAll('[data-tip]').forEach(el => {
