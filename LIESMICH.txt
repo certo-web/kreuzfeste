@@ -414,3 +414,6 @@ v120
 
 v121
   - Der Mangonel dreht sich jetzt auch in 8 Richtungen (neue Vorder-, Seiten- und Rückansichten).
+
+v122
+  - Tunnel: die wandernde Erdwölbung ist kleiner, flacher und dezenter, die Spur dahinter feiner.

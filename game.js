@@ -2097,14 +2097,14 @@ function drawTunnels(vis) {
       for (let k = 4; k >= 1; k--) {   // just behind it the earth settles back within about a second
         const back = t.d - k * .3; if (back <= .2) continue; const p = tunnelAt(t, back); if (!vis(Math.floor(p.x), Math.floor(p.y))) continue;
         const q = toScreen(p.x, p.y), [r, g, b] = groundTone(p.x, p.y);
-        ctx.fillStyle = `rgba(${Math.min(255, r + 18)},${Math.min(255, g + 14)},${Math.min(255, b + 8)},${(.22 * (1 - k / 5)).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(q.x, q.y, (9 - k) * z, (4.5 - k * .5) * z, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = `rgba(${Math.min(255, r + 18)},${Math.min(255, g + 14)},${Math.min(255, b + 8)},${(.22 * (1 - k / 5)).toFixed(3)})`; ctx.beginPath(); ctx.ellipse(q.x, q.y, (6 - k * .8) * z, (3 - k * .4) * z, 0, 0, 7); ctx.fill();
       }
       const h = tunnelAt(t, t.d); if (!vis(Math.floor(h.x), Math.floor(h.y))) continue;
       const q = toScreen(h.x, h.y), [r, g, b] = groundTone(h.x, h.y), wob = Math.sin(t.d * 9) * .08, R = (10 + wob * 10) * z * rise;
       if (IMG.tunnel_bump) {   // the painted bump, squashed flat and breathing a little as it rises, peaks and sinks
-        const im = IMG.tunnel_bump, w = TW * z * (1.15 + wob) * rise, hh = w * im.height / im.width * (.55 + .12 * Math.sin(t.d * 4.3));
-        ctx.drawImage(im, q.x - w / 2, q.y - hh * .72, w, hh);
-        for (let i = 0; i < 3; i++) { const ph = (t.d * 2.3 + i / 3) % 1, ang = hs(i, t.id) * 6.28; ctx.fillStyle = `rgba(${r * .7 | 0},${g * .65 | 0},${b * .55 | 0},${(1 - ph).toFixed(2)})`; ctx.beginPath(); ctx.arc(q.x + Math.cos(ang) * w * .4 * (.7 + ph * .6), q.y + Math.sin(ang) * w * .15 * (.7 + ph * .6), 1.3 * z, 0, 7); ctx.fill(); }
+        const im = IMG.tunnel_bump, w = TW * z * (.82 + wob * .5) * rise, hh = w * im.height / im.width * (.42 + .06 * Math.sin(t.d * 4.3));   // a low, modest swell – not a mound
+        ctx.globalAlpha = .9; ctx.drawImage(im, q.x - w / 2, q.y - hh * .7, w, hh); ctx.globalAlpha = 1;
+        for (let i = 0; i < 2; i++) { const ph = (t.d * 2.3 + i / 2) % 1, ang = hs(i, t.id) * 6.28; ctx.fillStyle = `rgba(${r * .7 | 0},${g * .65 | 0},${b * .55 | 0},${(.8 * (1 - ph)).toFixed(2)})`; ctx.beginPath(); ctx.arc(q.x + Math.cos(ang) * w * .4 * (.7 + ph * .5), q.y + Math.sin(ang) * w * .14 * (.7 + ph * .5), .9 * z, 0, 7); ctx.fill(); }
         continue;
       }
       ctx.fillStyle = `rgba(${r * .62 | 0},${g * .58 | 0},${b * .5 | 0},.55)`; ctx.beginPath(); ctx.ellipse(q.x + 2 * z, q.y + 2 * z, R * 1.05, R * .5, 0, 0, 7); ctx.fill();
