@@ -411,3 +411,6 @@ v120
     fällt das Geschütz mit.
   - Einheiten auf dem Großen Turm stehen sichtbar auf der Plattform statt auf dem hinteren Zinnenrand.
   Mehrspieler: alle brauchen v120.
+
+v121
+  - Der Mangonel dreht sich jetzt auch in 8 Richtungen (neue Vorder-, Seiten- und Rückansichten).
