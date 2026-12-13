@@ -425,8 +425,10 @@ function scalePersona(k) {
   return p;
 }
 const PSC = {};
-const LORD_TAG = { kadar: 'der Ausgewogene', malik: 'der Belagerer', tarik: 'der Plünderer', zahra: 'die Festungsherrin', tilo: 'der Zauderer', ragna: 'die Kolbenherrin', farid: 'der Gärtner', nahla: 'die Brandstifterin',
-  samira: 'die Wirtschafterin', bero: 'der Sturmbock', alwin: 'der Ordner', jorin: 'der Reiter', vesta: 'die Zöllnerin', sorin: 'der Meuchler', hilde: 'die Grenzwächterin', enno: 'der Mönchsabt' };   // own epithets: the play style at a glance
+const LORD_TAG = { kadar: 'gemischte Heere, später Belagerung', malik: 'Belagerungsmeister, jagt den Reichsten', tarik: 'Dauerplünderer, jagt den Schwächsten', zahra: 'Festung, seltene Riesenwellen',
+  tilo: 'Feigling mit Lanzen, früh und schwach', ragna: 'Kolben und Bolzen', farid: 'Gärtner mit kleiner Garde', nahla: 'Reiter und Feuer, sehr früh',
+  samira: 'Wirtschaftsmeisterin, langer Druck', bero: 'Rammbock-Draufgänger', alwin: 'Ritterheer, spät aber vollzählig', jorin: 'frühe Ritterüberfälle',
+  vesta: 'Kolben, Bolzen und Meuchler', sorin: 'Inselherr mit Meuchelmördern', hilde: 'Ritterreserve, treue Verbündete', enno: 'Mönchsmassen mit Katapulten' };   // own epithets: the play style at a glance
 const PS = tm => { const k = tm && tm.lk && PERSONA[tm.lk] ? tm.lk : 'kadar', key = k + '|' + lordLevel() + '|' + (CFG.gold || 0); return PSC[key] || (PSC[key] = scalePersona(k)); };
 const wpick = list => { let tot = 0; for (const [, w] of list) tot += w; let r = Math.random() * tot; for (const [t, w] of list) if ((r -= w) <= 0) return t; return list[0][0]; };
 const stageOf = (P, w) => P.att.stages[w < 2 ? 0 : w < 4 ? 1 : 2];

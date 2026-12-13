@@ -375,3 +375,7 @@ v115
   - Geduldige Gegner warten, bis sie ihr Heer bezahlen können, statt Mini-Wellen zu schicken.
   - Eigene Beinamen hinter den Namen (z. B. „der Zauderer“, „die Festungsherrin“).
   - Felsmassive aus dem Editor sperren jetzt ihre ganze Bildfläche (abgerundet 5×5), auch auf alten Karten.
+
+v116
+  - Schärfere Beinamen in der Lobby, die den Spielstil sofort zeigen, z. B. „Feigling mit Lanzen, früh und schwach“,
+    „Kolben und Bolzen“, „Rammbock-Draufgänger“, „Festung, seltene Riesenwellen“, „Mönchsmassen mit Katapulten“.
