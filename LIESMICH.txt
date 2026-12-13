@@ -422,3 +422,6 @@ v123
   - Zecher: Wenn die Schenke Bier ausschenkt, torkeln 1–3 Betrunkene eine Weile vor der Schenke herum
     (mit „hicks!“ und „Prost!“) – auch wenn alle Bauern Arbeit haben. Kommen Feinde, verschwinden sie.
     Arbeitslose Bauern werden wie bisher zusätzlich betrunken.
+
+v124
+  - Karteneditor: Die Spielansicht war komplett braun (Fehler aus v114) – der Boden wird wieder gezeichnet.

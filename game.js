@@ -4552,8 +4552,9 @@ function sandTone() {   // the stand-in for a not yet painted chunk has the colo
   try { const c = document.createElement('canvas'); c.width = c.height = 8; const g = c.getContext('2d'); g.drawImage(im, 0, 0, 8, 8); const d = g.getImageData(0, 0, 8, 8).data; let r = 0, gg = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; } const n = d.length / 4; sandT = `rgb(${r / n * .92 | 0},${gg / n * .92 | 0},${b / n * .92 | 0})`; } catch (e) { sandT = '#c8a56c'; }
   return sandT;
 }
-function staleTerrain() { for (const k of TCACHE.keys()) TSTALE.add(k); for (const k of LOCACHE.keys()) TSTALE.add('l' + k); }   // repaint everything, but keep showing the old ground meanwhile
-function dirtyTerrain(x0, y0, x1, y1) {   // repaint only the chunks around an edit (the editor), the rest stays cached
+function staleTerrain() { terrainCanvas = true; for (const k of TCACHE.keys()) TSTALE.add(k); for (const k of LOCACHE.keys()) TSTALE.add('l' + k); }   // repaint everything, but keep showing the old ground meanwhile
+function dirtyTerrain(x0, y0, x1, y1) {
+  terrainCanvas = true;   // repaint only the chunks around an edit (the editor), the rest stays cached
   for (let cy = Math.floor((y0 - 2) / CH); cy <= Math.floor((y1 + 2) / CH); cy++) for (let cx = Math.floor((x0 - 2) / CH); cx <= Math.floor((x1 + 2) / CH); cx++) { TSTALE.add(cx + ',' + cy); TSTALE.add('l' + cx + ',' + cy); }
 }
 
