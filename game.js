@@ -577,8 +577,11 @@ function flatIcon(kind) {
 }
 const imgSrc = t => FLATSRC[t] || `assets/${({ bearpit: 'bearplace', kennel: 'cage' })[t] || t}.png`;
 let imagesLoaded = false;
-function loadImg(src) { return new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; }); }
-async function loadImages() {
+const LOADP = { done: 0, total: 0 };   // loading progress of the pictures, shown on the start button
+function loadImg(src) { LOADP.total++; return new Promise(res => { const im = new Image(); let fin = false; const end = v => { if (fin) return; fin = true; LOADP.done++; res(v); }; im.onload = () => end(im); im.onerror = () => end(null); setTimeout(() => end(null), 30000); im.src = src; }); }   // a stuck file cannot block the start for ever
+let imgP = null;
+function loadImages() { return imgP || (imgP = loadImages0()); }   // one shared load, also when the start page already began it
+async function loadImages0() {
   if (imagesLoaded) return;
   const jobs = [];
   for (const n of SPRITES) jobs.push(loadImg('assets/' + n + '.png').then(im => { if (im) IMG[n] = im; }));
@@ -6875,9 +6878,13 @@ function bootUI() {
   if (!window.__loop) { window.__loop = 1; requestAnimationFrame(frame); }
   netChip();
 }
-$('#go').onclick = async () => {
-  $('#go').textContent = 'Lade …';
-  await loadImages();
+$('#go').onclick = async () => { try { await goStart(); } catch (e) { reportErr('start', e); $('#go').textContent = 'Spiel beginnen'; $('#go').disabled = false; netStatus('Der Start ist fehlgeschlagen: ' + (e && e.message || e) + ' – bitte die Seite neu laden (Strg+F5) und noch einmal versuchen.'); } };
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('load', () => setTimeout(() => { loadImages(); }, 600));   // the pictures load in the background while the lobby is set up
+async function goStart() {
+  if ($('#go').disabled) return; $('#go').disabled = true;
+  const show = () => { if (!imagesLoaded) $('#go').textContent = 'Lade Grafiken … ' + (LOADP.total ? Math.floor(LOADP.done / LOADP.total * 100) : 0) + ' %'; };
+  show(); const iv = setInterval(show, 250);
+  try { await loadImages(); } finally { clearInterval(iv); $('#go').disabled = false; }
   const players = NET.mode === 'host' ? NET.players : [{ name: $('#pname').value || 'Burgherr' }];
   $('#go').textContent = 'Spiel beginnen';
   if (players.length > maxHumans()) return netStatus('Zu viele Spieler für diese Karte (' + maxHumans() + ' Burgen).');
@@ -6887,7 +6894,7 @@ $('#go').onclick = async () => {
   newGame(players);
   if (NET.mode === 'host') startAsHost();
   bootUI();
-};
+}
 
 // ================================================================ loop
 let last = 0, acc = 0, hudT = 0, miniT = 0;

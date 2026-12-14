@@ -425,3 +425,8 @@ v123
 
 v124
   - Karteneditor: Die Spielansicht war komplett braun (Fehler aus v114) – der Boden wird wieder gezeichnet.
+
+v125
+  - Start: Die Grafiken (rund 80 MB) laden schon im Hintergrund, während man Name und Einstellungen wählt.
+    „Spiel beginnen“ zeigt den Ladefortschritt in Prozent; eine hängende Datei blockiert den Start nicht mehr
+    (nach 30 s wird sie übersprungen); schlägt der Start fehl, erscheint eine Meldung statt nichts.
