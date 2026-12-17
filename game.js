@@ -4211,9 +4211,9 @@ function joinGame() {
   clientConnect(code);
 }
 // ICE: several public STUN servers for the direct line; a relay (TURN) only if one is configured – the free PeerJS relays no longer exist (Dec 2026)
-const TURN_CFG = null;   // e.g. { urls: ['turn:…:3478', 'turns:…:443?transport=tcp'], username: '…', credential: '…' } – a relay for players behind strict networks
+const TURN_CFG = { urls: ['turn:global.relay.metered.ca:80', 'turn:global.relay.metered.ca:80?transport=tcp', 'turn:global.relay.metered.ca:443', 'turns:global.relay.metered.ca:443?transport=tcp'], username: '46d4f74fce98623bc17840a6', credential: 'me/mIEfZSBOw80dW' };   // relay (Metered) for players behind strict networks
 function iceServers() {
-  const L = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
+  const L = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.relay.metered.ca:80' }];
   let t = TURN_CFG; try { const o = JSON.parse(localStorage.getItem('kf_turn') || 'null'); if (o && o.urls) t = o; } catch (e) { }
   if (t) L.push(t); return L;
 }

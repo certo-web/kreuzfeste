@@ -436,3 +436,7 @@ v126
     öffentliche Vermittlungs-Server (Google, Cloudflare) für die Direktverbindung. Klappt die Verbindung nicht,
     erscheint nach 15 s eine klare Meldung statt endlosem Warten. Ein eigener Relais-Zugang (TURN) kann
     eingetragen werden.
+
+v127
+  - Mehrspieler: eigener Relais-Server (Metered) – Verbindungen klappen jetzt auch zwischen strengen Netzen
+    (Handy-Hotspot, Firmen-/Uni-WLAN, manche Router).
