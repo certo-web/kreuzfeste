@@ -4046,7 +4046,7 @@ function hostGame() {
   renderPlist();
 }
 function hostListen(code, onOpen, tries = 0) {   // the host answers under 'kreuzfeste-CODE'; after a reload that name may still be taken for a moment
-  const p = NET.peer = new Peer('kreuzfeste-' + code);
+  const p = NET.peer = newPeer('kreuzfeste-' + code);
   p.on('open', onOpen);
   hostAttach(p, code, onOpen, tries);
 }
@@ -4123,7 +4123,7 @@ function hostFromSave(S, code, me, peer, note) {   // carry on as host: after a 
 }
 function probeHost(code) {   // is somebody else running this match now (a player took it over)? then join him instead of fighting for the code
   if (NET.probing || typeof Peer === 'undefined') return; NET.probing = true;
-  const p = new Peer(); let done = false; const end = () => { if (done) return; done = true; NET.probing = false; try { p.destroy(); } catch (e) { } };
+  const p = newPeer(); let done = false; const end = () => { if (done) return; done = true; NET.probing = false; try { p.destroy(); } catch (e) { } };
   setTimeout(end, 8000); p.on('error', end);
   p.on('open', () => { const c = p.connect('kreuzfeste-' + code, { reliable: true }); c.on('open', () => { if (done) return; end(); if (NET.mode === 'host' && NET.code === code) switchToClient(code); }); });
 }
@@ -4156,7 +4156,7 @@ async function tryTakeover() {   // the host is gone for good: whoever comes fir
   if (NET.tkBusy || NET.mode !== 'client' || typeof Peer === 'undefined') return; NET.tkBusy = true;
   const S = await netLoadSave().catch(() => null);
   if (!S || !S.net || S.net.code !== NET.code || S.net.matchId !== NET.matchId || NET.mode !== 'client' || !NET.rejoin) { NET.tkBusy = false; return; }
-  const p = new Peer('kreuzfeste-' + NET.code);
+  const p = newPeer('kreuzfeste-' + NET.code);
   p.on('open', () => {
     NET.tkBusy = false;
     if (!NET.rejoin || NET.mode !== 'client') { try { p.destroy(); } catch (e) { } return; }
@@ -4210,12 +4210,21 @@ function joinGame() {
   for (const st of kfStores()) try { st.setItem('kf_name', $('#pname').value); } catch (e) { }
   clientConnect(code);
 }
+// ICE: several public STUN servers for the direct line; a relay (TURN) only if one is configured – the free PeerJS relays no longer exist (Dec 2026)
+const TURN_CFG = null;   // e.g. { urls: ['turn:…:3478', 'turns:…:443?transport=tcp'], username: '…', credential: '…' } – a relay for players behind strict networks
+function iceServers() {
+  const L = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
+  let t = TURN_CFG; try { const o = JSON.parse(localStorage.getItem('kf_turn') || 'null'); if (o && o.urls) t = o; } catch (e) { }
+  if (t) L.push(t); return L;
+}
+function newPeer(id) { const o = { config: { iceServers: iceServers() } }; return id ? new Peer(id, o) : new Peer(o); }
 function clientConnect(code) {
   if (NET.peer) { try { NET.peer.destroy(); } catch (e) { } }
-  const p = NET.peer = new Peer();
+  const p = NET.peer = newPeer();
   p.on('error', e => { if (NET.peer !== p || NET.rejoin) return; netStatus('Fehler: ' + e.type + (e.type === 'peer-unavailable' ? ' – Code stimmt nicht oder der Host ist offline.' : '')); });
   p.on('open', () => {
     const c = p.connect('kreuzfeste-' + code, { reliable: true }); NET.host = c;
+    if (!NET.rejoin) { netStatus('Verbinde mit dem Host …'); setTimeout(() => { if (NET.host === c && !c.open && !NET.rejoin && NET.mode === 'client') netStatus('Keine Verbindung zum Host möglich. Meist blockiert eines der beiden Netzwerke die Direktverbindung (Handy-Hotspot, Firmen-, Schul- oder Uni-WLAN, manche Router). Versucht ein anderes Netz – oder der andere hostet. Code richtig? Beide auf derselben Version (Strg+F5)?'); }, 15000); }
     c.on('open', () => { c.send({ t: 'hello', proto: PROTO, name: $('#pname').value || 'Spieler' }); NET.lastRx = performance.now(); netSessSave(); if (!NET.rejoin) netStatus('Verbunden. Warte, bis der Host startet …'); });
     c.on('data', onClientData);
     c.on('error', e => reportErr('connection', e));

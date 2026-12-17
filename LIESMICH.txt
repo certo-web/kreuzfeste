@@ -430,3 +430,9 @@ v125
   - Start: Die Grafiken (rund 80 MB) laden schon im Hintergrund, während man Name und Einstellungen wählt.
     „Spiel beginnen“ zeigt den Ladefortschritt in Prozent; eine hängende Datei blockiert den Start nicht mehr
     (nach 30 s wird sie übersprungen); schlägt der Start fehl, erscheint eine Meldung statt nichts.
+
+v126
+  - Mehrspieler: Die kostenlosen Relais-Server von PeerJS gibt es nicht mehr. Das Spiel nutzt jetzt mehrere
+    öffentliche Vermittlungs-Server (Google, Cloudflare) für die Direktverbindung. Klappt die Verbindung nicht,
+    erscheint nach 15 s eine klare Meldung statt endlosem Warten. Ein eigener Relais-Zugang (TURN) kann
+    eingetragen werden.
