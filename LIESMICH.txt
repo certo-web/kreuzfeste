@@ -440,3 +440,6 @@ v126
 v127
   - Mehrspieler: eigener Relais-Server (Metered) – Verbindungen klappen jetzt auch zwischen strengen Netzen
     (Handy-Hotspot, Firmen-/Uni-WLAN, manche Router).
+
+v128
+  - Sicherheit: Die Netzwerk-Bibliothek (PeerJS) wird nur noch geladen, wenn sie unverändert ist (Prüfsumme).
