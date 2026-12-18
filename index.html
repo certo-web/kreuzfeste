@@ -349,6 +349,10 @@ body.editing #top,body.editing #scribe,body.editing #log{display:none!important}
 #editor{position:fixed;inset:0;z-index:25;display:flex;flex-direction:column;background:#1b130b}
 #editor.hidden{display:none}
 #netQ i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:middle;box-shadow:0 0 5px rgba(0,0,0,.6)}
+.statusbar{position:absolute;right:14px;bottom:10px;z-index:3;font:600 12px system-ui,sans-serif;color:#f3e3bf;background:rgba(20,12,6,.72);padding:5px 10px;border-radius:6px;display:flex;gap:12px;align-items:center}
+.statusbar i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:0}
+.perfbox{font:12px/1.45 ui-monospace,Menlo,monospace;background:rgba(255,250,235,.6);border:1px solid #c9b48a;border-radius:4px;padding:6px 8px;max-height:220px;overflow:auto;white-space:pre-wrap}
+#perfHud{position:fixed;left:8px;top:52px;z-index:12;font:11px/1.35 ui-monospace,Menlo,monospace;color:#fbe9c0;background:rgba(15,9,4,.72);padding:4px 7px;border-radius:5px;pointer-events:none;white-space:pre}
 #guide{z-index:60}#guide .guidebox{width:min(820px,94vw);max-height:90vh;display:flex;flex-direction:column;text-align:left}
 #guide .gtabs{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px}#guide .gtabs .btn.on{filter:brightness(1.25);box-shadow:inset 0 0 0 2px #fbe3a6}
 #guide .gbody{overflow:auto;flex:1;padding:2px 6px 8px;font:500 15px/1.45 "Alegreya Sans",sans-serif;color:#3a2010}
@@ -464,6 +468,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
 
 <div class="screen" id="start" style="background-image:url(assets/title.jpg)">
   <h1>Kreuzfeste</h1><div class="subtitle">Herrscher der Wüste</div>
+  <div id="statusBar" class="statusbar"></div>
   <p id="tagline">Errichte deine Burg im Heiligen Land, führe dein Volk durch Dürre und Krieg – und trotze den Herrschern der Wüste.</p>
   <div class="lobby tex-parch frame">
     <div class="lcol">
@@ -543,6 +548,11 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
     <label class="chk"><input type="checkbox" id="optEco"> Stromsparmodus – weniger Hitze und Lüfter (30 Bilder/s, geringere Auflösung)</label>
     <div class="srow">Scrolltempo <input type="range" id="optScroll" min="40" max="300" value="100"></div>
     <div class="srow">Zoomtempo <input type="range" id="optZoom" min="40" max="250" value="100"></div>
+    <label class="chk"><input type="checkbox" id="optPerf"> Leistungsanzeige im Spiel (Bilder/s, Ping, Datenpakete)</label>
+    <h3 style="margin:10px 0 4px">Leistung &amp; Netzwerk</h3>
+    <div id="perfBox" class="perfbox">Startet ein Spiel, dann erscheinen hier die Messwerte.</div>
+    <div class="srow" style="gap:6px"><button class="btn" id="perfCopy">Bericht kopieren</button><span class="m" id="perfMsg"></span></div>
+    <div class="m" id="verLine"></div>
     <button class="big" id="setClose">Fertig</button>
   </div>
 </div>
@@ -555,7 +565,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
-<script src="game.js?v=129"></script>
-<script src="editor.js?v=129"></script>
+<script src="game.js?v=130"></script>
+<script src="editor.js?v=130"></script>
 </body>
 </html>

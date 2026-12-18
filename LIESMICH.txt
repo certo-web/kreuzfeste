@@ -447,3 +447,14 @@ v128
 v129
   - Mehrspieler: Relais jetzt über Cloudflare (bis 1.000 GB im Monat kostenlos). Die Zugangsdaten holt das Spiel
     kurzlebig von einem eigenen Cloudflare-Programm – kein Passwort steht mehr im Spiel. Metered ist entfernt.
+
+v130
+  - Startseite: Versionsnummer und Statuspunkte (Online-Vermittlung, Relais, Grafiken).
+  - Einstellungen → „Leistung & Netzwerk": Bilder/s, Rechenzeiten, Ping, Paket-Takt und -Lücken, Verspätung,
+    Puffer, Datenmenge, Schnellspur, Host-Last und je Mitspieler übersprungene Pakete. „Bericht kopieren"
+    kopiert alles zum Einfügen in den Chat. Optional eine kleine Anzeige im Spiel.
+  - Mehrspieler flüssiger: Bewegungen laufen zusätzlich über eine Schnellspur ohne Nachsenden. Ein verlorenes
+    Paket hält die Armeen nicht mehr an, bis es neu gesendet ist.
+  - Der Abspiel-Puffer passt sich der Leitung an (ruhig: klein, wackelig: größer), kleine Korrekturen werden
+    weich übergeblendet statt zu springen, der Host sendet im gleichmäßigen 10-Hz-Takt.
+  - Alle Spieler brauchen dieselbe Version (Seite neu laden).

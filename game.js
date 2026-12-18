@@ -744,7 +744,7 @@ const US = 0.66;   // people are small next to walls, towers and houses, as in t
 let FLK = 0, flkLast = 0;   // 0 = normal, 1 = flat ground plans (render only, never touches the simulation)
 function flatStep() { const now = performance.now(), dt = Math.min(.1, (now - flkLast) / 1000 || 0); flkLast = now; const tgt = G && (G.flat || input.keys.v) ? 1 : 0; FLK += (tgt - FLK) * Math.min(1, dt * 11); if (Math.abs(tgt - FLK) < .004) FLK = tgt; }
 const FL = () => 1 - .88 * FLK;   // height factor for units standing on walls
-const OPT = { edge: false, wheelPan: false, scroll: 1, zoom: 1, eco: false };
+const OPT = { edge: false, wheelPan: false, scroll: 1, zoom: 1, eco: false, perf: false };
 try { Object.assign(OPT, JSON.parse(localStorage.getItem('kf_opt') || '{}')); } catch (e) { }
 const saveOpt = () => { try { localStorage.setItem('kf_opt', JSON.stringify(OPT)); } catch (e) { } };
 
@@ -4182,7 +4182,7 @@ function onHostData0(conn, d) {
       if (idx >= 0) for (const c of NET.conns.filter(c => c.peer === NET.players[idx].id && c !== conn)) { try { c.close(); } catch (e) { } NET.conns.splice(NET.conns.indexOf(c), 1); }
       if (d.proto > PROTO) netVersionNote(nm);
       if (idx < 0 || d.proto !== PROTO) return conn.send({ t: 'reject', proto: PROTO, why: idx < 0 ? 'Das Spiel läuft bereits. Wer die Verbindung verloren hat, kommt mit demselben Namen wieder hinein (' + NET.players.filter((p, i) => i !== NET.me).map(p => p.name).join(', ') + ').' : 'Andere Spielversion – bitte die Seite neu laden.' });
-      NET.players[idx].id = conn.peer; NET.conns = NET.conns.filter(c => c.open); NET.conns.push(conn);
+      NET.players[idx].id = conn.peer; NET.conns = NET.conns.filter(c => c.open); NET.conns.push(conn); if (!conn.fast) conn.fast = mkFast(conn);
       conn.send({ t: 'start', proto: PROTO, matchId: NET.matchId, cfg: CFG, Ts: Array.from(G.T).join(''), Hs: Array.from(G.H, v => Math.round(v * 100)).join(','), players: NET.players.map(p => ({ name: p.name })), you: idx, host: NET.me });
       NET.bkT = Math.min(NET.bkT ?? 20, 8);   // the newcomer soon gets a copy of the match
       NET.bSnapT = 0; NET.lastB = -1; msg(nm + ' ist wieder im Spiel.'); return;
@@ -4190,7 +4190,7 @@ function onHostData0(conn, d) {
     if (d.proto > PROTO) netVersionNote(String(d.name || 'Ein Mitspieler').slice(0, 16));
     if (d.proto !== PROTO) return conn.send({ t: 'reject', proto: PROTO, why: 'Andere Spielversion – Host und Mitspieler brauchen dieselbe Version.' });
     if (NET.players.length >= maxHumans()) return conn.send({ t: 'reject', proto: PROTO, why: 'Das Spiel ist voll.' });
-    NET.conns.push(conn); NET.players.push({ name: String(d.name || 'Spieler').slice(0, 16), id: conn.peer });
+    NET.conns.push(conn); if (!conn.fast) conn.fast = mkFast(conn); NET.players.push({ name: String(d.name || 'Spieler').slice(0, 16), id: conn.peer });
     broadcastLobby(); renderPlist(); click(700);
   } else if (d.t === 'ready' && G && d.matchId === NET.matchId) {
     NET.ready.add(conn.peer);
@@ -4233,7 +4233,7 @@ function clientConnect(code) {
   p.on('open', () => {
     const c = p.connect('kreuzfeste-' + code, { reliable: true }); NET.host = c;
     if (!NET.rejoin) { netStatus('Verbinde mit dem Host …'); setTimeout(() => { if (NET.host === c && !c.open && !NET.rejoin && NET.mode === 'client') netStatus('Keine Verbindung zum Host möglich. Meist blockiert eines der beiden Netzwerke die Direktverbindung (Handy-Hotspot, Firmen-, Schul- oder Uni-WLAN, manche Router). Versucht ein anderes Netz – oder der andere hostet. Code richtig? Beide auf derselben Version (Strg+F5)?'); }, 15000); }
-    c.on('open', () => { c.send({ t: 'hello', proto: PROTO, name: $('#pname').value || 'Spieler' }); NET.lastRx = performance.now(); netSessSave(); if (!NET.rejoin) netStatus('Verbunden. Warte, bis der Host startet …'); });
+    c.on('open', () => { if (NET.fast) try { NET.fast.close(); } catch (e) { } NET.fast = mkFast(c, onFastData); c.send({ t: 'hello', proto: PROTO, name: $('#pname').value || 'Spieler' }); NET.lastRx = performance.now(); netSessSave(); if (!NET.rejoin) netStatus('Verbunden. Warte, bis der Host startet …'); });
     c.on('data', onClientData);
     c.on('error', e => reportErr('connection', e));
     c.on('close', () => { if (NET.host !== c) return; if (G && G.teams && !G.over) startRejoin(); else { msg('Verbindung zum Host getrennt.', 1); netStatus('Verbindung getrennt.'); } });
@@ -4309,7 +4309,74 @@ function standIn(tm) {
 setInterval(() => {   // no news from the host for a while: the line is dead even if nobody said so
   if (NET.mode === 'client' && G && G.teams && !G.over && !NET.rejoin && NET.lastRx && performance.now() - NET.lastRx > 10000) startRejoin();
 }, 2000);
-function onClientData(d) { NET.lastRx = performance.now(); try { onClientData0(d); } catch (e) { reportErr('client message', e); } }
+// ---- fast lane: a second, unordered channel without resends on the same connection. It carries only positions,
+// so a lost or delayed packet on the safe line no longer freezes the armies until it is resent.
+function mkFast(c, onMsg) {
+  try {
+    const pc = c && c.peerConnection; if (!pc || !pc.createDataChannel) return null;
+    const ch = pc.createDataChannel('kf-fast', { negotiated: true, id: 101, ordered: false, maxRetransmits: 0 });
+    if (onMsg) ch.onmessage = e => { try { onMsg(e.data); } catch (er) { reportErr('fast', er); } };
+    ch.onerror = () => { }; return ch;
+  } catch (e) { return null; }
+}
+function fastPack(s) {   // positions of everything that moved in the last few pictures, the same message for every player
+  const q = s.seq, u = [], o = [], a = [];
+  for (const x of G.units) { const X = Math.round(x.x * 100), Y = Math.round(x.y * 100), Z = Math.round(x.z * 100); if (X !== x.fX || Y !== x.fY || Z !== x.fZ) { x.fX = X; x.fY = Y; x.fZ = Z; x.fQ = q; } if (q - (x.fQ ?? -9) <= 3) u.push(x.id, X, Y, Z, x.face < 0 ? -1 : 1); }
+  for (const x of G.oxen || []) { const X = Math.round(x.x * 100), Y = Math.round(x.y * 100); if (X !== x.fX || Y !== x.fY) { x.fX = X; x.fY = Y; x.fQ = q; } if (q - (x.fQ ?? -9) <= 3) o.push(x.id, X, Y, x.face); }
+  for (const x of G.animals || []) { const X = Math.round(x.x * 100), Y = Math.round(x.y * 100); if (X !== x.fX || Y !== x.fY) { x.fX = X; x.fY = Y; x.fQ = q; } if (q - (x.fQ ?? -9) <= 3) a.push(x.id, X, Y, x.face); }
+  return JSON.stringify({ q, rt: s.rt, m: NET.matchId, u, o, a });
+}
+function onFastData(raw) {
+  if (NET.mode !== 'client' || !G || !G.gotFull || typeof raw !== 'string') return;
+  const d = JSON.parse(raw); if (!d || (d.m && NET.matchId && d.m !== NET.matchId)) return;
+  const now = performance.now(); PERF.cl.fast++; PERF.cl.fastAt = now;
+  if (d.q > (NET.clkQ ?? -1)) { NET.clkQ = d.q; netClock(d.rt, now); PERF.cl.fastFirst++; }
+  const rt = d.rt, u = d.u || [], o = d.o || [], a = d.a || [];
+  for (let i = 0; i + 4 < u.length; i += 5) { const x = G.umap.get(u[i]); if (x) histPush(x, rt, u[i + 1] / 100, u[i + 2] / 100, u[i + 3] / 100, u[i + 4]); }
+  if (o.length && G.oxen) { const m = new Map(G.oxen.map(x => [x.id, x])); for (let i = 0; i + 3 < o.length; i += 4) { const x = m.get(o[i]); if (x) histPush(x, rt, o[i + 1] / 100, o[i + 2] / 100, 0, o[i + 3]); } }
+  if (a.length && G.animals) { const m = new Map(G.animals.map(x => [x.id, x])); for (let i = 0; i + 3 < a.length; i += 4) { const x = m.get(a[i]); if (x) histPush(x, rt, a[i + 1] / 100, a[i + 2] / 100, 0, a[i + 3]); } }
+}
+function netClock(rt, now) {   // the host's clock, how late pictures come, and how far behind we play so that the next one is (nearly) always there
+  if (rt == null) return;
+  const smp = rt - now;
+  if (NETI.off == null) NETI.off = smp;
+  else { NETI.off = smp > NETI.off ? smp : NETI.off + (smp - NETI.off) * .01; }
+  const late = Math.max(0, NETI.off - smp); pushR(NETI.late, late, 120);
+  NETI.jit += (late - NETI.jit) * .05;
+  const want = clamp(125 + pct(NETI.late, .95), 125, 600);
+  NETI.delay = want > NETI.delay ? NETI.delay + (want - NETI.delay) * .5 : NETI.delay + (want - NETI.delay) * .02;   // grow fast, shrink slowly
+}
+function onClientData(d) {
+  const now = performance.now(), sz = typeof d === 'string' ? d.length : (d && d.byteLength) || 0, snap = typeof d === 'string' && d.charCodeAt(0) === 123 && d.startsWith('{"ev"');
+  NET.lastRx = now; PERF.cl.bytes += sz; if (now - PERF.cl.t0 > 1000) { PERF.cl.bps = (PERF.cl.bytes - PERF.cl.b0) / ((now - PERF.cl.t0) / 1000); PERF.cl.b0 = PERF.cl.bytes; PERF.cl.t0 = now; }
+  if (snap) { if (PERF.cl.last) pushR(PERF.cl.iv, now - PERF.cl.last); PERF.cl.last = now; pushR(PERF.cl.sz, sz); }
+  const t0 = performance.now(); try { onClientData0(d); } catch (e) { reportErr('client message', e); }
+  if (snap) pushR(PERF.cl.ap, performance.now() - t0);
+}
+// ---- live measurements for the settings panel, the overlay and the copyable report
+const PERF = { fr: [], up: [], ups: [], net: [], rn: [], cl: { iv: [], sz: [], ap: [], last: 0, bytes: 0, bps: 0, b0: 0, t0: 0, fast: 0, fastFirst: 0, f0: 0, ff0: 0, fps: 0, fwin: 0, fastAt: 0, ft: 0 }, hp: null, sent: 0 };
+function pushR(a, v, n = 200) { a.push(v); if (a.length > n) a.shift(); }
+const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+const pct = (a, p) => { if (!a.length) return 0; const b = a.slice().sort((x, y) => x - y); return b[Math.min(b.length - 1, Math.floor(b.length * p))]; };
+function perfFrame(ts, up, n, net, rn) {
+  if (PERF.lt) pushR(PERF.fr, ts - PERF.lt); PERF.lt = ts;
+  pushR(PERF.up, up); pushR(PERF.ups, n); pushR(PERF.net, net); pushR(PERF.rn, rn);
+}
+function perfSnap() {   // one compact picture of how things run right now
+  const fps = PERF.fr.length ? 1000 / avg(PERF.fr) : 0, slow = PERF.fr.filter(v => v > 50).length;
+  const o = { ver: GAME_VER, mode: NET.mode, fps: Math.round(fps), frameP95: Math.round(pct(PERF.fr, .95)), slowFrames: slow, simMs: +avg(PERF.up).toFixed(2), netMs: +avg(PERF.net).toFixed(2), drawMs: +avg(PERF.rn).toFixed(2),
+    units: G && G.units ? G.units.length : 0, buildings: G && G.buildings ? G.buildings.length : 0, dogs: G && G.units ? G.units.filter(u => U[u.type] && U[u.type].dog).length : 0 };
+  if (NET.mode === 'client') { const iv = PERF.cl.iv; o.client = { ping: Math.round(NET.rtt || 0), pics: iv.length ? +(1000 / avg(iv)).toFixed(1) : 0, gapAvg: Math.round(avg(iv)), gapP95: Math.round(pct(iv, .95)), gapMax: Math.round(iv.length ? Math.max(...iv) : 0), jitter: Math.round(NETI.jit || 0), delay: Math.round(NETI.delay || 0), late95: Math.round(pct(NETI.late, .95)), fast: NET.fast && NET.fast.readyState === 'open' ? (performance.now() - (PERF.cl.fastAt || 0) < 3000 ? 'aktiv' : 'offen, still') : 'aus', fastPs: PERF.cl.fps, fastWin: PERF.cl.fwin, kbs: +(PERF.cl.bps / 1024).toFixed(1), picKB: +(avg(PERF.cl.sz) / 1024).toFixed(1), applyMs: +avg(PERF.cl.ap).toFixed(2), lastRx: Math.round(performance.now() - (NET.lastRx || 0)) }; if (PERF.hp) o.host = PERF.hp; }
+  if (NET.mode === 'host') o.players = NET.conns.filter(c => c.open).map(c => { const P = NET.players.find(p => p.id === c.peer) || {}, st = c.pst || {}; let buf = 0; try { const dc = c.dataChannel || c._dc; buf = dc ? dc.bufferedAmount : 0; } catch (e) { } return { name: P.name || '?', fast: c.fast && c.fast.readyState === 'open' ? 'aktiv' : 'aus', ping: Math.round(c.rtt || 0), kbs: +((st.bps || 0) / 1024).toFixed(1), picKB: +(((st.last || 0)) / 1024).toFixed(1), skipped: st.skip || 0, queueKB: Math.round(buf / 1024) }; });
+  return o;
+}
+function perfTick() {   // host: bytes per player and second
+  const now = performance.now();
+  if (NET.mode === 'client') { const C = PERF.cl; if (now - C.ft >= 2000) { const dt = (now - (C.ft || now)) / 1000 || 1; C.fps = +((C.fast - C.f0) / dt).toFixed(1); C.fwin = C.fast - C.f0 ? Math.round((C.fastFirst - C.ff0) / (C.fast - C.f0) * 100) : 0; C.f0 = C.fast; C.ff0 = C.fastFirst; C.ft = now; } return; }
+  if (NET.mode !== 'host') return;
+  for (const c of NET.conns) { const st = c.pst || (c.pst = { b: 0, b0: 0, t0: now, bps: 0, skip: 0, last: 0 }); if (now - st.t0 >= 1000) { st.bps = (st.b - st.b0) / ((now - st.t0) / 1000); st.b0 = st.b; st.t0 = now; } }
+}
+const GAME_VER = (() => { try { const s = [...document.scripts].find(x => /game\.js/.test(x.src)); return (s && (s.src.match(/v=(\d+)/) || [])[1]) || 'dev'; } catch (e) { return 'dev'; } })();
 function onClientData0(d) {
   if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { return; } }
   if (!d || typeof d !== 'object') return;
@@ -4325,6 +4392,7 @@ function onClientData0(d) {
   if (d.t === 'start') { if (d.proto !== PROTO) { netStatus('Der Host nutzt eine andere Spielversion – bitte dieselbe Version verwenden.'); return; } NET.matchId = d.matchId; NET.lastSeq = -1; NET.pend = []; NET.cB = null; NET.me = d.you; NET.hostIdx = d.host ?? 0; if (d.players) NET.players = d.players; if (NET.rejoin) msg('Wieder verbunden!'); NET.rejoin = false; netBanner(null); netSessSave(); startClient(d); return; }
   if (d.t === 's' || d.k || d.dl) {
     if (d.mid && NET.matchId && d.mid !== NET.matchId) return;            // snapshot of an older match
+    if (d.hp) PERF.hp = d.hp;
     if (d.ack != null && NET.outQ) { const i = NET.outQ.findIndex(e => e.cid === d.ack); if (i >= 0) NET.outQ.splice(0, i + 1); }
     if (!netUndelta(d)) { if (performance.now() - (NET.keyAskT || 0) > 1000) { NET.keyAskT = performance.now(); try { NET.host.send({ t: 'key' }); } catch (e) { } } return; }
     if (!G || !G.umap || !G.ready) { NET.pend = NET.pend || []; NET.pend.push(d); if (NET.pend.length > 60) NET.pend.splice(0, NET.pend.length - 60); return; }
@@ -4360,7 +4428,7 @@ function snapFor(c, s) {   // the first picture complete, afterwards only the ch
   d.tmd = deltaTm(c.dTm, s.tm);
   return JSON.stringify(d).slice(1);
 }
-const PROTO = 18;
+const PROTO = 19;
 function takeSnapshot(d) {
   if (d.seq != null && d.seq <= (NET.lastSeq ?? -1)) return;               // stale or duplicate
   if (!G.gotFull && !(d.b && d.tr)) return;                                // wait for the first complete snapshot
@@ -4396,22 +4464,27 @@ function hostNetTick(dt) {
   if (NET.mode !== 'host' || !NET.conns.length) { NET.events.length = 0; return; }
   NET.snapT -= dt; NET.bSnapT -= dt; NET.trT = (NET.trT || 0) - dt;
   if (NET.snapT > 0) return;
-  NET.snapT = .1;
+  NET.snapT = NET.snapT < -.1 ? .1 : NET.snapT + .1;   // an even beat: a late frame is made up by the next picture, not lost
   const all = NET.lastB === -1, full = NET.bSnapT <= 0 || G.bver !== NET.lastB, trees = all || G.tver !== NET.lastT || NET.trT <= 0;
   if (full) { NET.bSnapT = 1; NET.lastB = G.bver; }
   if (trees) { NET.trT = 6; NET.lastT = G.tver; }
   const s = encodeSnap(all || full, all || trees), evs = NET.events.splice(0);
+  let fastMsg = null; const fastAny = NET.conns.some(c => c.open && c.fast && c.fast.readyState === 'open');
+  if (fastAny) { try { fastMsg = fastPack(s); } catch (e) { reportErr('fast pack', e); } }
   NET.bkT = (NET.bkT ?? 20) - .1; if (NET.bkT <= 0) { NET.bkT = 60; makeBackup(); }
   NET.pgT = (NET.pgT || 0) - .1; const ping = NET.pgT <= 0; if (ping) NET.pgT = 2;
+  perfTick(); const hpTxt = ping ? ',"hp":' + JSON.stringify({ fps: Math.round(PERF.fr.length ? 1000 / avg(PERF.fr) : 0), sim: +avg(PERF.up).toFixed(1), net: +avg(PERF.net).toFixed(1), slow: PERF.fr.filter(v => v > 50).length }) : '';
   for (const c of NET.conns) {
     if (!c.open) continue;
     const team = NET.players.findIndex(p => p.id === c.peer);
     c.pendEv = (c.pendEv || []).concat(evs.filter(e => e.to == null || e.to === team)); if (c.pendEv.length > 500) c.pendEv.splice(0, c.pendEv.length - 500);
+    if (fastMsg && c.fast && c.fast.readyState === 'open' && c.fast.bufferedAmount < 256 * 1024) try { c.fast.send(fastMsg); (c.pst || (c.pst = { b: 0, b0: 0, t0: performance.now(), bps: 0, skip: 0, last: 0 })).fb = ((c.pst.fb) || 0) + fastMsg.length; } catch (e) { }
     const busy = netBusy(c);
-    if (busy && !all && (c.skipN = (c.skipN || 0) + 1) < 20) continue;   // the line is clogged: skip this picture (at most 2 s), keep its events for the next
+    const pst = c.pst || (c.pst = { b: 0, b0: 0, t0: performance.now(), bps: 0, skip: 0, last: 0 });
+    if (busy && !all && (c.skipN = (c.skipN || 0) + 1) < 20) { pst.skip++; continue; }   // the line is clogged: skip this picture (at most 2 s), keep its events for the next
     c.skipN = 0;
     const P = NET.players[team], ack = P && P.ack != null ? ',"ack":' + JSON.stringify(P.ack) : '';
-    try { c.send('{"ev":' + JSON.stringify(c.pendEv) + ack + ',' + snapFor(c, s)); c.pendEv = []; } catch (e) { c.needKey = true; reportErr('send', e); }
+    try { const msg = '{"ev":' + JSON.stringify(c.pendEv) + ack + hpTxt + ',' + snapFor(c, s); c.send(msg); pst.b += msg.length; pst.last = msg.length; c.pendEv = []; } catch (e) { c.needKey = true; reportErr('send', e); }
     try { if (ping) c.send({ t: 'pg', a: performance.now() }); if (c.bkQ && c.bkQ.length && (NET.seq & 1) && !netBusy(c)) c.send(c.bkQ.shift()); } catch (e) { }
   }
 }
@@ -4441,26 +4514,31 @@ async function startClient(d) {
   let i = -1; for (let k = pend.length - 1; k >= 0; k--) if (pend[k].b && pend[k].tr) { i = k; break; }
   for (const p of i >= 0 ? pend.slice(i) : []) takeSnapshot(p);
 }
-const NETI = { off: null, jit: 20, delay: 120 };   // host clock offset, arrival jitter, playback delay (ms)
+const NETI = { off: null, jit: 20, delay: 150, late: [] };   // host clock offset, arrival jitter, playback delay (ms)
 function hostNow() { return performance.now() + (NETI.off || 0); }
 function histPush(o, rt, x, y, z, face) {
   const h = o.h || (o.h = []);
   if (h.length && rt <= h[h.length - 5]) return;
   h.push(rt, x, y, z, face); if (h.length > 40) h.splice(0, h.length - 40);
 }
-function histPlay(o, rt) {   // position at host time rt, between the two snapshots around it
+function histPlay(o, rt, dt) {   // position at host time rt, between the two snapshots around it
   const h = o.h; if (!h || !h.length) return;
-  const n = h.length;
+  const n = h.length, px = o.x, py = o.y;
   if (rt >= h[n - 5]) {   // newest snapshot is late: keep going a little in the same direction, then wait
-    if (n >= 10) { const dtS = h[n - 5] - h[n - 10], k = Math.min(rt - h[n - 5], 100) / (dtS || 100); o.x = h[n - 4] + (h[n - 4] - h[n - 9]) * k; o.y = h[n - 3] + (h[n - 3] - h[n - 8]) * k; }
+    if (n >= 10) { const dtS = h[n - 5] - h[n - 10], k = Math.min(rt - h[n - 5], 250) / (dtS || 100); o.x = h[n - 4] + (h[n - 4] - h[n - 9]) * k; o.y = h[n - 3] + (h[n - 3] - h[n - 8]) * k; }
     else { o.x = h[n - 4]; o.y = h[n - 3]; }
-    o.z = h[n - 2]; o.face = h[n - 1]; return;
+    o.z = h[n - 2]; o.face = h[n - 1]; histEase(o, px, py, dt); return;
   }
   let i = n - 10; while (i > 0 && h[i] > rt) i -= 5;
   if (i < 0) { o.x = h[1]; o.y = h[2]; o.z = h[3]; o.face = h[4]; return; }
   const a = h[i], b = h[i + 5], k = b > a ? clamp((rt - a) / (b - a), 0, 1) : 1;
   o.x = h[i + 1] + (h[i + 6] - h[i + 1]) * k; o.y = h[i + 2] + (h[i + 7] - h[i + 2]) * k; o.z = h[i + 3] + (h[i + 8] - h[i + 3]) * k; o.face = k < .5 ? h[i + 4] : h[i + 9];
-  if (Math.abs(h[i + 6] - h[i + 1]) + Math.abs(h[i + 7] - h[i + 2]) > 3) { o.x = h[i + 6]; o.y = h[i + 7]; }   // a jump (respawn, ladder): no sliding across the map
+  if (Math.abs(h[i + 6] - h[i + 1]) + Math.abs(h[i + 7] - h[i + 2]) > 3) { o.x = h[i + 6]; o.y = h[i + 7]; return; }   // a jump (respawn, ladder): no sliding across the map
+  histEase(o, px, py, dt);
+}
+function histEase(o, px, py, dt) {   // a small correction (a guess that was a little off) is glided over instead of jumping
+  if (!dt || px == null) return; const ex = o.x - px, ey = o.y - py, e = Math.abs(ex) + Math.abs(ey);
+  if (e > 1.5 || e < .002) return; const k = 1 - Math.exp(-dt * 22); o.x = px + ex * k; o.y = py + ey * k;
 }
 function netEv(e) {
   if (!e || typeof e !== 'object') return;
@@ -4470,12 +4548,7 @@ function netEv(e) {
 }
 function applySnapshot(s) {
   const now = performance.now();
-  if (s.rt != null) {
-    const smp = s.rt - now;
-    if (NETI.off == null) NETI.off = smp;
-    else { NETI.jit += (Math.abs(NETI.off - smp) - NETI.jit) * .05; NETI.off = smp > NETI.off ? smp : NETI.off + (smp - NETI.off) * .01; }
-    NETI.delay = clamp(100 + NETI.jit * 2, 100, 400);
-  }
+  if (s.rt != null && (s.seq == null || s.seq > (NET.clkQ ?? -1))) { if (s.seq != null) NET.clkQ = s.seq; netClock(s.rt, now); }
   const rt = s.rt ?? now;
   if (G.t == null || Math.abs(s.time - G.t) > 1.5 || !G.speed) G.t = s.time; else G.tCorr = s.time - G.t;   // game clock runs on locally, nudged towards the host
   G.speed = s.sp;
@@ -4531,13 +4604,13 @@ function clientTick(dt) {
   const c = (G.tCorr || 0) * Math.min(1, dt * 3); G.t += dt * (G.speed || 0) + c; G.tCorr = (G.tCorr || 0) - c;
   const rt = hostNow() - NETI.delay;
   for (const u of G.units) {
-    histPlay(u, rt);
+    histPlay(u, rt, dt);
     if (u.moving) u.anim += dt * 11 * U[u.type].speed / 1.6;
     if (u.flash > 0) u.flash -= dt;
     if (u.atkT > 0) u.atkT -= dt;
   }
-  for (const o of G.oxen || []) histPlay(o, rt);
-  for (const a of G.animals || []) histPlay(a, rt);
+  for (const o of G.oxen || []) histPlay(o, rt, dt);
+  for (const a of G.animals || []) histPlay(a, rt, dt);
   for (const b of G.buildings) if (b.flash > 0) b.flash -= dt;
   for (const p of G.proj) { p.t = Math.min(p.dur, p.t + dt * (G.speed || 1)); p.rot += dt * 8; projPos(p); }
   for (let i = G.fx.length - 1; i >= 0; i--) { const f = G.fx[i]; f.t += dt; if (f.t >= f.life) G.fx.splice(i, 1); }
@@ -6793,6 +6866,47 @@ $('#teamClose').onclick = closeTeam;
 $('#setClose').onclick = () => $('#settings').classList.add('hidden');
 for (const [id, key] of [['volMusic', 'music'], ['volAmb', 'amb'], ['volVoice', 'voice'], ['volSfx', 'sfx']]) $('#' + id).oninput = e => { AUD.vol[key] = e.target.value / 100; applyVolumes(); };
 $('#optEdge').onchange = e => { OPT.edge = e.target.checked; saveOpt(); };
+if ($('#optPerf')) { $('#optPerf').checked = !!OPT.perf; $('#optPerf').onchange = e => { OPT.perf = e.target.checked; saveOpt(); perfUI(); }; }
+function perfText(o, short) {
+  const L = [], q = (v, good, bad) => v <= good ? 'gut' : v <= bad ? 'mäßig' : 'schlecht';
+  if (short) {
+    let t = `${o.fps} B/s`; if (o.client) t += ` · Ping ${o.client.ping} ms · Pakete ${o.client.pics}/s · Lücke max ${o.client.gapMax} ms`; if (o.players) t += ' · ' + o.players.map(p => `${p.name} ${p.ping} ms`).join(' · ');
+    if (o.host) t += ` · Host ${o.host.fps} B/s`; return t;
+  }
+  L.push(`Version ${o.ver} · ${{ single: 'Einzelspieler', host: 'Host', client: 'Mitspieler' }[o.mode] || o.mode}`);
+  L.push(`Bilder/s ${o.fps} (${q(1000 / Math.max(1, o.fps), 20, 40)}) · Ausreißer >50 ms: ${o.slowFrames} von 200`);
+  L.push(`Zeit pro Bild: Spiel ${o.simMs} ms · Netz ${o.netMs} ms · Zeichnen ${o.drawMs} ms`);
+  L.push(`Einheiten ${o.units} · Gebäude ${o.buildings} · Hunde ${o.dogs}`);
+  if (o.client) { const c = o.client; L.push(`Ping zum Host ${c.ping} ms (${q(c.ping, 80, 200)})`, `Datenpakete ${c.pics}/s (soll 10) · Abstand Ø ${c.gapAvg} ms, 95 % ≤ ${c.gapP95} ms, max ${c.gapMax} ms`, `Verspätung 95 % ≤ ${c.late95} ms → Puffer ${c.delay} ms · ${c.kbs} KB/s, ${c.picKB} KB je Paket · Verarbeiten ${c.applyMs} ms`, `Schnellspur ${c.fast} · ${c.fastPs} Pakete/s · zuerst angekommen: ${c.fastWin} %`); }
+  if (o.host) L.push(`Host: ${o.host.fps} Bilder/s · Spiel ${o.host.sim} ms · Netz ${o.host.net} ms · Ausreißer ${o.host.slow}`);
+  if (o.players) { if (!o.players.length) L.push('Keine Mitspieler verbunden.'); for (const p of o.players) L.push(`${p.name}: Schnellspur ${p.fast} · Ping ${p.ping} ms · ${p.kbs} KB/s · Paket ${p.picKB} KB · übersprungen ${p.skipped} · Warteschlange ${p.queueKB} KB`); }
+  const hints = []; if (o.fps && o.fps < 30) hints.push(o.drawMs > o.simMs ? 'Das Zeichnen bremst – Stromsparmodus oder weiter herauszoomen hilft.' : 'Die Spielberechnung bremst (viele Einheiten).');
+  if (o.client && o.client.gapMax > 400) hints.push(o.client.fast === 'aktiv' ? 'Die sichere Leitung stockt zeitweise (verlorene Pakete im WLAN/Internet) – die Schnellspur überbrückt das bei den Bewegungen.' : 'Datenpakete kommen stoßweise – Netz des Hosts oder eigenes WLAN prüfen.');
+  if (o.client && o.client.delay > 350) hints.push('Die Pakete schwanken stark, darum spielt das Bild etwas verzögert – Kabel statt WLAN hilft am meisten.');
+  if (o.players && o.players.some(p => p.skipped > 20 || p.queueKB > 256)) hints.push('Die Leitung zu einem Mitspieler ist überlastet – der Host sollte möglichst per Kabel spielen.');
+  if (hints.length) L.push('→ ' + hints.join(' '));
+  return L.join('\n');
+}
+function perfUI() {
+  if (NET.mode === 'client') perfTick();
+  const vis = $('#settings') && !$('#settings').classList.contains('hidden'), ing = G && G.teams && $('#start') && getComputedStyle($('#start')).display === 'none';
+  if (vis && $('#perfBox')) $('#perfBox').textContent = ing ? perfText(perfSnap()) : 'Startet ein Spiel, dann erscheinen hier die Messwerte.';
+  if ($('#verLine')) $('#verLine').textContent = 'Kreuzfeste Version ' + GAME_VER;
+  let hud = document.getElementById('perfHud');
+  if (OPT.perf && ing) { if (!hud) { hud = document.createElement('div'); hud.id = 'perfHud'; document.body.appendChild(hud); } hud.textContent = perfText(perfSnap(), true); } else if (hud) hud.remove();
+}
+if (typeof setInterval === 'function') setInterval(() => { try { perfUI(); } catch (e) { } }, 500);
+if ($('#perfCopy')) $('#perfCopy').onclick = () => { const t = JSON.stringify({ at: new Date().toISOString(), ...perfSnap(), ua: navigator.userAgent }, null, 1); const ok = () => { $('#perfMsg').textContent = 'Kopiert – einfach im Chat einfügen.'; }; try { navigator.clipboard.writeText(t).then(ok, () => { prompt('Bericht:', t); }); } catch (e) { prompt('Bericht:', t); } };
+// ---- start page: version and whether the services the game needs are reachable
+function statusBar() {
+  const el = $('#statusBar'); if (!el) return; const st = { peer: null, relay: null };
+  const draw = () => { const dot = v => `<i style="background:${v == null ? '#b9a78a' : v ? '#4fc24a' : '#e0402e'}"></i>`;
+    el.innerHTML = `<span>Version ${GAME_VER}</span><span title="Server, über den sich Host und Mitspieler finden">${dot(st.peer)}Online-Vermittlung</span><span title="Cloudflare-Relais für Netze ohne Direktverbindung">${dot(st.relay)}Relais</span><span title="Grafiken">${dot(imagesLoaded || null)}Grafiken${imagesLoaded ? '' : ' ' + (LOADP.total ? Math.floor(LOADP.done / LOADP.total * 100) : 0) + ' %'}</span>`; };
+  draw(); const iv = setInterval(() => { draw(); if (imagesLoaded && st.peer != null && st.relay != null) clearInterval(iv); }, 500);
+  if (typeof fetch === 'function') fetch('https://0.peerjs.com/peerjs/id?ts=' + Date.now(), { cache: 'no-store' }).then(r => { st.peer = r.ok; }, () => { st.peer = false; }).finally(draw);
+  setTimeout(() => { (TURN_LIVE ? Promise.resolve(TURN_LIVE) : fetchTurn()).then(v => { st.relay = !!(v && v.length); draw(); }); }, 1500);
+}
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('load', statusBar);
 if ($('#optEco')) { $('#optEco').checked = OPT.eco; $('#optEco').onchange = e => { OPT.eco = e.target.checked; saveOpt(); resize(); }; }
 $('#optWheelPan').onchange = e => { OPT.wheelPan = e.target.checked; saveOpt(); };
 if ($('#optScroll')) { $('#optEdge').checked = OPT.edge; $('#optWheelPan').checked = OPT.wheelPan; $('#optScroll').value = Math.round(OPT.scroll * 100); $('#optZoom').value = Math.round(OPT.zoom * 100);
@@ -6937,14 +7051,18 @@ function frame0(ts) {
   const real = Math.min(.1, (ts - last) / 1000 || 0); last = ts;
   frameNext();   // first: whatever goes wrong below, the next frame comes
   safeRun('camera', () => scrollCam(real));
+  const pt0 = performance.now(); let nUp = 0;
   if (NET.mode === 'client') safeRun('client', () => clientTick(real));
   else if (G.speed > 0) {
     acc += real * G.speed;
     const step = 1 / 30; let n = 0;
-    while (acc >= step && n++ < 12) { safeRun('update', () => update(step)); acc -= step; }
+    while (acc >= step && n++ < 12) { safeRun('update', () => update(step)); acc -= step; nUp++; }
   }
+  const pt1 = performance.now();
   if (NET.mode === 'host') safeRun('net', () => hostNetTick(real));
+  const pt2 = performance.now();
   safeRun('render', render);
+  perfFrame(ts, pt1 - pt0, nUp, pt2 - pt1, performance.now() - pt2);
   safeRun('tip', updateStoreTip);
   hudT -= real; if (hudT <= 0) { hudT = .25; safeRun('hud', updateHUD); }
   miniT -= real; if (miniT <= 0) { miniT = .5; safeRun('mini', renderMini); }
@@ -6955,7 +7073,7 @@ try {
   const ticker = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),40)'], { type: 'text/javascript' })));
   ticker.onmessage = () => {
     const now = performance.now();
-    if (now - (frame.at || 0) < 150 || !G || NET.mode === 'client' || !T()) { bgLast = now; return; }
+    if (now - (frame.at || 0) < 120 || !G || NET.mode === 'client' || !T()) { bgLast = now; return; }
     const real = Math.min(.25, (now - (bgLast || now)) / 1000); bgLast = now;
     if (G.speed > 0) { acc += real * G.speed; let n = 0; while (acc >= 1 / 30 && n++ < 20) { safeRun('update', () => update(1 / 30)); acc -= 1 / 30; } }
     if (NET.mode === 'host') safeRun('net', () => hostNetTick(real));
