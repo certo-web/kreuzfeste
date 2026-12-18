@@ -443,3 +443,7 @@ v127
 
 v128
   - Sicherheit: Die Netzwerk-Bibliothek (PeerJS) wird nur noch geladen, wenn sie unverändert ist (Prüfsumme).
+
+v129
+  - Mehrspieler: Relais jetzt über Cloudflare (bis 1.000 GB im Monat kostenlos). Die Zugangsdaten holt das Spiel
+    kurzlebig von einem eigenen Cloudflare-Programm – kein Passwort steht mehr im Spiel. Metered ist entfernt.
