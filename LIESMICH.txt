@@ -529,3 +529,12 @@ v139
     ~2,3 Mbit/s Upload. Spielablauf unverändert: es kommt exakt derselbe Inhalt an (per Test geprüft).
   - Funktioniert automatisch, wenn beide Seiten es können; ältere Versionen spielen ungepackt weiter mit.
   - Messfeld zeigt beim Host je Mitspieler „gepackt 3.7×“.
+
+v140  (Grafik-Umbau Stufe 1 – Vorbereitung für WebGL)
+  - Fehler behoben (seit v138): Bodenkacheln wurden auf schwächeren Rechnern ständig verdrängt und neu gemalt;
+    der Boden wurde dann jedes Bild neu zusammengesetzt (in Firefox ohne Grafikkarte ~5–12 ms pro Bild).
+  - Formen werden einmal vorgezeichnet und nur noch kopiert: Schatten unter Figuren, Bäumen, Gebäuden und Felsen,
+    die Fahnen auf den Gebäuden (9 Wehstufen), Treppen und Burggraben (nur die Wellenlinie bewegt sich).
+    Pro Bild ~140 statt ~1.000 gemalte Flächen/Linien in einer großen Burgansicht.
+  - Optik geprüft per Pixelvergleich alt/neu: mittlere Abweichung 0,08 von 255 (Kantenpixel).
+  - Firefox ohne Grafikkarte in der Burgansicht: 13,9 → 10,4 ms (nah), 15,3 → 9,0 ms (weit).

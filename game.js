@@ -4741,7 +4741,7 @@ function clientTick(dt) {
 
 // ================================================================ rendering
 function iso(x, y) { return { x: (x - y) * TW / 2, y: (x + y) * TH / 2 }; }
-function toScreen(x, y, z = 0) { const p = iso(x, y), h = G && G.H ? hAt(x, y) : 0; return { x: (p.x - cam.x) * cam.z + W / 2, y: (p.y - (z + h) * TH - cam.y) * cam.z + H / 2 }; }
+function toScreen(x, y, z = 0) { const p = iso(x, y), h = G && G.H ? hAt(x, y) : 0, q = { x: (p.x - cam.x) * cam.z + W / 2, y: (p.y - (z + h) * TH - cam.y) * cam.z + H / 2 }; if (WTRK) { if (q.x < WTRK.x0) WTRK.x0 = q.x; if (q.x > WTRK.x1) WTRK.x1 = q.x; if (q.y < WTRK.y0) WTRK.y0 = q.y; if (q.y > WTRK.y1) WTRK.y1 = q.y; } return q; }
 function toScreenFlat(x, y) { const p = iso(x, y); return { x: (p.x - cam.x) * cam.z + W / 2, y: (p.y - cam.y) * cam.z + H / 2 }; }
 function toWorld(sx, sy) { let w = toWorldFlat(sx, sy); if (!G || !G.H) return w; for (let i = 0; i < 5; i++) w = toWorldFlat(sx, sy + hAt(w.x, w.y) * TH * cam.z); return w; }
 function toWorldFlat(sx, sy) {
@@ -4790,10 +4790,10 @@ function chunkCanvas(cx, cy, lo) {   // lo: quarter resolution for far zoom, so 
   const key = cx + ',' + cy, CA = lo ? LOCACHE : TCACHE;
   let c = CA.get(key);
   const sk = lo ? 'l' + key : key;
-  const free = chunkBudget > 0 && performance.now() < chunkDL;   // a few per frame and at most ~3 ms: scrolling into new land never stalls a frame
+  const free = chunkBudget > 0 && (chunkN === 0 || chunkMs < chunkLim);   // a few per frame and at most ~3 ms of painting (one is always allowed): scrolling into new land never stalls a frame
   if (c) { CA.delete(key); CA.set(key, c); if (!TSTALE.has(sk) || !free) return c; }
   else if (!free) return null;
-  chunkBudget -= lo ? .25 : 1; TSTALE.delete(sk); TPAINT++;
+  chunkBudget -= lo ? .25 : 1; TSTALE.delete(sk); TPAINT++; const paintT0 = performance.now();
   const pool = lo ? TPOOL.lo : TPOOL.hi;
   while (CA.size > (lo ? 400 : tcCap)) { const k0 = CA.keys().next().value; if (pool.length < 12) pool.push(CA.get(k0)); CA.delete(k0); }
   const x0 = cx * CH, y0 = cy * CH;
@@ -4882,15 +4882,15 @@ function chunkCanvas(cx, cy, lo) {   // lo: quarter resolution for far zoom, so 
     addB(`rgba(28,18,10,${Math.min(.94, (d - 5) / 9).toFixed(2)})`, x, y, .02);
   }
   flush();
-  CA.set(key, c);
+  CA.set(key, c); chunkMs += performance.now() - paintT0; chunkN++;
   return c;
 }
 // The ground under the whole screen is put together once into one picture and only rebuilt when the view moves or a
 // piece of ground changes: a still camera then costs one copy per frame instead of a dozen large blended pictures.
 // per-frame drawing quality comes from the graphics settings (GFX.smooth); the one-off cached pictures (walls, stacks) use 'high'
-let GL = null, TPAINT = 0, chunkDL = 0; const GLM = 220;   // GLM: border painted around the screen, so scrolling only shifts the picture
+let GL = null, TPAINT = 0, chunkMs = 0, chunkN = 0, chunkLim = 3; const GLM = 220;   // GLM: border painted around the screen, so scrolling only shifts the picture
 function drawTerrain(r) {
-  chunkBudget = TCACHE.size < 8 ? 40 : 6; chunkDL = performance.now() + (TCACHE.size < 8 ? 120 : 3);
+  chunkBudget = TCACHE.size < 8 ? 40 : 6; chunkLim = TCACHE.size < 8 ? 120 : 3; chunkMs = 0; chunkN = 0;
   if (G.wearDirty && G.wearDirty.size && (G.wearT = (G.wearT || 0) - 1) <= 0) { G.wearT = 240; for (const k of G.wearDirty) { TSTALE.add(k); TSTALE.add('l' + k); } G.wearDirty.clear(); }
   const z = cam.z, M = GLM, cw = Math.round((W + 2 * M) * DPR), chh = Math.round((H + 2 * M) * DPR);
   if (!GL || GL.c.width !== cw || GL.c.height !== chh) { const c = GL ? GL.c : document.createElement('canvas'); c.width = cw; c.height = chh; GL = { c, g: c.getContext('2d'), key: '', miss: true }; }
@@ -4916,11 +4916,11 @@ function drawTerrain(r) {
   const ox = (GL.cx - cam.x) * z - M, oy = (GL.cy - cam.y) * z - M;
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(GL.c, Math.round(ox * DPR), Math.round(oy * DPR)); ctx.restore();
   const tp0 = TPAINT;
-  if (chunkBudget > 0 && performance.now() < chunkDL) {   // spare time this frame: paint the ring just outside the screen, so scrolling and zooming find it ready
+  if (chunkBudget > 0 && chunkMs < chunkLim) {   // spare time this frame: paint the ring just outside the screen, so scrolling and zooming find it ready
     const m = CH, lo = z < .3;
-    for (let cy = Math.floor((r.miny - m) / CH); cy <= Math.floor((r.maxy + 8 + m) / CH) && chunkBudget > 0; cy++) for (let cx = Math.floor((r.minx - m) / CH); cx <= Math.floor((r.maxx + 8 + m) / CH) && chunkBudget > 0 && performance.now() < chunkDL; cx++) {
+    for (let cy = Math.floor((r.miny - m) / CH); cy <= Math.floor((r.maxy + 8 + m) / CH) && chunkBudget > 0; cy++) for (let cx = Math.floor((r.minx - m) / CH); cx <= Math.floor((r.maxx + 8 + m) / CH) && chunkBudget > 0 && chunkMs < chunkLim; cx++) {
       if (cx < -1 || cy < -1 || cx > N / CH + 1 || cy > N / CH + 1) continue;
-      const key = cx + ',' + cy; if (!(lo ? LOCACHE : TCACHE).has(key)) chunkCanvas(cx, cy, lo);
+      const key = cx + ',' + cy, CA = lo ? LOCACHE : TCACHE; if (!CA.has(key) && CA.size < (lo ? 400 : tcCap)) chunkCanvas(cx, cy, lo);   // only into free room: painting ahead must never push out what is on screen
     }
   }
   TPAINT = tp0;   // the ring lies off screen: painting it does not change the picture   // the cache always holds a whole screen, so zooming out never thrashes it
@@ -5151,10 +5151,19 @@ function drawFlat(b, ghost, alpha = 1) {
     ctx.globalAlpha = 1; return;
   }
   if (kind === 'moat') {
-    tileDiamond(b.x - .02, b.y - .02, 1.04, '#2f8c99', null);
-    tileDiamond(b.x + .1, b.y + .1, .8, '#2a7f8d', null);
+    const body = () => { tileDiamond(b.x - .02, b.y - .02, 1.04, '#2f8c99', null); tileDiamond(b.x + .1, b.y + .1, .8, '#2a7f8d', null); };
     const m = toScreen(b.x + .5, b.y + .5), w = Math.sin(G.t * 2 + b.x + b.y) * 2 * z;
-    ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(m.x - 8 * z, m.y + w * .3); ctx.quadraticCurveTo(m.x, m.y - 3 * z + w, m.x + 8 * z, m.y); ctx.stroke();
+    if (!ghost && alpha === 1 && b.built >= 1 && !G.edit && ctx === MAINCTX) {   // the water is drawn once per zoom step, only the ripple moves
+      const zq = Math.round(z * 20) / 20 || .05, sig = zq + '|' + DPR; let e = MOATC.get(b.id);
+      if (!e || e.sig !== sig) e = tileBake(MOATC, b, zq, sig, body, 2);
+      if (e) { const A = toScreen(b.x + .5, b.y + .5, 0), f = z / zq; e.used = frame.at || 0; ctx.drawImage(e.c, A.x + e.ox * f, A.y + e.oy * f, e.w * f, e.h * f); }
+      else body();
+      const wq = Math.round(w / zq * 2) / 2, c = vsprite('r' + zq + ',' + wq, 20 * zq + 4, 10 * zq + 4, 10 * zq + 2, 6 * zq + 2, g => { g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-8 * zq, wq * zq * .3); g.quadraticCurveTo(0, -3 * zq + wq * zq, 8 * zq, 0); g.stroke(); });
+      const f = z / zq; ctx.drawImage(c, m.x - c.ox * f, m.y - c.oy * f, c.cw * f, c.ch * f);
+    } else {
+      body();
+      ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(m.x - 8 * z, m.y + w * .3); ctx.quadraticCurveTo(m.x, m.y - 3 * z + w, m.x + 8 * z, m.y); ctx.stroke();
+    }
     if (b.hp < b.maxhp) { tileDiamond(b.x + .5 - .5 * (1 - b.hp / b.maxhp), b.y + .5 - .5 * (1 - b.hp / b.maxhp), 1 - b.hp / b.maxhp, 'rgba(150,110,60,.85)', null); }
   } else if (kind === 'bridge') {
     tileDiamond(b.x - .02, b.y - .02, 1.04, '#2f8c99', null);
@@ -5266,7 +5275,26 @@ function texQuad(im, sx, sy, sw, sh, P0, P1, P3) {   // map an image rectangle o
   ctx.save(); ctx.transform(P1.x - P0.x, P1.y - P0.y, P3.x - P0.x, P3.y - P0.y, P0.x, P0.y); ctx.drawImage(im, sx, sy, sw, sh, 0, 0, 1.004, 1.004); ctx.restore();
 }
 function polyFill(pts, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y); ctx.closePath(); ctx.fill(); }
-const WALLC = new Map(); let WTRK = null, WSCR = null;
+const WALLC = new Map(), STAIRC = new Map(), MOATC = new Map(); var WTRK = null, WSCR = null;   // var: toScreen reads WTRK and may run before this line
+// Small shapes drawn once into a picture (shadows, flags): copying a picture costs far less than filling a shape every frame
+const VSC = new Map();
+function vsprite(key, w, h, ox, oy, draw) {
+  const k = key + '|' + DPR; let c = VSC.get(k);
+  if (!c) { c = document.createElement('canvas'); c.width = Math.max(1, Math.ceil(w * DPR)); c.height = Math.max(1, Math.ceil(h * DPR)); const g = c.getContext('2d'); g.setTransform(DPR, 0, 0, DPR, ox * DPR, oy * DPR); draw(g); c.ox = ox; c.oy = oy; c.cw = c.width / DPR; c.ch = c.height / DPR; if (VSC.size > 1500) VSC.clear(); VSC.set(k, c); }
+  return c;
+}
+function shadowEll(x, y, rx, ry, col) {   // a soft ground shadow, sizes in half pixels
+  const qx = Math.max(.5, Math.round(rx * 2) / 2), qy = Math.max(.5, Math.round(ry * 2) / 2);
+  const c = vsprite('e' + qx + ',' + qy + col, qx * 2 + 4, qy * 2 + 4, qx + 2, qy + 2, g => { g.fillStyle = col; g.beginPath(); g.ellipse(0, 0, qx, qy, 0, 0, 7); g.fill(); });
+  ctx.drawImage(c, x - c.ox, y - c.oy, c.cw, c.ch);
+}
+function flagSprite(px, py, col, z, wv) {   // the team pennant on a building: pole and flag, the wave in half-pixel steps
+  const zq = Math.round(z * 20) / 20 || .05, wq = Math.round(wv / zq * 2) / 2, f = z / zq;
+  const c = vsprite('f' + col + zq + ',' + wq, 16 * zq, 26 * zq, 2 * zq, 9 * zq, g => {
+    g.strokeStyle = '#3b2716'; g.lineWidth = 1.5 * zq; g.beginPath(); g.moveTo(0, 14 * zq); g.lineTo(0, -6 * zq); g.stroke();
+    g.fillStyle = col; g.beginPath(); g.moveTo(0, -6 * zq); g.lineTo(12 * zq, -3 * zq + wq * zq); g.lineTo(0, 1 * zq); g.fill(); });
+  ctx.drawImage(c, px - c.ox * f, py - c.oy * f, c.cw * f, c.ch * f);
+}
 function wallSig(b, zq) {
   let s = zq + '|' + DPR + '|' + b.type + '|' + Math.round((b.maxhp ? 1 - b.hp / b.maxhp : 0) * 20) + '|';
   for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { const o = WALL_NB(b.x + dx, b.y + dy); s += o ? o.type + (o.built >= 1 ? 1 : 0) + ',' : '-,'; }
@@ -5276,13 +5304,13 @@ function drawWallBlock(b, alpha) {   // a finished wall tile is drawn once into 
   if (alpha !== 1 || FLK || b.built < 1 || G.edit || (G.ghostW && G.ghostW.size) || ctx !== MAINCTX) return wallBlock0(b, alpha);
   const z = cam.z, zq = Math.round(z * 20) / 20 || .05; let e = WALLC.get(b.id);
   if (!e || e.zq !== zq || e.bv !== G.bver || e.hp !== b.hp || e.dpr !== DPR) {   // something may have changed: compare the full description
-    const sig = wallSig(b, zq); if (!e || e.sig !== sig) { e = wallBake(b, zq, sig); if (!e) return wallBlock0(b, alpha); }
+    const sig = wallSig(b, zq); if (!e || e.sig !== sig) { e = tileBake(WALLC, b, zq, sig, () => wallBlock0(b, 1)); if (!e) return wallBlock0(b, alpha); }
     e.zq = zq; e.bv = G.bver; e.hp = b.hp; e.dpr = DPR;
   }
   const A = toScreen(b.x + .5, b.y + .5, 0), f = z / zq; e.used = frame.at || 0;
   ctx.drawImage(e.c, A.x + e.ox * f, A.y + e.oy * f, e.w * f, e.h * f);
 }
-function wallBake(b, zq, sig) {
+function tileBake(cache, b, zq, sig, drawFn, padPx) {   // padPx: room around the shape (walls need some for their cracks)
   const zs = cam.z; let e = null;
   try {
     cam.z = zq;
@@ -5292,15 +5320,15 @@ function wallBake(b, zq, sig) {
     const g = WSCR.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, WSCR.width, WSCR.height);
     g.setTransform(DPR, 0, 0, DPR, (ax - A.x) * DPR, (ay - A.y) * DPR); g.imageSmoothingQuality = 'high'; g.globalAlpha = 1;
     WTRK = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }; ctx = g;
-    wallBlock0(b, 1);
-    const T = WTRK, pad = 3 + 18 * zq;
+    drawFn();
+    const T = WTRK, pad = padPx ?? 3 + 18 * zq;
     if (!(T.x1 > T.x0)) return null;
     const x0 = Math.max(T.x0 - pad - A.x + ax, 0), y0 = Math.max(T.y0 - pad - A.y + ay, 0), x1 = Math.min(T.x1 + pad - A.x + ax, sw), y1 = Math.min(T.y1 + pad - A.y + ay, sh);
-    const c = (WALLC.get(b.id) || {}).c || document.createElement('canvas'), w = x1 - x0, h = y1 - y0;
+    const c = (cache.get(b.id) || {}).c || document.createElement('canvas'), w = x1 - x0, h = y1 - y0;
     c.width = Math.ceil(w * DPR); c.height = Math.ceil(h * DPR);
     const cg = c.getContext('2d'); cg.drawImage(WSCR, Math.floor(x0 * DPR), Math.floor(y0 * DPR), c.width, c.height, 0, 0, c.width, c.height);
     e = { c, sig, ox: Math.floor(x0 * DPR) / DPR - ax, oy: Math.floor(y0 * DPR) / DPR - ay, w: c.width / DPR, h: c.height / DPR };
-    if (WALLC.size > 2500) WALLC.clear(); WALLC.set(b.id, e);
+    if (cache.size > 2500) cache.clear(); cache.set(b.id, e);
   } catch (er) { reportErr('wall cache', er); e = null; }
   finally { ctx = MAINCTX; WTRK = null; cam.z = zs; }
   return e;
@@ -5395,7 +5423,17 @@ function stoneBox(x0, y0, x1, y1, h, k, riser) {   // one step block: light trea
   if (riser === 's') { ctx.moveTo(t01.x, t01.y); ctx.lineTo(t11.x, t11.y); } else if (riser === 'e') { ctx.moveTo(t10.x, t10.y); ctx.lineTo(t11.x, t11.y); } else { ctx.moveTo(t00.x, t00.y); ctx.lineTo(t10.x, t10.y); ctx.moveTo(t00.x, t00.y); ctx.lineTo(t01.x, t01.y); }
   ctx.stroke(); ctx.strokeStyle = 'rgba(60,36,12,.35)'; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(b01.x, b01.y); ctx.lineTo(b11.x, b11.y); ctx.lineTo(b10.x, b10.y); ctx.stroke();
 }
-function drawStairs(b, alpha) {   // steps of wall stone rising toward the wall they serve; the top step meets the walkway
+function drawStairs(b, alpha) {   // a finished flight of steps is drawn once per zoom step and then copied (like the walls)
+  if (alpha === 1 && !FLK && b.built >= 1 && !G.edit && ctx === MAINCTX) {
+    const z = cam.z, zq = Math.round(z * 20) / 20 || .05, nbk = [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) => { const o = inb(b.x + dx, b.y + dy) && G.occ[(b.y + dy) * N + b.x + dx]; return o && o.kind === 'b' ? o.type + (WALK_Z[o.type] ?? '') : '-'; }).join(','), sig = zq + '|' + DPR + '|' + nbk;
+    let e = STAIRC.get(b.id); if (!e || e.sig !== sig) e = tileBake(STAIRC, b, zq, sig, () => drawStairs0(b, 1, true), 3);
+    if (e) { const A = toScreen(b.x + .5, b.y + .5, 0), f = z / zq; e.used = frame.at || 0; ctx.drawImage(e.c, A.x + e.ox * f, A.y + e.oy * f, e.w * f, e.h * f); stairsBar(b); return; }
+  }
+  drawStairs0(b, alpha);
+}
+function stairsBar(b) { if (b.hp < b.maxhp || G.selB === b || G.hoverObj === b) { const c = toScreen(b.x + .5, b.y + .5, stairsTop(b)); hpBar(c.x, c.y - 10 * cam.z, 26, b.hp / b.maxhp, b.team); } }
+function stairsTop(b) { const x = b.x, y = b.y, nb = [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) => { const o = inb(x + dx, y + dy) && G.occ[(y + dy) * N + x + dx]; return o && o.kind === 'b' && o.type !== 'stairs' && WALK_Z[o.type] != null ? { dx, dy, z: WALK_Z[o.type] } : null; }).filter(Boolean); const to = nb.sort((a, c) => c.z - a.z)[0] || { dx: 0, dy: -1, z: 2 }; return Math.min(to.z > 2.3 ? 2 : to.z, 2.4); }
+function drawStairs0(b, alpha, noBar) {   // steps of wall stone rising toward the wall they serve; the top step meets the walkway
   const x = b.x, y = b.y, nb = [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([dx, dy]) => { const o = inb(x + dx, y + dy) && G.occ[(y + dy) * N + x + dx]; return o && o.kind === 'b' && o.type !== 'stairs' && WALK_Z[o.type] != null ? { dx, dy, z: WALK_Z[o.type] } : null; }).filter(Boolean);
   const to = nb.sort((a, c) => c.z - a.z)[0] || { dx: 0, dy: -1, z: 2 }, top = Math.min(to.z > 2.3 ? 2 : to.z, 2.4), n = 6;
   ctx.save(); ctx.globalAlpha *= alpha;
@@ -5411,7 +5449,7 @@ function drawStairs(b, alpha) {   // steps of wall stone rising toward the wall 
   steps.sort((p, q) => (p[0] + p[1] + p[2] + p[3]) - (q[0] + q[1] + q[2] + q[3]));
   for (const [x0, y0, x1, y1, h, k] of steps) stoneBox(x0, y0, x1, y1, h, x + y + k, to.dy === -1 ? 's' : to.dx === -1 ? 'e' : null);
   ctx.restore();
-  if (b.hp < b.maxhp || G.selB === b || G.hoverObj === b) { const c = toScreen(x + .5, y + .5, top); hpBar(c.x, c.y - 10 * cam.z, 26, b.hp / b.maxhp, b.team); }
+  if (!noBar && (b.hp < b.maxhp || G.selB === b || G.hoverObj === b)) { const c = toScreen(x + .5, y + .5, top); hpBar(c.x, c.y - 10 * cam.z, 26, b.hp / b.maxhp, b.team); }
 }
 function wallUnderGate(b) {   // a wall piece touching a gatehouse is painted just before it, so the gate's facade and towers stay whole
   if (b.type !== 'wall' && b.type !== 'lowwall') return null;
@@ -5494,8 +5532,7 @@ function drawBuilding(b, ghost, alpha) {
   const bottom = front.y + b.s * TH * cam.z * 0.06;
   if (!ghost && FLK > .02) drawGroundPlan(b, FLK);
   if (!ghost && b.type !== 'wall' && b.type !== 'stairs' && FLK < .5) {
-    ctx.fillStyle = 'rgba(60,30,5,.22)';
-    ctx.beginPath(); ctx.ellipse(mid.x + 6 * cam.z, mid.y + 2 * cam.z, w * .46, w * .24, 0, 0, 7); ctx.fill();
+    shadowEll(mid.x + 6 * cam.z, mid.y + 2 * cam.z, w * .46, w * .24, 'rgba(60,30,5,.22)');
   }
   const built = ghost ? 1 : b.built;
   const reveal = built < 1 && !ghost ? .15 + built * .85 : 1;
@@ -5551,11 +5588,7 @@ function drawBuilding(b, ghost, alpha) {
   }
   if (!['wall', 'stairs', 'well', 'oilpot', 'lowwall', 'brazier', 'lookout'].includes(b.type) && built >= 1 && FLK < .5) {
     const px = mid.x + w * 0.2, py = bottom - h * 0.92;
-    ctx.strokeStyle = '#3b2716'; ctx.lineWidth = 1.5 * cam.z;
-    ctx.beginPath(); ctx.moveTo(px, py + 14 * cam.z); ctx.lineTo(px, py - 6 * cam.z); ctx.stroke();
-    const wv = Math.sin(G.t * 4 + b.id) * 2 * cam.z;
-    ctx.fillStyle = myTeamCol(b.team);
-    ctx.beginPath(); ctx.moveTo(px, py - 6 * cam.z); ctx.lineTo(px + 12 * cam.z, py - 3 * cam.z + wv); ctx.lineTo(px, py + 1 * cam.z); ctx.fill();
+    flagSprite(px, py, myTeamCol(b.team), cam.z, Math.sin(G.t * 4 + b.id) * 2 * cam.z);
   }
   if (b.team === ME && built >= 1 && b.type !== 'siegetent' && FLK < .5) {
     const nw = b.nWorkers ?? b.workers.length;
@@ -5613,8 +5646,7 @@ function drawTree(t) {
   const v = treeVar(t), p = toScreen(t.x + .5 + v.ox, t.y + .5 + v.oy);
   const w = TW * .92 * cam.z * v.sc, wv = windAt(G.t, t.x, t.y);   // a palm is about two storeys high – lower than a tower, a little above a house
   const sk = -(wv * .055 + Math.sin(G.t * 2.2 + t.x * 1.7 + t.y * .9) * .028 * (.6 + wv) + Math.sin(G.t * 5.3 + t.x) * .006 * wv);
-  ctx.fillStyle = 'rgba(60,30,5,.2)';
-  ctx.beginPath(); ctx.ellipse(p.x + (9 - sk * 45) * cam.z, p.y + 2 * cam.z, 15 * cam.z, 5.5 * cam.z, 0, 0, 7); ctx.fill();
+  shadowEll(p.x + (9 - sk * 45) * cam.z, p.y + 2 * cam.z, 15 * cam.z, 5.5 * cam.z, 'rgba(60,30,5,.2)');
   ctx.save(); ctx.translate(p.x, p.y + 6 * cam.z); ctx.transform(1, 0, sk, 1, 0, 0);
   drawImg('palm', 0, 0, w, (G.fadeTrees.has(t) ? .4 : 1) * (1 - FLK * .85));
   ctx.restore();
@@ -5729,7 +5761,7 @@ function drawCliff(x, y, dd) {
   let fade = 1;
   if (front) { const m = { x: input.mx, y: input.my }; if (Math.abs(m.x - p.x) < w * .55 && m.y > p.y - hh && m.y < p.y + 20 * cam.z) fade = .3; for (const u of G.selUnits) { const q = toScreen(u.x, u.y); if (Math.abs(q.x - p.x) < w * .5 && q.y > p.y - hh && q.y < p.y) fade = .35; } }
   ctx.globalAlpha = fade;
-  ctx.fillStyle = 'rgba(30,15,5,.22)'; ctx.beginPath(); ctx.ellipse(p.x + w * .08, p.y - hh * .02, w * .45, w * .18, 0, 0, 7); ctx.fill();
+  shadowEll(p.x + w * .08, p.y - hh * .02, w * .45, w * .18, 'rgba(30,15,5,.22)');
   ctx.save(); ctx.translate(p.x, 0); if (hs(x * 3, y * 3) < .5) ctx.scale(-1, 1); ctx.drawImage(im, -w / 2, p.y - hh * .9, w, hh); ctx.restore(); ctx.globalAlpha = 1;
 }
 function drawMassif(x, y) {   // a mountain the map maker placed: same art as the frame, standing on its rock footprint
@@ -5826,7 +5858,7 @@ function drawUnit(u) {
   else if (box || (hov && u.team === ME)) selRing(p.x, p.y, 11 * z * rk, 5.5 * z * rk, 'rgba(255,245,210,.75)', 'rgba(30,16,4,.35)');
   else if (hostile(u.team, ME) && u.type !== 'peasant') { ctx.strokeStyle = hov ? 'rgba(255,60,40,1)' : 'rgba(220,40,30,.55)'; ctx.lineWidth = hov ? 2.5 : 1.2; ctx.beginPath(); ctx.ellipse(p.x, p.y, (hov ? 13 : 9) * z, (hov ? 6.5 : 4.5) * z, 0, 0, 7); ctx.stroke(); }
   const big = d.crew ? d.w / 112 : 0;
-  if (GFX.shadows) { ctx.fillStyle = 'rgba(40,20,5,.32)'; ctx.beginPath(); ctx.ellipse(p.x + 2 * z, p.y, (big ? 22 * big : 8) * z, (big ? 9 * big : 3.4) * z, 0, 0, 7); ctx.fill(); }
+  if (GFX.shadows) shadowEll(p.x + 2 * z, p.y, (big ? 22 * big : 8) * z, (big ? 9 * big : 3.4) * z, 'rgba(40,20,5,.32)');
   const hgt = d.h * z;
   if (u.climb && FLK < .5) {   // rope from the hook on the battlements down to the climber
     const top = toScreen(Math.floor(u.x) + .5, Math.floor(u.y) + .25, u.climb * FL()), z0 = cam.z;
@@ -7109,7 +7141,7 @@ function gfxChanged(e) {
     GFX.preset = Object.keys(GFX_PRESETS).find(p => GFX_KEYS.every(k => GFX_PRESETS[p][k] === GFX[k])) || 'custom';   // a hand change is "custom" unless it matches a preset exactly
   }
   Object.assign(DYNR, { s: 1, lock: 0, bad: {}, n: 0, t: 0 }); frame.due = 0;
-  saveOpt(); resize(); STKC.clear(); WALLC.clear(); if (GFX.ground !== ground0) try { staleTerrain(); } catch (er) { }
+  saveOpt(); resize(); STKC.clear(); WALLC.clear(); STAIRC.clear(); MOATC.clear(); VSC.clear(); if (GFX.ground !== ground0) try { staleTerrain(); } catch (er) { }
   gfxUI(); gfxInfo();
 }
 for (const id of ['#gfxPreset', '#gfxRes', '#gfxAuto', '#gfxFps', '#gfxSmooth', '#gfxFx', '#gfxGround', '#gfxShadows', '#gfxAmb', '#gfxVig']) if ($(id)) $(id).onchange = gfxChanged;
@@ -7167,7 +7199,7 @@ function teleTick() {   // in multiplayer a picture every minute, alone every th
 }
 function cachePurge() {   // every 10 s: drop drawing helpers nobody has used for a while (memory on long matches)
   const now = performance.now(); if (now - (cachePurge.t || 0) < 10000) return; cachePurge.t = now;
-  for (const [id, e] of WALLC) if (now - (e.used || 0) > 30000) WALLC.delete(id);
+  for (const C of [WALLC, STAIRC, MOATC]) for (const [id, e] of C) if (now - (e.used || 0) > 30000) C.delete(id);
   if (G && G.drunks) { const live = new Set(G.drunks.map(z => z.id)); for (const id in ZECHER) if (!live.has(+id)) delete ZECHER[id]; }
 }
 function perfUI() {
