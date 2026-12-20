@@ -522,3 +522,10 @@ v138
     Schnellspur nicht mehr mitgespeichert. Alte Spielstände laden weiterhin.
   - Weniger Speicherverbrauch im Browser: höchstens ~40 vorgezeichnete Bodenstücke statt 80 (je ~2,7 MB),
     Mauerbilder und Zecher-Hilfsobjekte, die 30 s nicht gebraucht wurden, werden freigegeben.
+
+v139
+  - Mehrspieler: Datenpakete werden gepackt (eingebautes Deflate des Browsers). In großen Schlachten sinkt die
+    Datenmenge pro Mitspieler von ~480 auf ~140 KB/s – der Host braucht für zwei Mitspieler statt ~8 nur noch
+    ~2,3 Mbit/s Upload. Spielablauf unverändert: es kommt exakt derselbe Inhalt an (per Test geprüft).
+  - Funktioniert automatisch, wenn beide Seiten es können; ältere Versionen spielen ungepackt weiter mit.
+  - Messfeld zeigt beim Host je Mitspieler „gepackt 3.7×“.
