@@ -4364,7 +4364,7 @@ function perfFrame(ts, up, n, net, rn) {
 }
 function perfSnap() {   // one compact picture of how things run right now
   const fps = PERF.fr.length ? 1000 / avg(PERF.fr) : 0, slow = PERF.fr.filter(v => v > 50).length;
-  const o = { ver: GAME_VER, mode: NET.mode, fps: Math.round(fps), frameP95: Math.round(pct(PERF.fr, .95)), slowFrames: slow, simMs: +avg(PERF.up).toFixed(2), netMs: +avg(PERF.net).toFixed(2), drawMs: +avg(PERF.rn).toFixed(2),
+  const o = { ver: GAME_VER, mode: NET.mode, dpr: DPR, autoLo: AUTOLO, screen: (typeof W !== 'undefined' ? W + '×' + H : ''), fps: Math.round(fps), frameP95: Math.round(pct(PERF.fr, .95)), slowFrames: slow, simMs: +avg(PERF.up).toFixed(2), netMs: +avg(PERF.net).toFixed(2), drawMs: +avg(PERF.rn).toFixed(2),
     units: G && G.units ? G.units.length : 0, buildings: G && G.buildings ? G.buildings.length : 0, dogs: G && G.units ? G.units.filter(u => U[u.type] && U[u.type].dog).length : 0 };
   if (NET.mode === 'client') { const iv = PERF.cl.iv; o.client = { ping: Math.round(NET.rtt || 0), pics: iv.length ? +(1000 / avg(iv)).toFixed(1) : 0, gapAvg: Math.round(avg(iv)), gapP95: Math.round(pct(iv, .95)), gapMax: Math.round(iv.length ? Math.max(...iv) : 0), jitter: Math.round(NETI.jit || 0), delay: Math.round(NETI.delay || 0), late95: Math.round(pct(NETI.late, .95)), fast: NET.fast && NET.fast.readyState === 'open' ? (performance.now() - (PERF.cl.fastAt || 0) < 3000 ? 'aktiv' : 'offen, still') : 'aus', fastPs: PERF.cl.fps, fastWin: PERF.cl.fwin, kbs: +(PERF.cl.bps / 1024).toFixed(1), picKB: +(avg(PERF.cl.sz) / 1024).toFixed(1), applyMs: +avg(PERF.cl.ap).toFixed(2), lastRx: Math.round(performance.now() - (NET.lastRx || 0)) }; if (PERF.hp) o.host = PERF.hp; }
   if (NET.mode === 'host') o.players = NET.conns.filter(c => c.open).map(c => { const P = NET.players.find(p => p.id === c.peer) || {}, st = c.pst || {}; let buf = 0; try { const dc = c.dataChannel || c._dc; buf = dc ? dc.bufferedAmount : 0; } catch (e) { } return { name: P.name || '?', fast: c.fast && c.fast.readyState === 'open' ? 'aktiv' : 'aus', ping: Math.round(c.rtt || 0), kbs: +((st.bps || 0) / 1024).toFixed(1), picKB: +(((st.last || 0)) / 1024).toFixed(1), skipped: st.skip || 0, queueKB: Math.round(buf / 1024) }; });
@@ -4669,7 +4669,7 @@ function chunkCanvas(cx, cy, lo) {   // lo: quarter resolution for far zoom, so 
   const sk = lo ? 'l' + key : key;
   if (c) { CA.delete(key); CA.set(key, c); if (!TSTALE.has(sk) || chunkBudget <= 0) return c; }
   else if (chunkBudget <= 0) return null;
-  chunkBudget -= lo ? .25 : 1; TSTALE.delete(sk);
+  chunkBudget -= lo ? .25 : 1; TSTALE.delete(sk); TPAINT++;
   const pool = lo ? TPOOL.lo : TPOOL.hi;
   while (CA.size > (lo ? 400 : tcCap)) { const k0 = CA.keys().next().value; if (pool.length < 12) pool.push(CA.get(k0)); CA.delete(k0); }
   const x0 = cx * CH, y0 = cy * CH;
@@ -4752,27 +4752,41 @@ function chunkCanvas(cx, cy, lo) {   // lo: quarter resolution for far zoom, so 
   CA.set(key, c);
   return c;
 }
+// The ground under the whole screen is put together once into one picture and only rebuilt when the view moves or a
+// piece of ground changes: a still camera then costs one copy per frame instead of a dozen large blended pictures.
+let GL = null, TPAINT = 0;
 function drawTerrain(r) {
   chunkBudget = TCACHE.size < 8 ? 40 : 3;
   if (G.wearDirty && G.wearDirty.size && (G.wearT = (G.wearT || 0) - 1) <= 0) { G.wearT = 240; for (const k of G.wearDirty) { TSTALE.add(k); TSTALE.add('l' + k); } G.wearDirty.clear(); }
-  const z = cam.z; let vis = 0;
-  for (let cy = Math.floor(r.miny / CH); cy <= Math.floor((r.maxy + 8) / CH); cy++) for (let cx = Math.floor(r.minx / CH); cx <= Math.floor((r.maxx + 8) / CH); cx++) {
-    const x0 = cx * CH, y0 = cy * CH;
-    const L = toScreenFlat(x0, y0 + CH), Tp = toScreenFlat(x0, y0), R = toScreenFlat(x0 + CH, y0), Bt = toScreenFlat(x0 + CH, y0 + CH);
-    if (R.x < 0 || L.x > W || Bt.y < 0 || Tp.y - HMAX * TH * z > H) continue;
-    vis++;
-    const c = chunkCanvas(cx, cy, z < .3) || (z >= .3 && LOCACHE.get(cx + ',' + cy));   // a blurry far-zoom picture beats an empty diamond
-    if (c) ctx.drawImage(c, L.x - .5, Tp.y - HMAX * TH * z - .5, CH * TW * z + 1, (CH + HMAX) * TH * z + 1);
-    else { ctx.fillStyle = sandTone(); ctx.beginPath(); ctx.moveTo(Tp.x, Tp.y); ctx.lineTo(R.x, R.y); ctx.lineTo(Bt.x, Bt.y); ctx.lineTo(L.x, L.y); ctx.closePath(); ctx.fill(); }
+  const z = cam.z;
+  if (!GL || GL.c.width !== cv.width || GL.c.height !== cv.height) { const c = GL ? GL.c : document.createElement('canvas'); c.width = cv.width; c.height = cv.height; GL = { c, g: c.getContext('2d'), key: '', miss: true }; }
+  const view = cam.x + ',' + cam.y + ',' + z + ',' + W + ',' + H + ',' + DPR;
+  if (GL.miss || GL.key !== view + ',' + TPAINT) {
+    const g = GL.g; let vis = 0, miss = false;
+    g.setTransform(DPR, 0, 0, DPR, 0, 0); g.imageSmoothingQuality = 'high'; g.fillStyle = sandTone(); g.fillRect(0, 0, W, H);
+    for (let cy = Math.floor(r.miny / CH); cy <= Math.floor((r.maxy + 8) / CH); cy++) for (let cx = Math.floor(r.minx / CH); cx <= Math.floor((r.maxx + 8) / CH); cx++) {
+      const x0 = cx * CH, y0 = cy * CH;
+      const L = toScreenFlat(x0, y0 + CH), Tp = toScreenFlat(x0, y0), R = toScreenFlat(x0 + CH, y0), Bt = toScreenFlat(x0 + CH, y0 + CH);
+      if (R.x < 0 || L.x > W || Bt.y < 0 || Tp.y - HMAX * TH * z > H) continue;
+      vis++;
+      const lo = z < .3, own = chunkCanvas(cx, cy, lo), c = own || (z >= .3 && LOCACHE.get(cx + ',' + cy));   // a blurry far-zoom picture beats an empty diamond
+      if (!own || TSTALE.has(lo ? 'l' + cx + ',' + cy : cx + ',' + cy)) miss = true;   // not final yet: build the picture again next frame
+      if (c) g.drawImage(c, L.x - .5, Tp.y - HMAX * TH * z - .5, CH * TW * z + 1, (CH + HMAX) * TH * z + 1);
+      else { g.fillStyle = sandTone(); g.beginPath(); g.moveTo(Tp.x, Tp.y); g.lineTo(R.x, R.y); g.lineTo(Bt.x, Bt.y); g.lineTo(L.x, L.y); g.closePath(); g.fill(); }
+    }
+    tcCap = Math.max(80, Math.ceil(vis * 2.2) + 8);
+    GL.key = view + ',' + TPAINT; GL.miss = miss;
   }
-  tcCap = Math.max(80, Math.ceil(vis * 2.2) + 8);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(GL.c, 0, 0); ctx.restore();
+  const tp0 = TPAINT;
   if (chunkBudget > 0) {   // spare time this frame: paint the ring just outside the screen, so scrolling and zooming find it ready
     const m = CH, lo = z < .3;
     for (let cy = Math.floor((r.miny - m) / CH); cy <= Math.floor((r.maxy + 8 + m) / CH) && chunkBudget > 0; cy++) for (let cx = Math.floor((r.minx - m) / CH); cx <= Math.floor((r.maxx + 8 + m) / CH) && chunkBudget > 0; cx++) {
       if (cx < -1 || cy < -1 || cx > N / CH + 1 || cy > N / CH + 1) continue;
       const key = cx + ',' + cy; if (!(lo ? LOCACHE : TCACHE).has(key)) chunkCanvas(cx, cy, lo);
     }
-  }   // the cache always holds a whole screen, so zooming out never thrashes it
+  }
+  TPAINT = tp0;   // the ring lies off screen: painting it does not change the picture   // the cache always holds a whole screen, so zooming out never thrashes it
 }
 function drawImg(name, cx, by, w, alpha = 1, reveal = 1, flip) {
   const im = IMG[name];
@@ -4890,10 +4904,30 @@ const STACK = {
 };
 const SPOS = {};
 function stackPositions(gx, gy) { const k = gx + 'x' + gy; if (SPOS[k]) return SPOS[k]; const a = []; for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) a.push([.1 + .8 * (i + .5) / gx, .1 + .8 * (j + .5) / gy]); a.sort((p, q) => (p[0] + p[1]) - (q[0] + q[1])); return (SPOS[k] = a); }
+const STKC = new Map();   // a full stack of goods drawn once into a small picture, per good, count and zoom step
+function stackSprite(r, cnt, zq) {
+  const key = r + '|' + cnt + '|' + zq + '|' + DPR; let o = STKC.get(key); if (o) return o;
+  const S = STACK[r], im = IMG['it_' + r], per = S.gx * S.gy, w = TW * zq * S.size, h = w * im.height / im.width, L = [];
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let k = 0; k < cnt; k++) {
+    const layer = Math.floor(k / per), turn = S.alt && layer % 2 === 1, pos = stackPositions(turn ? S.gy : S.gx, turn ? S.gx : S.gy)[k % per];
+    const px = pos[0] - .5, py = pos[1] - .5, x = (px - py) * TW / 2 * zq, y = (px + py) * TH / 2 * zq + 3 * zq - layer * S.lh * zq;
+    L.push([x, y, turn]); x0 = Math.min(x0, x - w / 2); x1 = Math.max(x1, x + w / 2); y0 = Math.min(y0, y - h); y1 = Math.max(y1, y);
+  }
+  const c = document.createElement('canvas'); c.width = Math.ceil((x1 - x0) * DPR) + 2; c.height = Math.ceil((y1 - y0) * DPR) + 2;
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.setTransform(DPR, 0, 0, DPR, (1 - x0 * DPR), (1 - y0 * DPR));
+  for (const [x, y, turn] of L) { if (turn) { g.save(); g.translate(x, 0); g.scale(-1, 1); g.drawImage(im, -w / 2, y - h, w, h); g.restore(); } else g.drawImage(im, x - w / 2, y - h, w, h); }
+  o = { c, x0: x0 - 1 / DPR, y0: y0 - 1 / DPR };
+  if (STKC.size > 300) STKC.clear(); STKC.set(key, o); return o;
+}
 function drawItemStack(tx, ty, r, n, cap, tNew) {
   const S = STACK[r], im = IMG['it_' + r]; if (!S || !im) return false;
   const per = S.gx * S.gy, total = per * S.L, unit = cap / total, cnt = Math.min(total, Math.ceil(n / unit - 1e-9)), z = cam.z;
   const fresh = tNew != null && G.t - tNew < .3 ? 1 - (G.t - tNew) / .3 : 0;
+  if (!fresh && !FLK && cnt > 0 && im.width) {   // the usual case: one picture instead of one per crate
+    const zq = Math.round(z * 20) / 20 || .05, f = z / zq, o = stackSprite(r, cnt, zq), a = toScreen(tx + .5, ty + .5);
+    ctx.drawImage(o.c, a.x + o.x0 * f, a.y + o.y0 * f, o.c.width / DPR * f, o.c.height / DPR * f); return true;
+  }
   for (let k = 0; k < cnt; k++) {
     const layer = Math.floor(k / per), turn = S.alt && layer % 2 === 1, pos = stackPositions(turn ? S.gy : S.gx, turn ? S.gx : S.gy)[k % per];
     const q = toScreen(tx + pos[0], ty + pos[1]), drop = k === cnt - 1 ? fresh * 14 * z : 0;
@@ -5835,7 +5869,6 @@ function render() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = '#20150b'; ctx.fillRect(0, 0, W, H);
   if (!terrainCanvas || !G) return;
-  ctx.fillStyle = sandTone(); ctx.fillRect(0, 0, W, H);
   ctx.imageSmoothingQuality = 'high';
   const corners = [toWorld(0, 0), toWorld(W, 0), toWorld(0, H), toWorld(W, H)];
   const raw = { minx: Math.floor(Math.min(...corners.map(c => c.x))) - 2, maxx: Math.ceil(Math.max(...corners.map(c => c.x))) + 3, miny: Math.floor(Math.min(...corners.map(c => c.y))) - 2, maxy: Math.ceil(Math.max(...corners.map(c => c.y))) + 3 };
@@ -6461,8 +6494,9 @@ function updateHUD() {
 }
 
 // ================================================================ input
+let AUTOLO = false, autoLoN = 0;   // a machine that keeps falling behind draws at plain screen sharpness (fewer pixels to fill)
 function resize() {
-  DPR = Math.min(OPT.eco ? 1 : 1.5, devicePixelRatio || 1);
+  DPR = Math.min(OPT.eco || AUTOLO ? 1 : 1.5, devicePixelRatio || 1);
   W = innerWidth; H = innerHeight;
   cv.width = W * DPR; cv.height = H * DPR; cv.style.width = W + 'px'; cv.style.height = H + 'px';
 }
@@ -6875,7 +6909,7 @@ function perfText(o, short) {
   }
   L.push(`Version ${o.ver} · ${{ single: 'Einzelspieler', host: 'Host', client: 'Mitspieler' }[o.mode] || o.mode}`);
   L.push(`Bilder/s ${o.fps} (${q(1000 / Math.max(1, o.fps), 20, 40)}) · Ausreißer >50 ms: ${o.slowFrames} von 200`);
-  L.push(`Zeit pro Bild: Spiel ${o.simMs} ms · Netz ${o.netMs} ms · Zeichnen ${o.drawMs} ms`);
+  L.push(`Zeit pro Bild: Spiel ${o.simMs} ms · Netz ${o.netMs} ms · Zeichnen ${o.drawMs} ms · Schärfe ${o.dpr}×${o.autoLo ? ' (automatisch gesenkt)' : ''}`);
   L.push(`Einheiten ${o.units} · Gebäude ${o.buildings} · Hunde ${o.dogs}`);
   if (o.client) { const c = o.client; L.push(`Ping zum Host ${c.ping} ms (${q(c.ping, 80, 200)})`, `Datenpakete ${c.pics}/s (soll 10) · Abstand Ø ${c.gapAvg} ms, 95 % ≤ ${c.gapP95} ms, max ${c.gapMax} ms`, `Verspätung 95 % ≤ ${c.late95} ms → Puffer ${c.delay} ms · ${c.kbs} KB/s, ${c.picKB} KB je Paket · Verarbeiten ${c.applyMs} ms`, `Schnellspur ${c.fast} · ${c.fastPs} Pakete/s · zuerst angekommen: ${c.fastWin} %`); }
   if (o.host) L.push(`Host: ${o.host.fps} Bilder/s · Spiel ${o.host.sim} ms · Netz ${o.host.net} ms · Ausreißer ${o.host.slow}`);
@@ -6889,6 +6923,10 @@ function perfText(o, short) {
 }
 function perfUI() {
   if (NET.mode === 'client') perfTick();
+  if (!AUTOLO && G && G.teams && !document.hidden && DPR > 1 && PERF.fr.length > 100) {
+    const fps = 1000 / avg(PERF.fr); autoLoN = fps < 32 ? autoLoN + 1 : 0;
+    if (autoLoN >= 8) { AUTOLO = true; resize(); PERF.fr.length = 0; msg('Dieser Rechner kommt kaum hinterher – die Bildschärfe wurde etwas gesenkt, damit es flüssiger läuft.'); }
+  }
   const vis = $('#settings') && !$('#settings').classList.contains('hidden'), ing = G && G.teams && $('#start') && getComputedStyle($('#start')).display === 'none';
   if (vis && $('#perfBox')) $('#perfBox').textContent = ing ? perfText(perfSnap()) : 'Startet ein Spiel, dann erscheinen hier die Messwerte.';
   if ($('#verLine')) $('#verLine').textContent = 'Kreuzfeste Version ' + GAME_VER;

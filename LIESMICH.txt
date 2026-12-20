@@ -458,3 +458,11 @@ v130
   - Der Abspiel-Puffer passt sich der Leitung an (ruhig: klein, wackelig: größer), kleine Korrekturen werden
     weich übergeblendet statt zu springen, der Host sendet im gleichmäßigen 10-Hz-Takt.
   - Alle Spieler brauchen dieselbe Version (Seite neu laden).
+
+v131
+  - Schneller auf schwächeren Rechnern und in Firefox: Der Wüstenboden wird nur noch neu zusammengesetzt, wenn
+    sich die Ansicht bewegt (vorher jedes Bild). Volle Warenstapel in Lagern werden als ein Bild gezeichnet statt
+    Kiste für Kiste. In Firefox sinkt die Zeichenzeit dadurch auf etwa ein Drittel.
+  - Kommt ein Rechner dauerhaft nicht über ~30 Bilder/s, senkt das Spiel selbst die Bildschärfe etwas.
+  - Messfeld zeigt jetzt auch Bildschärfe und Bildschirmgröße.
+  - Spielregeln unverändert; Mitspieler mit v130 können weiter mitspielen.
