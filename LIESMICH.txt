@@ -486,3 +486,13 @@ v134
   - Deutlich schneller auf normalen Grafikchips: Sprites werden pro Bild nicht mehr bikubisch („high“), sondern
     mit Mipmaps („medium“) verkleinert. Optisch kaum ein Unterschied, auf schwächeren Grafikchips mehrfach so
     viele Bilder/s (Messung eines Mitspielers: 16–25 → 110–120 Bilder/s). Danke für die Auswertung!
+
+v135  (alle Spieler bitte neu laden – neue Netzversion)
+  - Mehrspieler: 20 statt 10 Datenpakete pro Sekunde, kleinerer Puffer – Befehle werden 35–50 ms früher sichtbar.
+  - Befehle gehen zusätzlich über die Schnellspur und laufen beim Host trotzdem genau einmal und in der richtigen
+    Reihenfolge. Bei Paketverlust kommen sie nach höchstens ~300 ms an (vorher bis 800 ms).
+  - KI-Burgen: Bei mehreren Burgformen stand die Kapelle hinter dem Seitentor; lag dazu Fels oder ein Vorkommen vor
+    dem Haupttor, war die Burg von außen unerreichbar (Wirtschaft stockte, Host ruckelte). Behoben; beim Burgbau wird
+    jetzt geprüft, dass ein Weg ins Freie führt, notfalls wird eine schmale Gasse freigelegt.
+  - Host-Simulation bei ~1.300 Einheiten etwa doppelt so schnell (Wegsuche, Auseinanderschieben, Abstände);
+    die Spitzen von 20–40 ms durch vergebliche Wegsuchen sind weg.

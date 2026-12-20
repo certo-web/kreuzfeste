@@ -19,7 +19,7 @@ const $ = s => document.querySelector(s);
 const $$ = s => document.querySelectorAll(s);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
-const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
+const dist = (ax, ay, bx, by) => { const dx = ax - bx, dy = ay - by; return Math.sqrt(dx * dx + dy * dy); };   // not Math.hypot: called millions of times, sqrt is several times faster
 const hs = (x, y) => { const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return s - Math.floor(s); };
 const escH = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // ---- terrain heights: (N+1)² corner heights in units of TH; beyond the map edge they fade out
@@ -1059,7 +1059,7 @@ function castlePlan(C) {
   const disc = r => (x, y) => Math.hypot(x + .5 - 56, y + .5 - 14) <= r;
   const or = (...fs) => (x, y) => fs.some(f => f(x, y));
   const cn = (t, x0, y0, x1, y1, s = 2) => [[t, x0, y0], [t, x1 - s + 1, y0], [t, x0, y1 - s + 1], [t, x1 - s + 1, y1 - s + 1]];
-  const IN = { barracks: [50, 8], granary: [59, 8], armory: [59, 16], stockpile: [50, 16], hovel: [54, 8], church: [50, 12], siege: [59, 12] };
+  const IN = { barracks: [50, 8], granary: [59, 8], armory: [59, 16], stockpile: [50, 16], hovel: [54, 8], church: [51, 12], siege: [59, 12] };   // the chapel keeps the tile behind the side gate (48,13) free
   const SMALL = { barracks: [51, 10], granary: [58, 10], armory: [58, 15], stockpile: [51, 15] };
   const box = R(48, 6, 63, 21), boxT = [...cn('tower', 48, 6, 63, 21), ['tower', 55, 6]], boxG = [['gate', 54, 20], ['gate', 48, 13]];
   const band = (x0, y0, x1, y1, a, b, open) => (x, y) => { const d = Math.max(x0 - x, x - x1, y0 - y, y - y1); return d >= a && d <= b && !open.some(o => x >= o[0] && x <= o[2] && y >= o[1] && y <= o[3]); };
@@ -1146,11 +1146,52 @@ function setupEmir(tm) {
   const [sx, sy] = plan.spawn;
   tm.lord = guard(spawnUnit('lord', tm.id, px(sx + 1.5), py(sy)));
   tm.spawn = { x: px(sx), y: py(sy) };
+  openGates(tm);
   tm.campfire = (() => { for (const [dx, dy] of [[2.5, 1], [-2.5, 1], [2.5, -1], [0, 1.5]]) { const x = px(sx + dx), y = py(sy + dy); if (inb(Math.floor(x), Math.floor(y)) && !G.occ[Math.floor(y) * N + Math.floor(x)] && !reserved.has(Math.floor(y) * N + Math.floor(x))) return { x, y }; } return { x: px(sx), y: py(sy) }; })();
   { const { k, d } = slotDir(tm.slot); tm.arrive = freeNear(clamp(k.x - d.x * 13, 1, N - 2), clamp(k.y - d.y * 13, 1, N - 2), tm.id); }
   for (let i = 0; i < 8; i++) { const p = freeNear(tm.campfire.x + rnd(-1, 1), tm.campfire.y + rnd(-.6, .6), tm.id); spawnUnit('peasant', tm.id, p.x, p.y); }
   const sk = Math.max(1, Math.round((CFG.aiPower || 1) * (CFG.extreme ? 1.5 : 1))); let si = 0;
   for (const [type, c] of PS(tm).def.start) for (let i = 0; i < c * sk; i++, si++) { const p = freeNear(tm.spawn.x - 3 + (si % 7), tm.spawn.y - 1 + Math.floor(si / 7) * .8, tm.id); guard(spawnUnit(type, tm.id, p.x + rnd(-.2, .2), p.y + rnd(-.2, .2))); }
+}
+// A castle built by plan may face a rock massif or a deposit right outside its gates: then nobody from outside can reach
+// the stockpile (the economy stalls, and every vain search for a path costs the host dozens of milliseconds). After the
+// layout is known, find the cheapest way from the courtyard into the open; where it must cross rock or a deposit, clear
+// a one-tile lane.
+function openGates(tm) {
+  if (!tm.keep || !tm.spawn) return 0;
+  const lay = new Map(), grot = new Map(); for (const [t, x, y] of tm.layout || []) { const s = B[t].s, r = GATES.includes(t) ? layoutRot(tm, x, y, s) : -1; for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) { lay.set((y + j) * N + x + i, t); if (r >= 0) grot.set((y + j) * N + x + i, r); } }
+  for (const b of G.buildings) if (GATES.includes(b.type) && b.team === tm.id) for (let j = 0; j < b.s; j++) for (let i = 0; i < b.s; i++) grot.set((b.y + j) * N + b.x + i, b.rot ? 1 : 0);
+  const axisOk = (k, nk, dx) => { for (const q of [k, nk]) { const r = grot.get(q); if (r != null && (r ? dx === 0 : dx !== 0)) return false; } return true; };   // a gate is crossed along its passage only
+  const OPEN = ['gate', 'biggate', 'stairs', 'drawbridge'];
+  const cost = k => {
+    const t = lay.get(k); if (t && !OPEN.includes(t)) return 0;
+    const o = G.occ[k]; if (o && o.kind === 'b' && !B[o.type].walk && !OPEN.includes(o.type)) return 0;
+    const T = G.T[k]; if (T === WATER) return 0;
+    if (T === ROCK || T === STONE || T === IRON || (o && o.kind === 'tree')) return 9;   // can be cleared, but only where it must
+    return 1;
+  };
+  const kc = bCenter(tm.keep), far = (tm.castR || 12) + 7, s0 = Math.floor(tm.spawn.y) * N + Math.floor(tm.spawn.x);
+  const g = new Float32Array(NN).fill(1e9), from = new Int32Array(NN).fill(-1), hk = [s0], hv = [0]; g[s0] = 0;
+  const pop = () => { let bi = 0; for (let i = 1; i < hv.length; i++) if (hv[i] < hv[bi]) bi = i; const k = hk[bi], v = hv[bi]; hk[bi] = hk[hk.length - 1]; hv[bi] = hv[hv.length - 1]; hk.pop(); hv.pop(); return [k, v]; };
+  let goal = -1, n = 0;
+  while (hk.length && n++ < 40000) {
+    const [k, v] = pop(); if (v > g[k]) continue;
+    const x = k % N, y = (k / N) | 0;
+    if (dist(x + .5, y + .5, kc.x, kc.y) > far && cost(k) === 1) { goal = k; break; }
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy; if (!inb(nx, ny)) continue; const nk = ny * N + nx, c = cost(nk); if (!c || !axisOk(k, nk, dx)) continue;
+      if (v + c < g[nk]) { g[nk] = v + c; from[nk] = k; hk.push(nk); hv.push(v + c); }
+    }
+  }
+  let cleared = 0;
+  for (let k = goal; k >= 0 && k !== s0; k = from[k]) {
+    if (cost(k) !== 9) continue;
+    const o = G.occ[k]; if (o && o.kind === 'tree') { G.trees.splice(G.trees.indexOf(o), 1); G.occ[k] = null; }
+    if (G.T[k] === ROCK || G.T[k] === STONE || G.T[k] === IRON) G.T[k] = SAND;
+    cleared++;
+  }
+  if (cleared) { tm.gateLane = cleared; if (typeof staleTerrain === 'function') try { staleTerrain(); } catch (e) { } }
+  return cleared;
 }
 function guard(u) { u.home = { x: u.x, y: u.y, L: u.L }; return u; }
 function addTree(x, y) {
@@ -1453,6 +1494,7 @@ function findPath(sx, sy, sL, goal, hx, hy, team, opt = {}) {
   const relax = (nk, ng, nx, ny) => { if (stamp[nk] === st && ng >= g[nk]) return; stamp[nk] = st; g[nk] = ng; from[nk] = cur; push(nk, ng + dist(nx, ny, hx, hy) * 1.05); };
   const s = sL * NN + sy * N + sx; g[s] = 0; stamp[s] = st; from[s] = -1; push(s, 0);
   let best = s, bestH = 1e9, n = 0;
+  const lad = !ground && G.ladders && G.ladders.some(l => l.team === team) ? G.ladders.filter(l => l.team === team) : null;   // once per search, not once per node
   while (hk.length && n++ < maxNodes) {
     cur = pop();
     if (closed[cur] === st) continue; closed[cur] = st;
@@ -1472,7 +1514,7 @@ function findPath(sx, sy, sL, goal, hx, hy, team, opt = {}) {
       if (L === 0 && isLink(nx, ny, team)) relax(NN + nk, g[cur] + 1.5, nx, ny);
       if (linkHere) { const c0 = walkCost(nx, ny, 0, team, breach); if (c0 > 0) relax(nk, g[cur] + c0 + .5, nx, ny); }
     }
-    if (!ground && G.ladders && G.ladders.length) for (const l of G.ladders) if (l.team === team) {
+    if (lad) for (const l of lad) {
       if (L === 0 && l.x === x && l.y === y) relax(NN + l.wy * N + l.wx, g[cur] + 2, l.wx, l.wy);
       else if (L === 1 && l.wx === x && l.wy === y) relax(l.y * N + l.x, g[cur] + 2, l.x, l.y);
     }
@@ -1486,8 +1528,14 @@ const goalB = b => (x, y, L) => L === 0 && x >= b.x - 1 && x <= b.x + b.s && y >
 function pathTo(u, goal, hx, hy, opt = {}) {
   if (u.type === 'peasant' || U[u.type].crew || U[u.type].mounted) opt.ground = true;
   if (U[u.type].climb) opt.climb = true;
+  const hk = Math.round(hx) * 4096 + Math.round(hy);
+  if (!PF_BIG && u.pfBadK === hk && G.t < u.pfBadT) {   // the same goal was out of reach a moment ago: no new search (hundreds of soldiers sent onto water used to search every two seconds)
+    const P = u.pfBadP; if (P && u.path === P && u.pi < P.length) { u.repath = 1; return true; }   // still walking the best try
+    u.path = null; u.pi = 0; return false;
+  }
   const p = findPath(u.x, u.y, u.L, goal, hx, hy, u.team, opt);
   u.path = p; u.pi = 0; u.repath = 1.6 + Math.random() * .9;
+  if (!p || p.partial) { u.pfBadK = hk; u.pfBadT = G.t + 4 + Math.random() * 2; u.pfBadP = p; } else u.pfBadK = -1;
   return !!p;
 }
 
@@ -2230,24 +2278,30 @@ function nearestPrey(u, b) {
   }
   return best;
 }
-function separate(dt) {
-  buildUGrid();
+const SG = new Map(); let sepSkip = false;
+function separate(dt) {   // units standing on each other step apart; a fine grid (one tile per cell) and every other step keep this cheap with a thousand units
+  if ((sepSkip = !sepSkip)) { buildUGrid(); return; }
+  dt *= 2; SG.clear();
+  for (const u of G.units) { if (u.dead || u.under) continue; const k = (u.x | 0) * 4096 + (u.y | 0); let a = SG.get(k); if (!a) SG.set(k, a = []); a.push(u); }
+  const f = Math.min(1, dt * 8) * .5;
   for (const a of G.units) {
-    if (a.dead) continue;
-    unitsNear(a.x, a.y, .8, b => {
-      if (b.id <= a.id || b.dead || a.L !== b.L) return;
-      if ((a.moving || b.moving) && a.team === b.team) return;   // marching units pass through friends
-      const dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy;
-      if (a.under || b.under) return;
-      const rr = (U[a.type].crew || U[b.type].crew) ? .7 : .3;
-      if (d2 < rr * rr && d2 > 1e-6) {
-        const d = Math.sqrt(d2), p = (rr - d) * 0.5 * Math.min(1, dt * 8);
-        const nx = dx / d * p, ny = dy / d * p;
-        if (canStand(a.x + nx, a.y + ny, a)) { a.x += nx; a.y += ny; }
-        if (canStand(b.x - nx, b.y - ny, b)) { b.x -= nx; b.y -= ny; }
+    if (a.dead || a.under) continue;
+    const ax = a.x | 0, ay = a.y | 0, ca = U[a.type].crew;
+    for (let cx = ax - 1; cx <= ax + 1; cx++) for (let cy = ay - 1; cy <= ay + 1; cy++) {
+      const arr = SG.get(cx * 4096 + cy); if (!arr) continue;
+      for (let i = 0; i < arr.length; i++) {
+        const b = arr[i]; if (b.id <= a.id || b.dead || a.L !== b.L) continue;
+        if ((a.moving || b.moving) && a.team === b.team) continue;   // marching units pass through friends
+        const dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy, rr = (ca || U[b.type].crew) ? .7 : .3;
+        if (d2 < rr * rr && d2 > 1e-6) {
+          const d = Math.sqrt(d2), p = (rr - d) * f, nx = dx / d * p, ny = dy / d * p;
+          if (canStand(a.x + nx, a.y + ny, a)) { a.x += nx; a.y += ny; }
+          if (canStand(b.x - nx, b.y - ny, b)) { b.x -= nx; b.y -= ny; }
+        }
       }
-    });
+    }
   }
+  buildUGrid();
 }
 function canStand(x, y, u) {
   if (walkCost(Math.floor(x), Math.floor(y), u.L, u.team, false) <= 0) return false;
@@ -2543,7 +2597,7 @@ function updatePeasant(u, dt) {
       if (u.wander <= 0 || dist(u.x, u.y, c.x, c.y) > 3) {
         u.wander = u.drunk > 0 ? rnd(1, 2.5) : rnd(3, 8);   // drunks stagger about in short zigzags
         const sp = u.drunk > 0 ? 3.2 : 2.2, tx = c.x + rnd(-sp, sp), ty = c.y + rnd(-sp, sp);
-        pathTo(u, goalNear(tx, ty, .8), tx, ty);
+        if (walkCost(Math.floor(tx), Math.floor(ty), 0, u.team, false) > 0) pathTo(u, goalNear(tx, ty, .8), tx, ty, { max: 600 });   // a stroll: a blocked spot is skipped, and the search stays small (a spot inside a building used to search half the map)
       }
     }
     moveAlong(u, dt);
@@ -2662,7 +2716,7 @@ function updatePeasant(u, dt) {
 }
 function pickSlot(b, r) { const sl = ensureBSlots(b), per = slotCap(b.type); let i = sl.findIndex(s => s && s.r === r && s.n < per); if (i < 0) i = sl.findIndex(s => !s); return i; }
 function walkToStore(u, s, r) {
-  if (s.type === 'stockpile') { const i = pickSlot(s, r); if (i >= 0) { const p = slotPos(s, i); u.slotI = i; if (pathTo(u, goalNear(p.x, p.y, .75), p.x, p.y)) return true; } }
+  if (s.type === 'stockpile') { const i = pickSlot(s, r); if (i >= 0) { const p = slotPos(s, i); u.slotI = i; if (pathTo(u, goalNear(p.x, p.y, .75), p.x, p.y, { max: 1500 }) && !u.path.partial) return true; } }   // the free slot is usually close; if it cannot be reached, walk to the stockpile's edge instead of searching the whole map
   u.slotI = -1; return pathTo(u, goalB(s), s.x + 1, s.y + 1);
 }
 function depositGoods(u, store, r, n) {
@@ -2854,7 +2908,7 @@ function issue(cmd) {
   if (NET.mode === 'client') {   // every order waits in a queue until the host confirms it – after a reconnect the open ones are sent again
     const cid = NET.sid + '.' + (NET.cid = (NET.cid || 0) + 1), q = NET.outQ || (NET.outQ = []);
     q.push({ cid, c: cmd, at: performance.now() }); if (q.length > 80) q.shift();
-    if (NET.host && NET.host.open && !NET.rejoin) { try { NET.host.send({ t: 'cmd', c: cmd, cid }); } catch (e) { reportErr('send command', e); } }
+    if (NET.host && NET.host.open && !NET.rejoin) { try { NET.host.send({ t: 'cmd', c: cmd, cid }); if (NET.fast && NET.fast.readyState === 'open') NET.fast.send(JSON.stringify({ t: 'cmd', c: cmd, cid })); } catch (e) { reportErr('send command', e); } }   // the copy on the fast lane is not held up by a lost packet
     else if (performance.now() - (NET.noLineT || 0) > 4000) { NET.noLineT = performance.now(); msg('Keine Verbindung zum Host – der Befehl wird nachgereicht, sobald die Verbindung wieder steht.', 1); }
   }
   else { try { exec(ME, cmd); } catch (e) { reportErr('command ' + (cmd && cmd.k), e); } }
@@ -4182,7 +4236,7 @@ function onHostData0(conn, d) {
       if (idx >= 0) for (const c of NET.conns.filter(c => c.peer === NET.players[idx].id && c !== conn)) { try { c.close(); } catch (e) { } NET.conns.splice(NET.conns.indexOf(c), 1); }
       if (d.proto > PROTO) netVersionNote(nm);
       if (idx < 0 || d.proto !== PROTO) return conn.send({ t: 'reject', proto: PROTO, why: idx < 0 ? 'Das Spiel läuft bereits. Wer die Verbindung verloren hat, kommt mit demselben Namen wieder hinein (' + NET.players.filter((p, i) => i !== NET.me).map(p => p.name).join(', ') + ').' : 'Andere Spielversion – bitte die Seite neu laden.' });
-      NET.players[idx].id = conn.peer; NET.conns = NET.conns.filter(c => c.open); NET.conns.push(conn); if (!conn.fast) conn.fast = mkFast(conn);
+      NET.players[idx].id = conn.peer; NET.conns = NET.conns.filter(c => c.open); NET.conns.push(conn); if (!conn.fast) conn.fast = mkFast(conn, raw => { const d = typeof raw === 'string' ? JSON.parse(raw) : null; if (d && d.t === 'cmd' && G && !G.netWait) hostCmd(conn, d); });
       conn.send({ t: 'start', proto: PROTO, matchId: NET.matchId, cfg: CFG, Ts: Array.from(G.T).join(''), Hs: Array.from(G.H, v => Math.round(v * 100)).join(','), players: NET.players.map(p => ({ name: p.name })), you: idx, host: NET.me });
       NET.bkT = Math.min(NET.bkT ?? 20, 8);   // the newcomer soon gets a copy of the match
       NET.bSnapT = 0; NET.lastB = -1; msg(nm + ' ist wieder im Spiel.'); return;
@@ -4190,19 +4244,39 @@ function onHostData0(conn, d) {
     if (d.proto > PROTO) netVersionNote(String(d.name || 'Ein Mitspieler').slice(0, 16));
     if (d.proto !== PROTO) return conn.send({ t: 'reject', proto: PROTO, why: 'Andere Spielversion – Host und Mitspieler brauchen dieselbe Version.' });
     if (NET.players.length >= maxHumans()) return conn.send({ t: 'reject', proto: PROTO, why: 'Das Spiel ist voll.' });
-    NET.conns.push(conn); if (!conn.fast) conn.fast = mkFast(conn); NET.players.push({ name: String(d.name || 'Spieler').slice(0, 16), id: conn.peer });
+    NET.conns.push(conn); if (!conn.fast) conn.fast = mkFast(conn, raw => { const d = typeof raw === 'string' ? JSON.parse(raw) : null; if (d && d.t === 'cmd' && G && !G.netWait) hostCmd(conn, d); }); NET.players.push({ name: String(d.name || 'Spieler').slice(0, 16), id: conn.peer });
     broadcastLobby(); renderPlist(); click(700);
   } else if (d.t === 'ready' && G && d.matchId === NET.matchId) {
     NET.ready.add(conn.peer);
     if (NET.conns.filter(c => c.open).every(c => NET.ready.has(c.peer))) { G.netWait = false; NET.bSnapT = 0; NET.lastB = -1; msg('Alle Mitspieler sind bereit – die Schlacht beginnt!'); }
-  } else if (d.t === 'cmd' && G && !G.netWait) {
-    const team = NET.players.findIndex(p => p.id === conn.peer), P = NET.players[team]; if (!P) return;
-    if (d.cid != null) { P.seen = P.seen || new Set(); P.ack = d.cid; if (P.seen.has(d.cid)) return; P.seen.add(d.cid); if (P.seen.size > 600) P.seen = new Set([...P.seen].slice(-300)); }   // per player, so a command re-sent after a reconnect runs only once
-    try { if (d.c && typeof d.c.k === 'string') exec(team, d.c); } catch (e) { console.error('client command', e); }
-  } else if (d.t === 'pg') { try { conn.send({ t: 'po', a: d.a }); } catch (e) { } }
+  } else if (d.t === 'cmd' && G && !G.netWait) hostCmd(conn, d); else if (d.t === 'pg') { try { conn.send({ t: 'po', a: d.a }); } catch (e) { } }
   else if (d.t === 'po') { conn.rtt = Math.max(0, performance.now() - d.a); conn.rttAt = performance.now(); }
   else if (d.t === 'key') { conn.needKey = true; NET.lastB = -1; }
 }
+// Commands come over the safe line and, as a second copy, over the fast lane: whichever arrives first counts. Each runs
+// once (per player id), and in the order the player gave them – a missing one is waited for at most 300 ms.
+function runCmd(team, c) { try { if (c && typeof c.k === 'string') exec(team, c); } catch (e) { console.error('client command', e); } }
+function hostCmd(conn, d) {
+  const team = NET.players.findIndex(p => p.id === conn.peer), P = NET.players[team]; if (!P) return;
+  if (d.cid == null) return runCmd(team, d.c);
+  P.seen = P.seen || new Set(); if (P.seen.has(d.cid)) return;
+  if (P.seen.size > 600) P.seen = new Set([...P.seen].slice(-300));
+  const m = /^(.*)\.(\d+)$/.exec(String(d.cid)); if (!m) { P.seen.add(d.cid); P.ack = d.cid; return runCmd(team, d.c); }
+  const sid = m[1], n = +m[2], Q = (P.cq = P.cq || {})[sid] || (P.cq[sid] = { next: n, wait: new Map(), t: 0 });
+  if (n < Q.next) { P.seen.add(d.cid); return runCmd(team, d.c); }   // came after we stopped waiting for it: late, but not lost
+  if (Q.wait.has(n)) return;
+  Q.wait.set(n, d); if (!Q.t) Q.t = performance.now();
+  cmdFlush(P, Q, team, false);
+}
+function cmdFlush(P, Q, team, force) {
+  while (Q.wait.size && (Q.wait.has(Q.next) || force)) {
+    if (!Q.wait.has(Q.next)) Q.next = Math.min(...Q.wait.keys());   // gave up waiting for a lost one
+    const d = Q.wait.get(Q.next); Q.wait.delete(Q.next); Q.next++;
+    if (P.seen.has(d.cid)) continue; P.seen.add(d.cid); P.ack = d.cid; runCmd(team, d.c);
+  }
+  Q.t = Q.wait.size ? performance.now() : 0;
+}
+function cmdTick() { const now = performance.now(); NET.players.forEach((P, team) => { for (const sid in P.cq || {}) { const Q = P.cq[sid]; if (Q.wait.size && now - Q.t > 300) cmdFlush(P, Q, team, true); } }); }
 function joinGame() {
   if (typeof Peer === 'undefined') return netStatus('Mehrspieler-Bibliothek konnte nicht geladen werden (Internet nötig).');
   const code = ($('#jcode').value || '').trim().toUpperCase(); if (code.length !== 5) return netStatus('Bitte den 5-stelligen Code eingeben.');
@@ -4321,9 +4395,9 @@ function mkFast(c, onMsg) {
 }
 function fastPack(s) {   // positions of everything that moved in the last few pictures, the same message for every player
   const q = s.seq, u = [], o = [], a = [];
-  for (const x of G.units) { const X = Math.round(x.x * 100), Y = Math.round(x.y * 100), Z = Math.round(x.z * 100); if (X !== x.fX || Y !== x.fY || Z !== x.fZ) { x.fX = X; x.fY = Y; x.fZ = Z; x.fQ = q; } if (q - (x.fQ ?? -9) <= 3) u.push(x.id, X, Y, Z, x.face < 0 ? -1 : 1); }
-  for (const x of G.oxen || []) { const X = Math.round(x.x * 100), Y = Math.round(x.y * 100); if (X !== x.fX || Y !== x.fY) { x.fX = X; x.fY = Y; x.fQ = q; } if (q - (x.fQ ?? -9) <= 3) o.push(x.id, X, Y, x.face); }
-  for (const x of G.animals || []) { const X = Math.round(x.x * 100), Y = Math.round(x.y * 100); if (X !== x.fX || Y !== x.fY) { x.fX = X; x.fY = Y; x.fQ = q; } if (q - (x.fQ ?? -9) <= 3) a.push(x.id, X, Y, x.face); }
+  for (const x of G.units) { const X = Math.round(x.x * 100), Y = Math.round(x.y * 100), Z = Math.round(x.z * 100); if (X !== x.fX || Y !== x.fY || Z !== x.fZ) { x.fX = X; x.fY = Y; x.fZ = Z; x.fQ = q; } if (q - (x.fQ ?? -9) <= 4) u.push(x.id, X, Y, Z, x.face < 0 ? -1 : 1); }
+  for (const x of G.oxen || []) { const X = Math.round(x.x * 100), Y = Math.round(x.y * 100); if (X !== x.fX || Y !== x.fY) { x.fX = X; x.fY = Y; x.fQ = q; } if (q - (x.fQ ?? -9) <= 4) o.push(x.id, X, Y, x.face); }
+  for (const x of G.animals || []) { const X = Math.round(x.x * 100), Y = Math.round(x.y * 100); if (X !== x.fX || Y !== x.fY) { x.fX = X; x.fY = Y; x.fQ = q; } if (q - (x.fQ ?? -9) <= 4) a.push(x.id, X, Y, x.face); }
   return JSON.stringify({ q, rt: s.rt, m: NET.matchId, u, o, a });
 }
 function onFastData(raw) {
@@ -4341,9 +4415,9 @@ function netClock(rt, now) {   // the host's clock, how late pictures come, and 
   const smp = rt - now;
   if (NETI.off == null) NETI.off = smp;
   else { NETI.off = smp > NETI.off ? smp : NETI.off + (smp - NETI.off) * .01; }
-  const late = Math.max(0, NETI.off - smp); pushR(NETI.late, late, 120);
+  const late = Math.max(0, NETI.off - smp); pushR(NETI.late, late, 200);
   NETI.jit += (late - NETI.jit) * .05;
-  const want = clamp(125 + pct(NETI.late, .95), 125, 600);
+  const want = clamp(SNAP_IV * 1000 + 30 + pct(NETI.late, .95), SNAP_IV * 1000 + 30, 600);   // one picture interval, a small margin, and how late pictures come
   NETI.delay = want > NETI.delay ? NETI.delay + (want - NETI.delay) * .5 : NETI.delay + (want - NETI.delay) * .02;   // grow fast, shrink slowly
 }
 function onClientData(d) {
@@ -4428,7 +4502,7 @@ function snapFor(c, s) {   // the first picture complete, afterwards only the ch
   d.tmd = deltaTm(c.dTm, s.tm);
   return JSON.stringify(d).slice(1);
 }
-const PROTO = 19;
+const PROTO = 20;
 function takeSnapshot(d) {
   if (d.seq != null && d.seq <= (NET.lastSeq ?? -1)) return;               // stale or duplicate
   if (!G.gotFull && !(d.b && d.tr)) return;                                // wait for the first complete snapshot
@@ -4462,17 +4536,18 @@ function netBusy(c) {   // bytes still waiting in this player's line
 }
 function hostNetTick(dt) {
   if (NET.mode !== 'host' || !NET.conns.length) { NET.events.length = 0; return; }
+  cmdTick();
   NET.snapT -= dt; NET.bSnapT -= dt; NET.trT = (NET.trT || 0) - dt;
   if (NET.snapT > 0) return;
-  NET.snapT = NET.snapT < -.1 ? .1 : NET.snapT + .1;   // an even beat: a late frame is made up by the next picture, not lost
+  NET.snapT = NET.snapT < -SNAP_IV ? SNAP_IV : NET.snapT + SNAP_IV;   // an even beat: a late frame is made up by the next picture, not lost
   const all = NET.lastB === -1, full = NET.bSnapT <= 0 || G.bver !== NET.lastB, trees = all || G.tver !== NET.lastT || NET.trT <= 0;
   if (full) { NET.bSnapT = 1; NET.lastB = G.bver; }
   if (trees) { NET.trT = 6; NET.lastT = G.tver; }
   const s = encodeSnap(all || full, all || trees), evs = NET.events.splice(0);
   let fastMsg = null; const fastAny = NET.conns.some(c => c.open && c.fast && c.fast.readyState === 'open');
   if (fastAny) { try { fastMsg = fastPack(s); } catch (e) { reportErr('fast pack', e); } }
-  NET.bkT = (NET.bkT ?? 20) - .1; if (NET.bkT <= 0) { NET.bkT = 60; makeBackup(); }
-  NET.pgT = (NET.pgT || 0) - .1; const ping = NET.pgT <= 0; if (ping) NET.pgT = 2;
+  NET.bkT = (NET.bkT ?? 20) - SNAP_IV; if (NET.bkT <= 0) { NET.bkT = 60; makeBackup(); }
+  NET.pgT = (NET.pgT || 0) - SNAP_IV; const ping = NET.pgT <= 0; if (ping) NET.pgT = 2;
   perfTick(); const hpTxt = ping ? ',"hp":' + JSON.stringify({ fps: Math.round(PERF.fr.length ? 1000 / avg(PERF.fr) : 0), sim: +avg(PERF.up).toFixed(1), net: +avg(PERF.net).toFixed(1), slow: PERF.fr.filter(v => v > 50).length }) : '';
   for (const c of NET.conns) {
     if (!c.open) continue;
@@ -4481,11 +4556,11 @@ function hostNetTick(dt) {
     if (fastMsg && c.fast && c.fast.readyState === 'open' && c.fast.bufferedAmount < 256 * 1024) try { c.fast.send(fastMsg); (c.pst || (c.pst = { b: 0, b0: 0, t0: performance.now(), bps: 0, skip: 0, last: 0 })).fb = ((c.pst.fb) || 0) + fastMsg.length; } catch (e) { }
     const busy = netBusy(c);
     const pst = c.pst || (c.pst = { b: 0, b0: 0, t0: performance.now(), bps: 0, skip: 0, last: 0 });
-    if (busy && !all && (c.skipN = (c.skipN || 0) + 1) < 20) { pst.skip++; continue; }   // the line is clogged: skip this picture (at most 2 s), keep its events for the next
+    if (busy && !all && (c.skipN = (c.skipN || 0) + 1) < 2 / SNAP_IV) { pst.skip++; continue; }   // the line is clogged: skip this picture (at most 2 s), keep its events for the next
     c.skipN = 0;
     const P = NET.players[team], ack = P && P.ack != null ? ',"ack":' + JSON.stringify(P.ack) : '';
     try { const msg = '{"ev":' + JSON.stringify(c.pendEv) + ack + hpTxt + ',' + snapFor(c, s); c.send(msg); pst.b += msg.length; pst.last = msg.length; c.pendEv = []; } catch (e) { c.needKey = true; reportErr('send', e); }
-    try { if (ping) c.send({ t: 'pg', a: performance.now() }); if (c.bkQ && c.bkQ.length && (NET.seq & 1) && !netBusy(c)) c.send(c.bkQ.shift()); } catch (e) { }
+    try { if (ping) c.send({ t: 'pg', a: performance.now() }); if (c.bkQ && c.bkQ.length && (NET.seq % Math.round(.2 / SNAP_IV) === 0) && !netBusy(c)) c.send(c.bkQ.shift()); } catch (e) { }
   }
 }
 function startAsHost() {
@@ -4514,18 +4589,19 @@ async function startClient(d) {
   let i = -1; for (let k = pend.length - 1; k >= 0; k--) if (pend[k].b && pend[k].tr) { i = k; break; }
   for (const p of i >= 0 ? pend.slice(i) : []) takeSnapshot(p);
 }
-const NETI = { off: null, jit: 20, delay: 150, late: [] };   // host clock offset, arrival jitter, playback delay (ms)
+const SNAP_IV = .05;   // seconds between two pictures from the host (20 per second)
+const NETI = { off: null, jit: 20, delay: 100, late: [] };   // host clock offset, arrival jitter, playback delay (ms)
 function hostNow() { return performance.now() + (NETI.off || 0); }
 function histPush(o, rt, x, y, z, face) {
   const h = o.h || (o.h = []);
   if (h.length && rt <= h[h.length - 5]) return;
-  h.push(rt, x, y, z, face); if (h.length > 40) h.splice(0, h.length - 40);
+  h.push(rt, x, y, z, face); if (h.length > 100) h.splice(0, h.length - 100);   // 20 pictures: enough for the longest playback buffer
 }
 function histPlay(o, rt, dt) {   // position at host time rt, between the two snapshots around it
   const h = o.h; if (!h || !h.length) return;
   const n = h.length, px = o.x, py = o.y;
   if (rt >= h[n - 5]) {   // newest snapshot is late: keep going a little in the same direction, then wait
-    if (n >= 10) { const dtS = h[n - 5] - h[n - 10], k = Math.min(rt - h[n - 5], 250) / (dtS || 100); o.x = h[n - 4] + (h[n - 4] - h[n - 9]) * k; o.y = h[n - 3] + (h[n - 3] - h[n - 8]) * k; }
+    if (n >= 10) { const dtS = h[n - 5] - h[n - 10], k = Math.min(rt - h[n - 5], 250) / (dtS || SNAP_IV * 1000); o.x = h[n - 4] + (h[n - 4] - h[n - 9]) * k; o.y = h[n - 3] + (h[n - 3] - h[n - 8]) * k; }
     else { o.x = h[n - 4]; o.y = h[n - 3]; }
     o.z = h[n - 2]; o.face = h[n - 1]; histEase(o, px, py, dt); return;
   }
@@ -6956,7 +7032,7 @@ function perfText(o, short) {
   L.push(`Bilder/s ${o.fps} (${q(1000 / Math.max(1, o.fps), 20, 40)}) · Ausreißer >50 ms: ${o.slowFrames} von 200`);
   L.push(`Zeit pro Bild: Spiel ${o.simMs} ms · Netz ${o.netMs} ms · Zeichnen ${o.drawMs} ms · Schärfe ${o.dpr}×${o.autoLo ? ' (automatisch gesenkt)' : ''}`);
   L.push(`Einheiten ${o.units} · Gebäude ${o.buildings} · Hunde ${o.dogs}`);
-  if (o.client) { const c = o.client; L.push(`Ping zum Host ${c.ping} ms (${q(c.ping, 80, 200)})`, `Datenpakete ${c.pics}/s (soll 10) · Abstand Ø ${c.gapAvg} ms, 95 % ≤ ${c.gapP95} ms, max ${c.gapMax} ms`, `Verspätung 95 % ≤ ${c.late95} ms → Puffer ${c.delay} ms · ${c.kbs} KB/s, ${c.picKB} KB je Paket · Verarbeiten ${c.applyMs} ms`, `Schnellspur ${c.fast} · ${c.fastPs} Pakete/s · zuerst angekommen: ${c.fastWin} %`); }
+  if (o.client) { const c = o.client; L.push(`Ping zum Host ${c.ping} ms (${q(c.ping, 80, 200)})`, `Datenpakete ${c.pics}/s (soll ${Math.round(1 / SNAP_IV)}) · Abstand Ø ${c.gapAvg} ms, 95 % ≤ ${c.gapP95} ms, max ${c.gapMax} ms`, `Verspätung 95 % ≤ ${c.late95} ms → Puffer ${c.delay} ms · ${c.kbs} KB/s, ${c.picKB} KB je Paket · Verarbeiten ${c.applyMs} ms`, `Schnellspur ${c.fast} · ${c.fastPs} Pakete/s · zuerst angekommen: ${c.fastWin} %`); }
   if (o.host) L.push(`Host: ${o.host.fps} Bilder/s · Spiel ${o.host.sim} ms · Netz ${o.host.net} ms · Ausreißer ${o.host.slow}`);
   if (o.players) { if (!o.players.length) L.push('Keine Mitspieler verbunden.'); for (const p of o.players) L.push(`${p.name}: Schnellspur ${p.fast} · Ping ${p.ping} ms · ${p.kbs} KB/s · Paket ${p.picKB} KB · übersprungen ${p.skipped} · Warteschlange ${p.queueKB} KB`); }
   const hints = []; if (o.fps && o.fps < 30) hints.push(o.drawMs > o.simMs ? 'Das Zeichnen bremst – Stromsparmodus oder weiter herauszoomen hilft.' : 'Die Spielberechnung bremst (viele Einheiten).');
