@@ -747,6 +747,22 @@ const FL = () => 1 - .88 * FLK;   // height factor for units standing on walls
 const OPT = { edge: false, wheelPan: false, scroll: 1, zoom: 1, eco: false, perf: false, tele: true };
 try { Object.assign(OPT, JSON.parse(localStorage.getItem('kf_opt') || '{}')); } catch (e) { }
 const saveOpt = () => { try { localStorage.setItem('kf_opt', JSON.stringify(OPT)); } catch (e) { } };
+// ---- graphics settings: only how things are drawn, never the simulation
+const GFX_PRESETS = {
+  eco: { res: .75, auto: false, fps: 30, smooth: 'low', fx: 0, ground: 0, shadows: false, amb: false, vig: false },
+  low: { res: .75, auto: true, fps: 60, smooth: 'low', fx: 0, ground: 0, shadows: true, amb: false, vig: false },
+  medium: { res: 1, auto: true, fps: 60, smooth: 'medium', fx: 1, ground: 1, shadows: true, amb: true, vig: true },
+  high: { res: 1.5, auto: true, fps: 60, smooth: 'medium', fx: 2, ground: 1, shadows: true, amb: true, vig: true },
+  ultra: { res: 2, auto: false, fps: 0, smooth: 'medium', fx: 2, ground: 1, shadows: true, amb: true, vig: true },
+};
+const GFX_KEYS = ['res', 'auto', 'fps', 'smooth', 'fx', 'ground', 'shadows', 'amb', 'vig'];
+if (!OPT.gfx || typeof OPT.gfx !== 'object') OPT.gfx = { preset: OPT.eco ? 'eco' : 'high' };   // older settings: the power-saving switch becomes the "eco" preset
+{ const base = GFX_PRESETS[OPT.gfx.preset] || GFX_PRESETS.high; for (const k of GFX_KEYS) if (OPT.gfx[k] === undefined) OPT.gfx[k] = base[k]; }
+delete OPT.eco;
+const GFX = OPT.gfx;
+function gfxPreset(p) { const P = GFX_PRESETS[p]; if (P) Object.assign(GFX, P, { preset: p }); }
+const DYNR = { s: 1, t: 0, lock: 0, bad: {}, fr: new Float32Array(160), cpu: new Float32Array(160), n: 0, tmp: new Float32Array(160) };   // automatic resolution step
+let SELSET = null; const isSel = u => SELSET ? SELSET.has(u) : G.selUnits.includes(u);
 
 function T(t = ME) { return G && G.teams[t]; }
 function hostile(a, b) { if (a === b) return false; const A = G.teams[a], Bt = G.teams[b]; return !A || !Bt || A.alliance !== Bt.alliance; }
@@ -1446,9 +1462,8 @@ function walkCost(x, y, L, team, breach, climb) {
   return -1;
 }
 function gateStep(x, y, nx, ny) {   // a gatehouse is crossed straight along its passage – no cutting in from the side or across the pillars
-  const a = G.occ[y * N + x], b = G.occ[ny * N + nx];
-  for (const o of [a, b]) if (o && o.kind === 'b' && GATES.includes(o.type) && (o.rot ? ny !== y : nx !== x)) return false;
-  return true;
+  const a = G.occ[y * N + x], b = G.occ[ny * N + nx], bad = o => o && o.kind === 'b' && GATES.includes(o.type) && (o.rot ? ny !== y : nx !== x);
+  return !bad(a) && !bad(b);
 }
 function gateNear(path, i) {   // the gatehouse this path node lies in, or lines up with just before or after it
   const n = path[i];
@@ -1478,19 +1493,22 @@ function isLink(x, y, team) {
   return o.team === team || (hostile(o.team, team) && ladderAccess(team, x, y));
 }
 let PF_BIG = false;   // player orders may search the whole map, automatic re-plans get a smaller budget
-const PF = { g: new Float32Array(NN * 2), from: new Int32Array(NN * 2), stamp: new Uint32Array(NN * 2), closed: new Uint32Array(NN * 2), cur: 0 };
+const PF = { g: new Float32Array(NN * 2), from: new Int32Array(NN * 2), stamp: new Uint32Array(NN * 2), closed: new Uint32Array(NN * 2), cur: 0, wv: new Float32Array(NN * 2), ws: new Uint32Array(NN * 2), wst: 0 };   // wv/ws: walking costs, worked out once per search
 function findPath(sx, sy, sL, goal, hx, hy, team, opt = {}) {
   sx = clamp(Math.floor(sx), 0, N - 1); sy = clamp(Math.floor(sy), 0, N - 1);
   const breach = !!opt.breach, ground = !!opt.ground, climb = !!opt.climb, maxNodes = opt.max || (PF_BIG ? Math.round(NN * 1.1) : 9000);
   const st = ++PF.cur; const { g, from, stamp, closed } = PF;
   const hk = [], hf = [];
-  const push = (k, f) => { hk.push(k); hf.push(f); let i = hk.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (hf[p] <= hf[i]) break;[hf[p], hf[i]] = [hf[i], hf[p]];[hk[p], hk[i]] = [hk[i], hk[p]]; i = p; } };
+  const push = (k, f) => { hk.push(k); hf.push(f); let i = hk.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (hf[p] <= hf[i]) break; let t = hf[p]; hf[p] = hf[i]; hf[i] = t; t = hk[p]; hk[p] = hk[i]; hk[i] = t; i = p; } };
   const pop = () => {
     const top = hk[0], lk = hk.pop(), lf = hf.pop();
-    if (hk.length) { hk[0] = lk; hf[0] = lf; let i = 0; for (; ;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < hk.length && hf[l] < hf[m]) m = l; if (r < hk.length && hf[r] < hf[m]) m = r; if (m === i) break;[hf[m], hf[i]] = [hf[i], hf[m]];[hk[m], hk[i]] = [hk[i], hk[m]]; i = m; } }
+    if (hk.length) { hk[0] = lk; hf[0] = lf; let i = 0; for (; ;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < hk.length && hf[l] < hf[m]) m = l; if (r < hk.length && hf[r] < hf[m]) m = r; if (m === i) break; let t = hf[m]; hf[m] = hf[i]; hf[i] = t; t = hk[m]; hk[m] = hk[i]; hk[i] = t; i = m; } }
     return top;
   };
   let cur = 0;
+  if (PF.wv.length !== NN * 2) { PF.wv = new Float32Array(NN * 2); PF.ws = new Uint32Array(NN * 2); }
+  const wst = ++PF.wst, wv = PF.wv, ws = PF.ws;
+  const wc = (x, y, L) => { const k = L * NN + y * N + x; if (ws[k] === wst) return wv[k]; const v = walkCost(x, y, L, team, breach, climb); ws[k] = wst; wv[k] = v; return v; };
   const relax = (nk, ng, nx, ny) => { if (stamp[nk] === st && ng >= g[nk]) return; stamp[nk] = st; g[nk] = ng; from[nk] = cur; push(nk, ng + dist(nx, ny, hx, hy) * 1.05); };
   const s = sL * NN + sy * N + sx; g[s] = 0; stamp[s] = st; from[s] = -1; push(s, 0);
   let best = s, bestH = 1e9, n = 0;
@@ -1507,8 +1525,8 @@ function findPath(sx, sy, sL, goal, hx, hy, team, opt = {}) {
       const nx = x + dx, ny = y + dy, diag = dx && dy;
       if (!inb(nx, ny)) continue;
       const nk = ny * N + nx;
-      const c = walkCost(nx, ny, L, team, breach, climb);
-      if (c > 0 && (L || gateStep(x, y, nx, ny)) && !(diag && L === 0 && (walkCost(x + dx, y, 0, team, breach, climb) !== 1 || walkCost(x, y + dy, 0, team, breach, climb) !== 1)))
+      const c = wc(nx, ny, L);
+      if (c > 0 && (L || gateStep(x, y, nx, ny)) && !(diag && L === 0 && (wc(x + dx, y, 0) !== 1 || wc(x, y + dy, 0) !== 1)))
         relax(L * NN + nk, g[cur] + c * (diag ? 1.414 : 1), nx, ny);
       if (ground || diag) continue;
       if (L === 0 && isLink(nx, ny, team)) relax(NN + nk, g[cur] + 1.5, nx, ny);
@@ -4441,7 +4459,7 @@ function perfFrame(ts, up, n, net, rn) {
 }
 function perfSnap() {   // one compact picture of how things run right now
   const fps = PERF.fr.length ? 1000 / avg(PERF.fr) : 0, slow = PERF.fr.filter(v => v > 50).length;
-  const o = { ver: GAME_VER, mode: NET.mode, dpr: DPR, autoLo: AUTOLO, screen: (typeof W !== 'undefined' ? W + '×' + H : ''), fps: Math.round(fps), frameP95: Math.round(pct(PERF.fr, .95)), slowFrames: slow, simMs: +avg(PERF.up).toFixed(2), netMs: +avg(PERF.net).toFixed(2), drawMs: +avg(PERF.rn).toFixed(2),
+  const o = { ver: GAME_VER, mode: NET.mode, dpr: +DPR.toFixed(2), dynres: GFX.auto ? DYNR.s : null, gfx: GFX.preset, screen: (typeof W !== 'undefined' ? W + '×' + H : ''), fps: Math.round(fps), frameP95: Math.round(pct(PERF.fr, .95)), slowFrames: slow, simMs: +avg(PERF.up).toFixed(2), netMs: +avg(PERF.net).toFixed(2), drawMs: +avg(PERF.rn).toFixed(2),
     units: G && G.units ? G.units.length : 0, buildings: G && G.buildings ? G.buildings.length : 0, dogs: G && G.units ? G.units.filter(u => U[u.type] && U[u.type].dog).length : 0 };
   if (NET.mode === 'client') { const iv = PERF.cl.iv; o.client = { ping: Math.round(NET.rtt || 0), pics: iv.length ? +(1000 / avg(iv)).toFixed(1) : 0, gapAvg: Math.round(avg(iv)), gapP95: Math.round(pct(iv, .95)), gapMax: Math.round(iv.length ? Math.max(...iv) : 0), jitter: Math.round(NETI.jit || 0), delay: Math.round(NETI.delay || 0), late95: Math.round(pct(NETI.late, .95)), fast: NET.fast && NET.fast.readyState === 'open' ? (performance.now() - (PERF.cl.fastAt || 0) < 3000 ? 'aktiv' : 'offen, still') : 'aus', fastPs: PERF.cl.fps, fastWin: PERF.cl.fwin, kbs: +(PERF.cl.bps / 1024).toFixed(1), picKB: +(avg(PERF.cl.sz) / 1024).toFixed(1), applyMs: +avg(PERF.cl.ap).toFixed(2), lastRx: Math.round(performance.now() - (NET.lastRx || 0)) }; if (PERF.hp) o.host = PERF.hp; }
   if (NET.mode === 'host') o.players = NET.conns.filter(c => c.open).map(c => { const P = NET.players.find(p => p.id === c.peer) || {}, st = c.pst || {}; let buf = 0; try { const dc = c.dataChannel || c._dc; buf = dc ? dc.bufferedAmount : 0; } catch (e) { } return { name: P.name || '?', fast: c.fast && c.fast.readyState === 'open' ? 'aktiv' : 'aus', ping: Math.round(c.rtt || 0), kbs: +((st.bps || 0) / 1024).toFixed(1), picKB: +(((st.last || 0)) / 1024).toFixed(1), skipped: st.skip || 0, queueKB: Math.round(buf / 1024) }; });
@@ -4747,8 +4765,9 @@ function chunkCanvas(cx, cy, lo) {   // lo: quarter resolution for far zoom, so 
   const key = cx + ',' + cy, CA = lo ? LOCACHE : TCACHE;
   let c = CA.get(key);
   const sk = lo ? 'l' + key : key;
-  if (c) { CA.delete(key); CA.set(key, c); if (!TSTALE.has(sk) || chunkBudget <= 0) return c; }
-  else if (chunkBudget <= 0) return null;
+  const free = chunkBudget > 0 && performance.now() < chunkDL;   // a few per frame and at most ~3 ms: scrolling into new land never stalls a frame
+  if (c) { CA.delete(key); CA.set(key, c); if (!TSTALE.has(sk) || !free) return c; }
+  else if (!free) return null;
   chunkBudget -= lo ? .25 : 1; TSTALE.delete(sk); TPAINT++;
   const pool = lo ? TPOOL.lo : TPOOL.hi;
   while (CA.size > (lo ? 400 : tcCap)) { const k0 = CA.keys().next().value; if (pool.length < 12) pool.push(CA.get(k0)); CA.delete(k0); }
@@ -4767,9 +4786,12 @@ function chunkCanvas(cx, cy, lo) {   // lo: quarter resolution for far zoom, so 
   const isoM = new DOMMatrix().translate(ox, oy).scale(1, .5).rotate(45);
   const pat = (img, fb, scale) => { if (!img) return fb; const p = g.createPattern(img, 'repeat'); p.setTransform(isoM.scale(scale)); return p; };
   const sandP = pat(IMG.sand, '#dcb979', 0.35), grassP = pat(IMG.grass, '#6f9a3c', 0.3), rockP = pat(IMG.rocktex, '#a0764a', 0.32);
-  const dia = (x, y, s = 1, grow = 0) => { g.beginPath(); g.moveTo(...P(x - grow, y - grow)); g.lineTo(...P(x + s + grow, y - grow)); g.lineTo(...P(x + s + grow, y + s + grow)); g.lineTo(...P(x - grow, y + s + grow)); g.closePath(); };
+  const diaP = (x, y, s = 1, grow = 0) => { g.moveTo(...P(x - grow, y - grow)); g.lineTo(...P(x + s + grow, y - grow)); g.lineTo(...P(x + s + grow, y + s + grow)); g.lineTo(...P(x - grow, y + s + grow)); g.closePath(); };
+  const dia = (x, y, s = 1, grow = 0) => { g.beginPath(); diaP(x, y, s, grow); };
+  const BAT = new Map(), addB = (st, x, y, grow) => { let a = BAT.get(st); if (!a) BAT.set(st, a = []); a.push(x, y, grow); };   // many tiles of the same colour in one fill call
+  const flush = () => { for (const [st, a] of BAT) { g.fillStyle = st; g.beginPath(); for (let i = 0; i < a.length; i += 3) diaP(a[i], a[i + 1], 1, a[i + 2]); g.fill(); } BAT.clear(); };
   g.fillStyle = sandP; g.fillRect(0, 0, CH * TW, CH * TH + HMAX * TH);
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < (GFX.ground ? 16 : 0); i++) {   // soft light and dark patches (detailed ground only)
     const x = x0 - 2 + hs(cx * 31 + i, cy * 17) * (CH + 4), y = y0 - 2 + hs(cx * 13, cy * 29 + i) * (CH + 4), [px, py] = P(x, y);
     g.fillStyle = hs(i, cx + cy) < .5 ? 'rgba(120,70,20,0.06)' : 'rgba(255,240,200,0.07)';
     g.beginPath(); g.ellipse(px, py, 40 + hs(i, cx) * 120, 14 + hs(cy, i) * 36, 0, 0, 7); g.fill();
@@ -4779,7 +4801,7 @@ function chunkCanvas(cx, cy, lo) {   // lo: quarter resolution for far zoom, so 
   g.fillStyle = grassP; g.globalAlpha = .45;
   for (const [x, y, t] of tt) if (t === GRASS || t === WATER) { dia(x, y, 1, .3); g.fill(); }
   g.globalAlpha = 1;
-  for (const [x, y, t] of tt) if (t === GRASS || t === WATER) { dia(x, y, 1, .02); g.fill(); }
+  g.beginPath(); for (const [x, y, t] of tt) if (t === GRASS || t === WATER) diaP(x, y, 1, .02); g.fill();
   for (const [x, y, t] of tt) {
     if (t === STONE) { g.fillStyle = 'rgba(150,135,110,.6)'; dia(x, y, 1, .15); g.fill(); }
     if (t === IRON) { g.fillStyle = 'rgba(120,55,35,.55)'; dia(x, y, 1, .15); g.fill(); }
@@ -4803,7 +4825,7 @@ function chunkCanvas(cx, cy, lo) {   // lo: quarter resolution for far zoom, so 
     g.drawImage(IMG.shrub, px - w / 2, py - w * .7, w, w * IMG.shrub.height / IMG.shrub.width);
   }
   // small natural details: pebbles and dry tufts on the sand, trodden paths where people walk
-  for (const [x, y, t] of tt) {
+  if (GFX.ground) for (const [x, y, t] of tt) {
     if (t !== SAND || (inb(x, y) && G.occ[y * N + x])) continue;
     const r = hs(x * 7 + 3, y * 11);
     if (r < .07) { const [px, py] = P(x + .3 + hs(y, x) * .4, y + .3 + hs(x, y * 3) * .4); for (let i = 0; i < 3 + (r * 60 | 0) % 4; i++) { const a = hs(i, x + y) * 6.28, d = hs(x + i, y) * 7; g.fillStyle = i % 2 ? 'rgba(120,100,80,.55)' : 'rgba(170,150,120,.6)'; g.beginPath(); g.ellipse(px + Math.cos(a) * d, py + Math.sin(a) * d * .5, 1.6 + hs(i, y) * 1.8, 1 + hs(y, i), 0, 0, 7); g.fill(); } }
@@ -4813,38 +4835,44 @@ function chunkCanvas(cx, cy, lo) {   // lo: quarter resolution for far zoom, so 
   // mountains: rocky ground, drawn back to front
   const rocks = tt.filter(a => a[2] === ROCK).sort((a, b) => a[0] + a[1] - b[0] - b[1]);
   g.fillStyle = rockP; g.globalAlpha = .55; for (const [x, y] of rocks) { dia(x, y, 1, .35); g.fill(); }
-  g.globalAlpha = 1; for (const [x, y] of rocks) { dia(x, y, 1, .04); g.fill(); }
+  g.globalAlpha = 1; if (rocks.length) { g.beginPath(); for (const [x, y] of rocks) diaP(x, y, 1, .04); g.fill(); }
   // hillshade (sun from the north-west) gives the relief its depth
   for (let y = y0; y < y0 + CH; y++) for (let x = x0; x < x0 + CH; x++) {
     const a = hC(x, y), b = hC(x + 1, y), c2 = hC(x, y + 1), d = hC(x + 1, y + 1);
     const out = !inb(x, y), sx = (b + d - a - c2) / 2, sy = (c2 + d - a - b) / 2, l = (-sx * 1.05 - sy * .55) * (terrainAt(x, y) === ROCK ? (out ? 2.4 : 1.35) : 1);
-    if (out) { const hh = (a + b + c2 + d) / 4; g.fillStyle = `rgba(40,22,8,${Math.max(0, .22 - hh * .06).toFixed(3)})`; dia(x, y, 1, .012); g.fill(); }   // valleys at the foot lie in shadow
-    if (Math.abs(l) < .025) continue;
-    g.fillStyle = l > 0 ? `rgba(255,236,190,${Math.min(out ? .3 : .16, l * .22).toFixed(3)})` : `rgba(45,25,8,${Math.min(out ? .7 : .55, -l * .55).toFixed(3)})`;
-    dia(x, y, 1, .012); g.fill();
+    if (out) { const hh = (a + b + c2 + d) / 4; addB(`rgba(40,22,8,${Math.max(0, .22 - hh * .06).toFixed(2)})`, x, y, .012); }   // valleys at the foot lie in shadow
   }
+  flush();
+  for (let y = y0; y < y0 + CH; y++) for (let x = x0; x < x0 + CH; x++) {
+    const a = hC(x, y), b = hC(x + 1, y), c2 = hC(x, y + 1), d = hC(x + 1, y + 1);
+    const out = !inb(x, y), sx = (b + d - a - c2) / 2, sy = (c2 + d - a - b) / 2, l = (-sx * 1.05 - sy * .55) * (terrainAt(x, y) === ROCK ? (out ? 2.4 : 1.35) : 1);
+    if (Math.abs(l) < .025) continue;
+    addB(l > 0 ? `rgba(255,236,190,${Math.min(out ? .3 : .16, l * .22).toFixed(2)})` : `rgba(45,25,8,${Math.min(out ? .7 : .55, -l * .55).toFixed(2)})`, x, y, .012);
+  }
+  flush();
   // the map is finite: the land fades softly into dusk beyond the border
   for (let y = y0; y < y0 + CH; y++) for (let x = x0; x < x0 + CH; x++) {
     const d = Math.max(-x, -y, x - N + 1, y - N + 1, 0);
     if (d <= 5) continue;
-    g.fillStyle = `rgba(28,18,10,${Math.min(.94, (d - 5) / 9).toFixed(3)})`; dia(x, y, 1, .02); g.fill();
+    addB(`rgba(28,18,10,${Math.min(.94, (d - 5) / 9).toFixed(2)})`, x, y, .02);
   }
+  flush();
   CA.set(key, c);
   return c;
 }
 // The ground under the whole screen is put together once into one picture and only rebuilt when the view moves or a
 // piece of ground changes: a still camera then costs one copy per frame instead of a dozen large blended pictures.
-let SMQ = 'medium';   // per-frame drawing quality; the one-off cached pictures (walls, stacks) still use 'high'
-let GL = null, TPAINT = 0; const GLM = 220;   // GLM: border painted around the screen, so scrolling only shifts the picture
+// per-frame drawing quality comes from the graphics settings (GFX.smooth); the one-off cached pictures (walls, stacks) use 'high'
+let GL = null, TPAINT = 0, chunkDL = 0; const GLM = 220;   // GLM: border painted around the screen, so scrolling only shifts the picture
 function drawTerrain(r) {
-  chunkBudget = TCACHE.size < 8 ? 40 : 3;
+  chunkBudget = TCACHE.size < 8 ? 40 : 6; chunkDL = performance.now() + (TCACHE.size < 8 ? 120 : 3);
   if (G.wearDirty && G.wearDirty.size && (G.wearT = (G.wearT || 0) - 1) <= 0) { G.wearT = 240; for (const k of G.wearDirty) { TSTALE.add(k); TSTALE.add('l' + k); } G.wearDirty.clear(); }
   const z = cam.z, M = GLM, cw = Math.round((W + 2 * M) * DPR), chh = Math.round((H + 2 * M) * DPR);
   if (!GL || GL.c.width !== cw || GL.c.height !== chh) { const c = GL ? GL.c : document.createElement('canvas'); c.width = cw; c.height = chh; GL = { c, g: c.getContext('2d'), key: '', miss: true }; }
   const view = z + ',' + W + ',' + H + ',' + DPR, sx = (GL.cx - cam.x) * z, sy = (GL.cy - cam.y) * z;   // how far the view moved since the picture was made
   if (GL.miss || GL.key !== view || GL.tp !== TPAINT || Math.abs(sx) > M - 4 || Math.abs(sy) > M - 4) {
     const g = GL.g; let vis = 0, miss = false;
-    g.setTransform(DPR, 0, 0, DPR, M * DPR, M * DPR); g.imageSmoothingQuality = SMQ; g.fillStyle = sandTone(); g.fillRect(-M, -M, W + 2 * M, H + 2 * M);
+    g.setTransform(DPR, 0, 0, DPR, M * DPR, M * DPR); g.imageSmoothingQuality = GFX.smooth || 'medium'; g.fillStyle = sandTone(); g.fillRect(-M, -M, W + 2 * M, H + 2 * M);
     const ec = [toWorldFlat(-M, -M), toWorldFlat(W + M, -M), toWorldFlat(-M, H + M), toWorldFlat(W + M, H + M)];
     const ex0 = Math.floor(Math.min(...ec.map(c => c.x))) - 2, ex1 = Math.ceil(Math.max(...ec.map(c => c.x))) + 3, ey0 = Math.floor(Math.min(...ec.map(c => c.y))) - 2, ey1 = Math.ceil(Math.max(...ec.map(c => c.y))) + 3;
     for (let cy = Math.floor(ey0 / CH); cy <= Math.floor((ey1 + 8) / CH); cy++) for (let cx = Math.floor(ex0 / CH); cx <= Math.floor((ex1 + 8) / CH); cx++) {
@@ -4863,9 +4891,9 @@ function drawTerrain(r) {
   const ox = (GL.cx - cam.x) * z - M, oy = (GL.cy - cam.y) * z - M;
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(GL.c, Math.round(ox * DPR), Math.round(oy * DPR)); ctx.restore();
   const tp0 = TPAINT;
-  if (chunkBudget > 0) {   // spare time this frame: paint the ring just outside the screen, so scrolling and zooming find it ready
+  if (chunkBudget > 0 && performance.now() < chunkDL) {   // spare time this frame: paint the ring just outside the screen, so scrolling and zooming find it ready
     const m = CH, lo = z < .3;
-    for (let cy = Math.floor((r.miny - m) / CH); cy <= Math.floor((r.maxy + 8 + m) / CH) && chunkBudget > 0; cy++) for (let cx = Math.floor((r.minx - m) / CH); cx <= Math.floor((r.maxx + 8 + m) / CH) && chunkBudget > 0; cx++) {
+    for (let cy = Math.floor((r.miny - m) / CH); cy <= Math.floor((r.maxy + 8 + m) / CH) && chunkBudget > 0; cy++) for (let cx = Math.floor((r.minx - m) / CH); cx <= Math.floor((r.maxx + 8 + m) / CH) && chunkBudget > 0 && performance.now() < chunkDL; cx++) {
       if (cx < -1 || cy < -1 || cx > N / CH + 1 || cy > N / CH + 1) continue;
       const key = cx + ',' + cy; if (!(lo ? LOCACHE : TCACHE).has(key)) chunkCanvas(cx, cy, lo);
     }
@@ -4886,6 +4914,7 @@ function drawImg(name, cx, by, w, alpha = 1, reveal = 1, flip) {
 }
 const FIRE_FR = 16;
 function smokePlume(x, y, s, seed, dark = .55, n = 7, height = 70) {   // soft rising smoke made of blurred puffs that drift with the wind
+  if (GFX.fx < 2) { const n2 = Math.max(2, Math.round(n * (GFX.fx === 1 ? .6 : 1 / 3))); dark *= Math.min(1.6, Math.sqrt(n / n2)); n = n2; }   // fewer puffs, each a little denser
   const wind = windAt(G.t, seed, 0);
   for (let i = 0; i < n; i++) {
     const k = (G.t * .22 + i / n + hs(seed, i) * .3) % 1, r = (9 + k * 30) * s, a = Math.min(.8, dark * (1 - k * .85) * Math.min(1, k * 5));
@@ -4899,20 +4928,23 @@ function drawFlames(x, y, s, seed, scale = 1, smoke = true, alpha = .9) {
   const t = G.t, fl = .85 + Math.sin(t * 17 + seed) * .08 + Math.sin(t * 7.3 + seed * 2) * .07;
   if (smoke) smokePlume(x, y - 18 * s * scale, s * scale, seed, .5);
   ctx.globalCompositeOperation = 'lighter';
-  const R = 30 * s * scale, gr = ctx.createRadialGradient(x, y, 0, x, y, R);
-  gr.addColorStop(0, `rgba(255,140,50,${(.26 * fl).toFixed(3)})`); gr.addColorStop(.5, `rgba(255,90,20,${(.09 * fl).toFixed(3)})`); gr.addColorStop(1, 'rgba(255,60,10,0)');
-  ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(x, y, R, R * .5, 0, 0, 7); ctx.fill();
+  if (GFX.fx >= 1) {   // glow on the ground
+    const R = 30 * s * scale, gr = ctx.createRadialGradient(x, y, 0, x, y, R);
+    gr.addColorStop(0, `rgba(255,140,50,${(.26 * fl).toFixed(3)})`); gr.addColorStop(.5, `rgba(255,90,20,${(.09 * fl).toFixed(3)})`); gr.addColorStop(1, 'rgba(255,60,10,0)');
+    ctx.fillStyle = gr; ctx.beginPath(); ctx.ellipse(x, y, R, R * .5, 0, 0, 7); ctx.fill();
+  }
   const im = IMG.fire_sheet;
   if (im) {
     const fw = im.width / FIRE_FR, fh = im.height, h = 56 * s * scale * (.92 + fl * .1), w = h * fw / fh * 1.35;
     const fr = Math.floor(t * 15 + seed * 5.3) % FIRE_FR;
     ctx.globalAlpha = alpha; ctx.drawImage(im, fr * fw, 0, fw, fh, x - w / 2, y - h * .94, w, h);
-    const fr2 = (fr + 7) % FIRE_FR, h2 = h * .7;   // a second, offset tongue makes the blaze less repetitive
-    ctx.globalAlpha = alpha * .6; ctx.drawImage(im, fr2 * fw, 0, fw, fh, x - w * .35 + Math.sin(seed) * 6 * s, y - h2 * .94, w * .7, h2); ctx.globalAlpha = 1;
+    if (GFX.fx >= 1) { const fr2 = (fr + 7) % FIRE_FR, h2 = h * .7;   // a second, offset tongue makes the blaze less repetitive
+      ctx.globalAlpha = alpha * .6; ctx.drawImage(im, fr2 * fw, 0, fw, fh, x - w * .35 + Math.sin(seed) * 6 * s, y - h2 * .94, w * .7, h2); }
+    ctx.globalAlpha = 1;
   } else {
     for (let i = 0; i < 3; i++) { const fx = x + Math.sin(seed * 7 + i * 2.1) * 8 * s, h = (14 + Math.sin(t * 13 + i + seed) * 4) * s * scale; const g2 = ctx.createLinearGradient(fx, y, fx, y - h); g2.addColorStop(0, 'rgba(255,200,60,.9)'); g2.addColorStop(1, 'rgba(200,30,10,0)'); ctx.fillStyle = g2; ctx.beginPath(); ctx.moveTo(fx - 6 * s, y); ctx.quadraticCurveTo(fx, y - h * 1.4, fx + 6 * s, y); ctx.fill(); }
   }
-  for (let i = 0; i < 5; i++) {   // sparks
+  for (let i = 0, ns = [0, 2, 5][GFX.fx] ?? 5; i < ns; i++) {   // sparks
     const k = (t * .9 + hs(i, seed)) % 1, px = x + (hs(seed, i) - .5) * 26 * s * scale + Math.sin(t * 3 + i) * 5 * s * k, py = y - (10 + k * 70) * s * scale;
     ctx.fillStyle = `rgba(255,${180 - k * 80 | 0},60,${(1 - k) * .9})`; ctx.fillRect(px, py, 1.6 * s, 1.6 * s);
   }
@@ -5568,6 +5600,7 @@ let ambT = 0, ambLast = 0;
 const DUST = [], CLOUDS = [];
 function drawAmbientGround(raw) {
   const now = performance.now() / 1000, dt = Math.min(.1, now - (ambLast || now)); ambLast = now; ambT += dt;
+  if (!GFX.amb) return;   // cloud shadows and water glitter off
   const wv = windAt(ambT, 0, 0);
   // water glitter
   if (!G.waterList) { G.waterList = []; for (let i = 0; i < NN; i++) if (G.T[i] === WATER && hs(i % N, i / N | 0) < .22) G.waterList.push(i); }
@@ -5607,8 +5640,8 @@ function drawSmoke(b, mid, bottom, w, h) {
   const busy = b.type === 'hovel' || b.type === 'keep' || (b.workers || []).some(u => u.working) || (b.nWorkers && Math.sin(G.t * .3 + b.id) > -.3);
   if (!busy) return;
   const x0 = mid.x + o[0] * w, y0 = bottom - o[1] * h, z = cam.z, wind = windAt(G.t, b.x, b.y);
-  for (let i = 0; i < 6; i++) {
-    const k = ((G.t * .35 + i / 6 + b.id * .13) % 1), r = (3 + k * 9) * z;
+  for (let i = 0, n = [2, 4, 6][GFX.fx] ?? 6; i < n; i++) {
+    const k = ((G.t * .35 + i / n + b.id * .13) % 1), r = (3 + k * 9) * z;
     ctx.fillStyle = `rgba(${b.type === 'hovel' ? '200,190,175' : '120,110,100'},${(1 - k) * (b.type === 'hovel' ? .22 : .35)})`;
     ctx.beginPath(); ctx.arc(x0 + k * 26 * z * wind + Math.sin(k * 6 + i) * 3 * z, y0 - k * 44 * z, r, 0, 7); ctx.fill();
   }
@@ -5641,7 +5674,7 @@ function drawBirdsAndVultures(raw) {
   }
 }
 function drawWindDust() {
-  const storm = G.storm > 0 ? Math.min(1, G.storm / 4, (28 - G.storm) / 3) : 0, wv = windAt(ambT, 0, 0) + storm * 1.6, want = Math.round(26 + wv * 40);
+  const storm = G.storm > 0 ? Math.min(1, G.storm / 4, (28 - G.storm) / 3) : 0, wv = windAt(ambT, 0, 0) + storm * 1.6, want = Math.round((26 + wv * 40) * ([.35, .7, 1][GFX.fx] ?? 1));
   if (storm > 0) { ctx.fillStyle = `rgba(214,160,90,${(storm * .32).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
   if (storm <= 0) { DUST.length = 0; return; }
   while (DUST.length < want) DUST.push({ x: Math.random() * W, y: TOP_H + Math.random() * (H - TOP_H - PANEL_H), l: rnd(.5, 1), v: rnd(.6, 1.4), ph: Math.random() * 6 });
@@ -5763,12 +5796,12 @@ function drawUnit(u) {
   if (u.inGate && G.buildings.includes(u.inGate) && FLK < .5) { const g0 = u.inGate; u.inGate = null; ctx.save(); gateClip(g0); drawUnit(u); ctx.restore(); u.inGate = g0; return; }
   const onGT = u.L === 1 && (G.occ[Math.floor(u.y) * N + Math.floor(u.x)] || {}).type === 'greattower';   // the painted platform of the great tower lies a little lower than its walking height
   const z = cam.z * US, p = toScreen(u.x, u.y, (u.z - (onGT ? .8 : 0)) * FL()), d = U[u.type];
-  const sel = G.selUnits.includes(u) || G.selPeasant === u, hov = G.hoverObj === u, box = !sel && inDragBox(u, p), rk = d.crew ? d.w / 60 : 1;
+  const sel = isSel(u) || G.selPeasant === u, hov = G.hoverObj === u, box = !sel && inDragBox(u, p), rk = d.crew ? d.w / 60 : 1;
   if (sel) selRing(p.x, p.y, 11 * z * rk, 5.5 * z * rk, '#f6df8e', 'rgba(30,16,4,.7)');
   else if (box || (hov && u.team === ME)) selRing(p.x, p.y, 11 * z * rk, 5.5 * z * rk, 'rgba(255,245,210,.75)', 'rgba(30,16,4,.35)');
   else if (hostile(u.team, ME) && u.type !== 'peasant') { ctx.strokeStyle = hov ? 'rgba(255,60,40,1)' : 'rgba(220,40,30,.55)'; ctx.lineWidth = hov ? 2.5 : 1.2; ctx.beginPath(); ctx.ellipse(p.x, p.y, (hov ? 13 : 9) * z, (hov ? 6.5 : 4.5) * z, 0, 0, 7); ctx.stroke(); }
   const big = d.crew ? d.w / 112 : 0;
-  ctx.fillStyle = 'rgba(40,20,5,.32)'; ctx.beginPath(); ctx.ellipse(p.x + 2 * z, p.y, (big ? 22 * big : 8) * z, (big ? 9 * big : 3.4) * z, 0, 0, 7); ctx.fill();
+  if (GFX.shadows) { ctx.fillStyle = 'rgba(40,20,5,.32)'; ctx.beginPath(); ctx.ellipse(p.x + 2 * z, p.y, (big ? 22 * big : 8) * z, (big ? 9 * big : 3.4) * z, 0, 0, 7); ctx.fill(); }
   const hgt = d.h * z;
   if (u.climb && FLK < .5) {   // rope from the hook on the battlements down to the climber
     const top = toScreen(Math.floor(u.x) + .5, Math.floor(u.y) + .25, u.climb * FL()), z0 = cam.z;
@@ -5797,7 +5830,7 @@ function drawUnit(u) {
       ctx.restore();
     }
   }
-  if (d.arson && !d.crew) {   // the burning torch: flicker and warm light around the hand
+  if (d.arson && !d.crew && GFX.fx >= 1) {   // the burning torch: flicker and warm light around the hand
     const tx = p.x + (u.face < 0 ? -1 : 1) * hgt * .3, ty = p.y - hgt * .86, fl = .75 + Math.sin(G.t * 17 + u.id) * .15 + Math.sin(G.t * 31 + u.id * 2) * .1;
     ctx.globalCompositeOperation = 'lighter'; const gr = ctx.createRadialGradient(tx, ty, 0, tx, ty, 26 * z * fl); gr.addColorStop(0, 'rgba(255,170,60,.42)'); gr.addColorStop(1, 'rgba(255,120,30,0)'); ctx.fillStyle = gr; ctx.beginPath(); ctx.arc(tx, ty, 26 * z * fl, 0, 7); ctx.fill(); ctx.globalCompositeOperation = 'source-over';
     drawFlames(tx, ty + 4 * z, z * .45, u.id, .5, false, .85);
@@ -5992,7 +6025,8 @@ function render() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = '#20150b'; ctx.fillRect(0, 0, W, H);
   if (!terrainCanvas || !G) return;
-  ctx.imageSmoothingQuality = SMQ;   // 'high' (bicubic) made the graphics chip sample 16 pixels per pixel for every sprite – several times slower; 'medium' uses mipmaps and looks the same
+  SELSET = G.selUnits && G.selUnits.length > 4 ? new Set(G.selUnits) : null;   // many selected: a quick lookup per unit
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = GFX.smooth || 'medium';   // 'high' (bicubic) made the graphics chip sample 16 pixels per pixel for every sprite – several times slower; 'medium' uses mipmaps and looks the same
   const corners = [toWorld(0, 0), toWorld(W, 0), toWorld(0, H), toWorld(W, H)];
   const raw = { minx: Math.floor(Math.min(...corners.map(c => c.x))) - 2, maxx: Math.ceil(Math.max(...corners.map(c => c.x))) + 3, miny: Math.floor(Math.min(...corners.map(c => c.y))) - 2, maxy: Math.ceil(Math.max(...corners.map(c => c.y))) + 3 };
   flatStep();
@@ -6124,9 +6158,11 @@ function render() {
     label(input.mx, input.my - 16, (enemy && G.selUnits.length ? '⚔ Angreifen: ' : '') + nm + owner, enemy ? '#ffb0a0' : '#fbe9c0');
   }
   if (FL() < 1) label(W / 2, TOP_H + 34, G.flat ? 'Flache Ansicht – Leertaste zum Zurückschalten' : 'Blick hinter Mauern (V)', '#cfe8ff');
-  const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .45, W / 2, H / 2, Math.max(W, H) * .75);
-  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(30,15,0,.35)');
-  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
+  if (GFX.vig) {   // the gradient is made once per window size
+    if (!render.vg || render.vgW !== W || render.vgH !== H) { const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .45, W / 2, H / 2, Math.max(W, H) * .75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(30,15,0,.35)'); render.vg = vg; render.vgW = W; render.vgH = H; }
+    ctx.fillStyle = render.vg; ctx.fillRect(0, 0, W, H);
+  }
+  SELSET = null;
 }
 function miniTerrain() {
   const c = document.createElement('canvas'); c.width = N; c.height = N;
@@ -6617,11 +6653,20 @@ function updateHUD() {
 }
 
 // ================================================================ input
-let AUTOLO = 0, autoLoN = 0;   // a machine that keeps falling behind draws at plain screen sharpness (fewer pixels to fill)
+function dynRes(ms, cpu) {   // the graphics chip cannot keep up (the frame takes long, the scripts little of it): fewer pixels; when there is room again, more
+  const D = DYNR; if (!GFX.auto || !G || !G.teams || G.edit || document.hidden) { D.n = 0; return; }
+  if (D.n < D.fr.length) { D.fr[D.n] = ms; D.cpu[D.n] = cpu; D.n++; }
+  const now = performance.now(); if (!D.t) D.t = now; if (now - D.t < 1500 || D.n < 20) return;
+  const med = a => { const t = D.tmp; for (let i = 0; i < D.n; i++) t[i] = a[i]; const v = t.subarray(0, D.n).sort(); return v[D.n >> 1]; };
+  const mf = med(D.fr), mc = med(D.cpu); D.n = 0; D.t = now;
+  const target = Math.max(frame.ref || 16.7, 1000 / (GFX.fps || 60));
+  if (mf > target * 1.2 && mc < mf * .6 && D.s > .5) { D.bad[D.s] = now; D.s = Math.max(.5, D.s - .125); D.lock = now + 6000; resize(); if (typeof teleSend === 'function') teleSend('dynres'); }
+  else if (mf < target * 1.06 && now > D.lock && D.s < 1) { const nx = Math.min(1, D.s + .125); if (!(D.bad[nx] && now - D.bad[nx] < 20000)) { D.s = nx; D.lock = now + 3000; resize(); } }
+}
 function resize() {
-  DPR = AUTOLO >= 2 ? .8 : Math.min(OPT.eco || AUTOLO ? 1 : 1.5, devicePixelRatio || 1);   // level 2: fewer pixels than the screen has, stretched
   W = innerWidth; H = innerHeight;
-  cv.width = W * DPR; cv.height = H * DPR; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  const d = Math.max(.35, Math.min(GFX.res, Math.max(1, devicePixelRatio || 1)) * (GFX.auto ? DYNR.s : 1));   // the chosen sharpness, times the automatic step
+  cv.width = Math.max(1, Math.round(W * d)); cv.height = Math.max(1, Math.round(H * d)); DPR = cv.width / W; cv.style.width = W + 'px'; cv.style.height = H + 'px';
 }
 addEventListener('resize', resize);
 function unitAt(sx, sy, filter, radius = 22) {
@@ -7023,6 +7068,27 @@ $('#teamClose').onclick = closeTeam;
 $('#setClose').onclick = () => $('#settings').classList.add('hidden');
 for (const [id, key] of [['volMusic', 'music'], ['volAmb', 'amb'], ['volVoice', 'voice'], ['volSfx', 'sfx']]) $('#' + id).oninput = e => { AUD.vol[key] = e.target.value / 100; applyVolumes(); };
 $('#optEdge').onchange = e => { OPT.edge = e.target.checked; saveOpt(); };
+// ---- graphics menu
+function gfxUI() {
+  const set = (id, v, chk) => { const el = $(id); if (!el) return; if (chk) el.checked = !!v; else el.value = String(v); };
+  set('#gfxPreset', GFX.preset); set('#gfxRes', GFX.res); set('#gfxAuto', GFX.auto, 1); set('#gfxFps', GFX.fps); set('#gfxSmooth', GFX.smooth);
+  set('#gfxFx', GFX.fx); set('#gfxGround', GFX.ground); set('#gfxShadows', GFX.shadows, 1); set('#gfxAmb', GFX.amb, 1); set('#gfxVig', GFX.vig, 1);
+}
+function gfxInfo() { const el = $('#gfxInfo'); if (el) el.textContent = 'Zeichenfläche ' + cv.width + ' × ' + cv.height + ' Bildpunkte' + (GFX.auto ? ' · Automatik ' + Math.round(DYNR.s * 100) + ' %' : ''); }
+function gfxChanged(e) {
+  const ground0 = GFX.ground;
+  if (e && e.target && e.target.id === 'gfxPreset') gfxPreset(e.target.value);
+  else {
+    const num = id => +$(id).value, chk = id => !!$(id).checked;
+    Object.assign(GFX, { res: num('#gfxRes'), auto: chk('#gfxAuto'), fps: num('#gfxFps'), smooth: $('#gfxSmooth').value, fx: num('#gfxFx'), ground: num('#gfxGround'), shadows: chk('#gfxShadows'), amb: chk('#gfxAmb'), vig: chk('#gfxVig') });
+    GFX.preset = Object.keys(GFX_PRESETS).find(p => GFX_KEYS.every(k => GFX_PRESETS[p][k] === GFX[k])) || 'custom';   // a hand change is "custom" unless it matches a preset exactly
+  }
+  Object.assign(DYNR, { s: 1, lock: 0, bad: {}, n: 0, t: 0 }); frame.due = 0;
+  saveOpt(); resize(); STKC.clear(); WALLC.clear(); if (GFX.ground !== ground0) try { staleTerrain(); } catch (er) { }
+  gfxUI(); gfxInfo();
+}
+for (const id of ['#gfxPreset', '#gfxRes', '#gfxAuto', '#gfxFps', '#gfxSmooth', '#gfxFx', '#gfxGround', '#gfxShadows', '#gfxAmb', '#gfxVig']) if ($(id)) $(id).onchange = gfxChanged;
+gfxUI();
 if ($('#optTele')) { $('#optTele').checked = OPT.tele !== false; $('#optTele').onchange = e => { OPT.tele = e.target.checked; saveOpt(); }; }
 if ($('#optPerf')) { $('#optPerf').checked = !!OPT.perf; $('#optPerf').onchange = e => { OPT.perf = e.target.checked; saveOpt(); perfUI(); }; }
 function perfText(o, short) {
@@ -7033,12 +7099,14 @@ function perfText(o, short) {
   }
   L.push(`Version ${o.ver} · ${{ single: 'Einzelspieler', host: 'Host', client: 'Mitspieler' }[o.mode] || o.mode}`);
   L.push(`Bilder/s ${o.fps} (${q(1000 / Math.max(1, o.fps), 20, 40)}) · Ausreißer >50 ms: ${o.slowFrames} von 200`);
-  L.push(`Zeit pro Bild: Spiel ${o.simMs} ms · Netz ${o.netMs} ms · Zeichnen ${o.drawMs} ms · Schärfe ${o.dpr}×${o.autoLo ? ' (automatisch gesenkt)' : ''}`);
+  L.push(`Zeit pro Bild: Spiel ${o.simMs} ms · Netz ${o.netMs} ms · Zeichnen ${o.drawMs} ms · Schärfe ${o.dpr}×${o.dynres != null && o.dynres < 1 ? ' (automatisch auf ' + Math.round(o.dynres * 100) + ' %)' : ''} · Grafik ${o.gfx}`);
   L.push(`Einheiten ${o.units} · Gebäude ${o.buildings} · Hunde ${o.dogs}`);
   if (o.client) { const c = o.client; L.push(`Ping zum Host ${c.ping} ms (${q(c.ping, 80, 200)})`, `Datenpakete ${c.pics}/s (soll ${Math.round(1 / SNAP_IV)}) · Abstand Ø ${c.gapAvg} ms, 95 % ≤ ${c.gapP95} ms, max ${c.gapMax} ms`, `Verspätung 95 % ≤ ${c.late95} ms → Puffer ${c.delay} ms · ${c.kbs} KB/s, ${c.picKB} KB je Paket · Verarbeiten ${c.applyMs} ms`, `Schnellspur ${c.fast} · ${c.fastPs} Pakete/s · zuerst angekommen: ${c.fastWin} %`); }
   if (o.host) L.push(`Host: ${o.host.fps} Bilder/s · Spiel ${o.host.sim} ms · Netz ${o.host.net} ms · Ausreißer ${o.host.slow}`);
   if (o.players) { if (!o.players.length) L.push('Keine Mitspieler verbunden.'); for (const p of o.players) L.push(`${p.name}: Schnellspur ${p.fast} · Ping ${p.ping} ms · ${p.kbs} KB/s · Paket ${p.picKB} KB · übersprungen ${p.skipped} · Warteschlange ${p.queueKB} KB`); }
-  const hints = []; if (o.fps && o.fps < 30) hints.push(o.drawMs > o.simMs ? 'Das Zeichnen bremst – Stromsparmodus oder weiter herauszoomen hilft.' : 'Die Spielberechnung bremst (viele Einheiten).');
+  const hints = [], jsMs = (o.simMs || 0) + (o.netMs || 0) + (o.drawMs || 0), frameMs = o.fps ? 1000 / o.fps : 0;
+  if (o.fps && o.fps < 50 && jsMs < frameMs * .6) hints.push('Die Grafikkarte bremst (die Skripte brauchen nur ' + Math.round(jsMs) + ' von ' + Math.round(frameMs) + ' ms) – unter Grafik eine niedrigere Voreinstellung, weniger Auflösung oder den Bildfilter „Schnell“ wählen.');
+  else if (o.fps && o.fps < 30) hints.push(o.drawMs > o.simMs ? 'Das Zeichnen bremst – unter Grafik eine niedrigere Voreinstellung wählen oder weiter herauszoomen.' : 'Die Spielberechnung bremst (viele Einheiten).');
   if (o.client && o.client.gapMax > 400) hints.push(o.client.fast === 'aktiv' ? 'Die sichere Leitung stockt zeitweise (verlorene Pakete im WLAN/Internet) – die Schnellspur überbrückt das bei den Bewegungen.' : 'Datenpakete kommen stoßweise – Netz des Hosts oder eigenes WLAN prüfen.');
   if (o.client && o.client.delay > 350) hints.push('Die Pakete schwanken stark, darum spielt das Bild etwas verzögert – Kabel statt WLAN hilft am meisten.');
   if (o.players && o.players.some(p => p.skipped > 20 || p.queueKB > 256)) hints.push('Die Leitung zu einem Mitspieler ist überlastet – der Host sollte möglichst per Kabel spielen.');
@@ -7074,18 +7142,11 @@ function teleTick() {   // in multiplayer a picture every minute, alone every th
 }
 function perfUI() {
   if (NET.mode === 'client') perfTick();
-  if (AUTOLO < 2 && G && G.teams && !G.edit && !document.hidden && PERF.fr.length > 100) {   // a machine that keeps falling behind: first plain screen sharpness, then a little below
-    const fps = 1000 / avg(PERF.fr); autoLoN = fps < 32 ? autoLoN + 1 : 0;
-    if (autoLoN >= 8) {
-      autoLoN = 0; AUTOLO = DPR > 1 ? 1 : 2; resize(); PERF.fr.length = 0; STKC.clear(); WALLC.clear();
-      msg(AUTOLO === 1 ? 'Dieser Rechner kommt kaum hinterher – die Bildschärfe wurde etwas gesenkt, damit es flüssiger läuft.' : 'Dieser Rechner kommt kaum hinterher – das Bild wird jetzt etwas gröber gezeichnet, damit es flüssiger läuft.');
-      teleSend('autolo');
-    }
-  }
   teleTick();
   const vis = $('#settings') && !$('#settings').classList.contains('hidden'), ing = G && G.teams && $('#start') && getComputedStyle($('#start')).display === 'none';
   if (vis && $('#perfBox')) $('#perfBox').textContent = ing ? perfText(perfSnap()) : 'Startet ein Spiel, dann erscheinen hier die Messwerte.';
   if ($('#verLine')) $('#verLine').textContent = 'Kreuzfeste Version ' + GAME_VER;
+  if (vis) gfxInfo();
   let hud = document.getElementById('perfHud');
   if (OPT.perf && ing) { if (!hud) { hud = document.createElement('div'); hud.id = 'perfHud'; document.body.appendChild(hud); } hud.textContent = perfText(perfSnap(), true); } else if (hud) hud.remove();
 }
@@ -7101,7 +7162,6 @@ function statusBar() {
   setTimeout(() => { (TURN_LIVE ? Promise.resolve(TURN_LIVE) : fetchTurn()).then(v => { st.relay = !!(v && v.length); draw(); }); }, 1500);
 }
 if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('load', statusBar);
-if ($('#optEco')) { $('#optEco').checked = OPT.eco; $('#optEco').onchange = e => { OPT.eco = e.target.checked; saveOpt(); resize(); }; }
 $('#optWheelPan').onchange = e => { OPT.wheelPan = e.target.checked; saveOpt(); };
 if ($('#optScroll')) { $('#optEdge').checked = OPT.edge; $('#optWheelPan').checked = OPT.wheelPan; $('#optScroll').value = Math.round(OPT.scroll * 100); $('#optZoom').value = Math.round(OPT.zoom * 100);
   $('#optScroll').oninput = e => { OPT.scroll = e.target.value / 100; saveOpt(); }; $('#optZoom').oninput = e => { OPT.zoom = e.target.value / 100; saveOpt(); }; }
@@ -7238,10 +7298,13 @@ function frame(ts) {
 }
 function frame0(ts) {
   const raw = ts - (frame.prev || ts); frame.prev = ts; frame.at = performance.now();
-  if (raw > 0 && raw < 50) frame.iv = frame.iv ? frame.iv * .95 + raw * .05 : raw;   // the screen's refresh interval
-  const every = (frame.iv && frame.iv < 11 ? 2 : 1) * (OPT.eco ? 2 : 1);
-  frame.n = ((frame.n || 0) + 1) % every;
-  if (frame.n !== 0) { frameNext(); return; }
+  if (raw > 0 && raw < 50) frame.iv = frame.iv ? frame.iv * .95 + raw * .05 : raw;
+  if (raw > 0) frame.ref = !frame.ref ? Math.min(raw, 16.7) : raw < frame.ref ? raw : Math.min(16.7, frame.ref + (raw - frame.ref) * .02);   // the screen's real refresh interval: follows short intervals at once, long ones hardly
+  if (GFX.fps > 0) {   // frame limit by a due time: steady at 90/120/144 Hz, a late frame is drawn at once
+    const tgt = 1000 / GFX.fps;
+    if (frame.due && ts < frame.due - frame.ref / 2) { frameNext(); return; }
+    frame.due = frame.due && ts - frame.due < tgt ? frame.due + tgt : ts + tgt;
+  }
   const real = Math.min(.1, (ts - last) / 1000 || 0); last = ts;
   frameNext();   // first: whatever goes wrong below, the next frame comes
   safeRun('camera', () => scrollCam(real));
@@ -7256,7 +7319,8 @@ function frame0(ts) {
   if (NET.mode === 'host') safeRun('net', () => hostNetTick(real));
   const pt2 = performance.now();
   safeRun('render', render);
-  perfFrame(ts, pt1 - pt0, nUp, pt2 - pt1, performance.now() - pt2);
+  const pt3 = performance.now(); perfFrame(ts, pt1 - pt0, nUp, pt2 - pt1, pt3 - pt2);
+  dynRes(ts - (frame.drawn || ts), pt3 - pt0); frame.drawn = ts;
   safeRun('tip', updateStoreTip);
   hudT -= real; if (hudT <= 0) { hudT = .25; safeRun('hud', updateHUD); }
   miniT -= real; if (miniT <= 0) { miniT = .5; safeRun('mini', renderMini); }

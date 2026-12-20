@@ -351,6 +351,7 @@ body.editing #top,body.editing #scribe,body.editing #log{display:none!important}
 #netQ i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:middle;box-shadow:0 0 5px rgba(0,0,0,.6)}
 .statusbar{position:absolute;right:14px;bottom:10px;z-index:3;font:600 12px system-ui,sans-serif;color:#f3e3bf;background:rgba(20,12,6,.72);padding:5px 10px;border-radius:6px;display:flex;gap:12px;align-items:center}
 .statusbar i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:0}
+.gfxrow select{font:inherit;padding:2px 4px;min-width:170px}
 .perfbox{font:12px/1.45 ui-monospace,Menlo,monospace;background:rgba(255,250,235,.6);border:1px solid #c9b48a;border-radius:4px;padding:6px 8px;max-height:220px;overflow:auto;white-space:pre-wrap}
 #perfHud{position:fixed;left:8px;top:52px;z-index:12;font:11px/1.35 ui-monospace,Menlo,monospace;color:#fbe9c0;background:rgba(15,9,4,.72);padding:4px 7px;border-radius:5px;pointer-events:none;white-space:pre}
 #guide{z-index:60}#guide .guidebox{width:min(820px,94vw);max-height:90vh;display:flex;flex-direction:column;text-align:left}
@@ -537,7 +538,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
 </div>
 
 <div class="modal hidden" id="settings">
-  <div class="card tex-parch frame" style="max-width:520px;width:92vw">
+  <div class="card tex-parch frame" style="max-width:520px;width:92vw;max-height:92vh;overflow:auto">
     <h2>Einstellungen</h2>
     <div class="srow">Musik <input type="range" id="volMusic" min="0" max="100" value="45"></div>
     <div class="srow">Shisha &amp; Umgebung <input type="range" id="volAmb" min="0" max="100" value="35"></div>
@@ -545,11 +546,22 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
     <div class="srow">Effekte <input type="range" id="volSfx" min="0" max="100" value="60"></div>
     <label class="chk"><input type="checkbox" id="optEdge"> Kamera am Bildschirmrand verschieben</label>
     <label class="chk"><input type="checkbox" id="optWheelPan"> Mausrad verschiebt (statt zu zoomen)</label>
-    <label class="chk"><input type="checkbox" id="optEco"> Stromsparmodus – weniger Hitze und Lüfter (30 Bilder/s, geringere Auflösung)</label>
     <div class="srow">Scrolltempo <input type="range" id="optScroll" min="40" max="300" value="100"></div>
     <div class="srow">Zoomtempo <input type="range" id="optZoom" min="40" max="250" value="100"></div>
     <label class="chk"><input type="checkbox" id="optPerf"> Leistungsanzeige im Spiel (Bilder/s, Ping, Datenpakete)</label>
     <label class="chk"><input type="checkbox" id="optTele" checked> Anonyme Leistungsdaten senden (Bilder/s, Ping, Rechner-Typ – keine Namen). Hilft, das Spiel flüssiger zu machen.</label>
+    <h3 style="margin:10px 0 4px">Grafik</h3>
+    <div class="srow gfxrow">Voreinstellung <select id="gfxPreset"><option value="eco">Akku sparen</option><option value="low">Niedrig</option><option value="medium">Mittel</option><option value="high">Hoch (empfohlen)</option><option value="ultra">Ultra</option><option value="custom" disabled>Eigene</option></select></div>
+    <div class="srow gfxrow">Auflösung <select id="gfxRes"><option value="0.5">50 %</option><option value="0.75">75 %</option><option value="1">100 %</option><option value="1.5">150 %</option><option value="2">200 % (Retina)</option></select></div>
+    <label class="chk"><input type="checkbox" id="gfxAuto"> Auflösung automatisch senken, wenn die Grafikkarte nicht mitkommt</label>
+    <div class="srow gfxrow">Bildrate <select id="gfxFps"><option value="30">30 Bilder/s</option><option value="60">60 Bilder/s</option><option value="120">120 Bilder/s</option><option value="0">unbegrenzt</option></select></div>
+    <div class="srow gfxrow">Bildfilter <select id="gfxSmooth"><option value="low">Schnell</option><option value="medium">Ausgewogen</option><option value="high">Maximal (sehr langsam)</option></select></div>
+    <div class="srow gfxrow">Effekte (Feuer, Rauch, Sand) <select id="gfxFx"><option value="0">Niedrig</option><option value="1">Mittel</option><option value="2">Hoch</option></select></div>
+    <div class="srow gfxrow">Boden <select id="gfxGround"><option value="0">Einfach</option><option value="1">Detailliert</option></select></div>
+    <label class="chk"><input type="checkbox" id="gfxShadows"> Schatten unter Figuren</label>
+    <label class="chk"><input type="checkbox" id="gfxAmb"> Wolkenschatten und Wasserglitzern</label>
+    <label class="chk"><input type="checkbox" id="gfxVig"> Abgedunkelte Bildränder</label>
+    <div class="m" id="gfxInfo"></div>
     <h3 style="margin:10px 0 4px">Leistung &amp; Netzwerk</h3>
     <div id="perfBox" class="perfbox">Startet ein Spiel, dann erscheinen hier die Messwerte.</div>
     <div class="srow" style="gap:6px"><button class="btn" id="perfCopy">Bericht kopieren</button><span class="m" id="perfMsg"></span></div>
@@ -566,7 +578,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
-<script src="game.js?v=136"></script>
-<script src="editor.js?v=136"></script>
+<script src="game.js?v=137"></script>
+<script src="editor.js?v=137"></script>
 </body>
 </html>
