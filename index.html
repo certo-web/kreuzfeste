@@ -551,6 +551,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
     <label class="chk"><input type="checkbox" id="optPerf"> Leistungsanzeige im Spiel (Bilder/s, Ping, Datenpakete)</label>
     <label class="chk"><input type="checkbox" id="optTele" checked> Anonyme Leistungsdaten senden (Bilder/s, Ping, Rechner-Typ – keine Namen). Hilft, das Spiel flüssiger zu machen.</label>
     <h3 style="margin:10px 0 4px">Grafik</h3>
+    <div class="srow gfxrow">Zeichenweg <select id="gfxEngine"><option value="canvas">Standard</option><option value="webgl">WebGL (Test)</option></select></div>
     <div class="srow gfxrow">Voreinstellung <select id="gfxPreset"><option value="eco">Akku sparen</option><option value="low">Niedrig</option><option value="medium">Mittel</option><option value="high">Hoch (empfohlen)</option><option value="ultra">Ultra</option><option value="custom" disabled>Eigene</option></select></div>
     <div class="srow gfxrow">Auflösung <select id="gfxRes"><option value="0.5">50 %</option><option value="0.75">75 %</option><option value="1">100 %</option><option value="1.5">150 %</option><option value="2">200 % (Retina)</option></select></div>
     <label class="chk"><input type="checkbox" id="gfxAuto"> Auflösung automatisch senken, wenn die Grafikkarte nicht mitkommt</label>
@@ -578,7 +579,7 @@ html,body{overscroll-behavior:none;overscroll-behavior-x:none}   /* no accidenta
 </div>
 
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
-<script src="game.js?v=140"></script>
-<script src="editor.js?v=140"></script>
+<script src="game.js?v=141"></script>
+<script src="editor.js?v=141"></script>
 </body>
 </html>

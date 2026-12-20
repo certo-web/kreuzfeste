@@ -538,3 +538,11 @@ v140  (Grafik-Umbau Stufe 1 – Vorbereitung für WebGL)
     Pro Bild ~140 statt ~1.000 gemalte Flächen/Linien in einer großen Burgansicht.
   - Optik geprüft per Pixelvergleich alt/neu: mittlere Abweichung 0,08 von 255 (Kantenpixel).
   - Firefox ohne Grafikkarte in der Burgansicht: 13,9 → 10,4 ms (nah), 15,3 → 9,0 ms (weit).
+
+v141  (Grafik-Umbau Stufe 2 – WebGL zum Testen)
+  - Neue Einstellung Grafik → „Zeichenweg: Standard / WebGL (Test)“. Mit WebGL geht das ganze Bild in rund 50
+    gebündelten Paketen an die Grafikkarte statt in über 1.000 Einzelbefehlen – in derselben Reihenfolge, mit
+    denselben Grafiken. Schrift liegt wie gewohnt darüber.
+  - Optik geprüft per Pixelvergleich Standard/WebGL: mittlere Abweichung 0,6 von 255 (feine Kantenpixel).
+  - Gemessen in Firefox: Burgansicht 8,5–11,7 ms → 2,3–2,5 ms pro Bild (etwa viermal schneller).
+  - Fällt WebGL aus oder fehlt es, wird automatisch normal gezeichnet. Die Messberichte enthalten den Zeichenweg.
