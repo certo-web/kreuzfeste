@@ -744,7 +744,7 @@ const US = 0.66;   // people are small next to walls, towers and houses, as in t
 let FLK = 0, flkLast = 0;   // 0 = normal, 1 = flat ground plans (render only, never touches the simulation)
 function flatStep() { const now = performance.now(), dt = Math.min(.1, (now - flkLast) / 1000 || 0); flkLast = now; const tgt = G && (G.flat || input.keys.v) ? 1 : 0; FLK += (tgt - FLK) * Math.min(1, dt * 11); if (Math.abs(tgt - FLK) < .004) FLK = tgt; }
 const FL = () => 1 - .88 * FLK;   // height factor for units standing on walls
-const OPT = { edge: false, wheelPan: false, scroll: 1, zoom: 1, eco: false, perf: false };
+const OPT = { edge: false, wheelPan: false, scroll: 1, zoom: 1, eco: false, perf: false, tele: true };
 try { Object.assign(OPT, JSON.parse(localStorage.getItem('kf_opt') || '{}')); } catch (e) { }
 const saveOpt = () => { try { localStorage.setItem('kf_opt', JSON.stringify(OPT)); } catch (e) { } };
 
@@ -6537,9 +6537,9 @@ function updateHUD() {
 }
 
 // ================================================================ input
-let AUTOLO = false, autoLoN = 0;   // a machine that keeps falling behind draws at plain screen sharpness (fewer pixels to fill)
+let AUTOLO = 0, autoLoN = 0;   // a machine that keeps falling behind draws at plain screen sharpness (fewer pixels to fill)
 function resize() {
-  DPR = Math.min(OPT.eco || AUTOLO ? 1 : 1.5, devicePixelRatio || 1);
+  DPR = AUTOLO >= 2 ? .8 : Math.min(OPT.eco || AUTOLO ? 1 : 1.5, devicePixelRatio || 1);   // level 2: fewer pixels than the screen has, stretched
   W = innerWidth; H = innerHeight;
   cv.width = W * DPR; cv.height = H * DPR; cv.style.width = W + 'px'; cv.style.height = H + 'px';
 }
@@ -6943,6 +6943,7 @@ $('#teamClose').onclick = closeTeam;
 $('#setClose').onclick = () => $('#settings').classList.add('hidden');
 for (const [id, key] of [['volMusic', 'music'], ['volAmb', 'amb'], ['volVoice', 'voice'], ['volSfx', 'sfx']]) $('#' + id).oninput = e => { AUD.vol[key] = e.target.value / 100; applyVolumes(); };
 $('#optEdge').onchange = e => { OPT.edge = e.target.checked; saveOpt(); };
+if ($('#optTele')) { $('#optTele').checked = OPT.tele !== false; $('#optTele').onchange = e => { OPT.tele = e.target.checked; saveOpt(); }; }
 if ($('#optPerf')) { $('#optPerf').checked = !!OPT.perf; $('#optPerf').onchange = e => { OPT.perf = e.target.checked; saveOpt(); perfUI(); }; }
 function perfText(o, short) {
   const L = [], q = (v, good, bad) => v <= good ? 'gut' : v <= bad ? 'mäßig' : 'schlecht';
@@ -6964,12 +6965,44 @@ function perfText(o, short) {
   if (hints.length) L.push('→ ' + hints.join(' '));
   return L.join('\n');
 }
+// ---- anonymous performance reports to our own Cloudflare program (no names; switch off in the settings)
+const TELE_URL = TURN_URL + 'r';
+const TELE = { sess: Math.random().toString(36).slice(2, 10), last: 0, lastBad: 0, dev: null, n: 0 };
+function teleDev() {
+  if (TELE.dev) return TELE.dev; let gpu = '';
+  try { const c = document.createElement('canvas'), gl = c.getContext('webgl'), e = gl && gl.getExtension('WEBGL_debug_renderer_info'); gpu = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl ? gl.getParameter(gl.RENDERER) : 'kein WebGL'; const lc = gl && gl.getExtension('WEBGL_lose_context'); if (lc) lc.loseContext(); } catch (e) { }
+  return (TELE.dev = { ua: navigator.userAgent.slice(0, 180), cores: navigator.hardwareConcurrency || 0, mem: navigator.deviceMemory || 0, gpu: String(gpu).slice(0, 100), scr: screen.width + 'x' + screen.height, dprRaw: devicePixelRatio || 1 });
+}
+function teleSend(kind) {
+  try {
+    if (OPT.tele === false || typeof fetch !== 'function' || !G || !G.teams || G.edit) return;
+    if (TELE.n++ > 400) return;   // a sane limit per page
+    const o = perfSnap(); if (o.players) o.players = o.players.map((p, i) => Object.assign({}, p, { name: 'P' + (i + 1) }));
+    const m = performance.memory, rep = Object.assign(o, { kind, sess: TELE.sess, match: NET.matchId || null, t: Math.round(G.t || 0), dev: teleDev(), heapMB: m ? Math.round(m.usedJSHeapSize / 1048576) : null, frameMax: PERF.fr.length ? Math.round(Math.max(...PERF.fr)) : 0, frameP99: Math.round(pct(PERF.fr, .99)), errs: ERRS.n, players: o.players, nPlayers: (NET.players || []).length || 1, hidden: document.hidden ? 1 : 0 });
+    fetch(TELE_URL, { method: 'POST', body: JSON.stringify(rep), keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(() => { });
+  } catch (e) { }
+}
+function teleTick() {   // in multiplayer a picture every minute, alone every three; and right away (at most every 45 s) when something runs badly
+  if (!G || !G.teams || G.edit || G.over || document.hidden) return; const now = performance.now(), mp = NET.mode !== 'single';
+  if (!TELE.last) TELE.last = now - (mp ? 45000 : 150000);
+  if (now - TELE.last > (mp ? 60000 : 180000)) { TELE.last = now; teleSend('tick'); return; }
+  if (PERF.fr.length < 100 || now - TELE.lastBad < 45000) return;
+  const fps = 1000 / avg(PERF.fr), slow = PERF.fr.filter(v => v > 50).length, gap = PERF.cl.iv.length ? Math.max(...PERF.cl.iv) : 0;
+  const bad = fps < 30 ? 'lowfps' : slow > 15 ? 'stutter' : (NET.mode === 'client' && gap > 600) ? 'netgap' : (NET.mode === 'host' && NET.conns.some(c => (c.pst && c.pst.skip > (c.pst.skip0 || 0) + 5))) ? 'hostskip' : null;
+  for (const c of NET.conns || []) if (c.pst) c.pst.skip0 = c.pst.skip;
+  if (bad) { TELE.lastBad = now; teleSend(bad); }
+}
 function perfUI() {
   if (NET.mode === 'client') perfTick();
-  if (!AUTOLO && G && G.teams && !document.hidden && DPR > 1 && PERF.fr.length > 100) {
+  if (AUTOLO < 2 && G && G.teams && !G.edit && !document.hidden && PERF.fr.length > 100) {   // a machine that keeps falling behind: first plain screen sharpness, then a little below
     const fps = 1000 / avg(PERF.fr); autoLoN = fps < 32 ? autoLoN + 1 : 0;
-    if (autoLoN >= 8) { AUTOLO = true; resize(); PERF.fr.length = 0; msg('Dieser Rechner kommt kaum hinterher – die Bildschärfe wurde etwas gesenkt, damit es flüssiger läuft.'); }
+    if (autoLoN >= 8) {
+      autoLoN = 0; AUTOLO = DPR > 1 ? 1 : 2; resize(); PERF.fr.length = 0; STKC.clear(); WALLC.clear();
+      msg(AUTOLO === 1 ? 'Dieser Rechner kommt kaum hinterher – die Bildschärfe wurde etwas gesenkt, damit es flüssiger läuft.' : 'Dieser Rechner kommt kaum hinterher – das Bild wird jetzt etwas gröber gezeichnet, damit es flüssiger läuft.');
+      teleSend('autolo');
+    }
   }
+  teleTick();
   const vis = $('#settings') && !$('#settings').classList.contains('hidden'), ing = G && G.teams && $('#start') && getComputedStyle($('#start')).display === 'none';
   if (vis && $('#perfBox')) $('#perfBox').textContent = ing ? perfText(perfSnap()) : 'Startet ein Spiel, dann erscheinen hier die Messwerte.';
   if ($('#verLine')) $('#verLine').textContent = 'Kreuzfeste Version ' + GAME_VER;

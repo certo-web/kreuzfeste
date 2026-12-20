@@ -473,3 +473,11 @@ v132
   - Burgen schneller: Jedes fertige Mauerstück wird einmal als kleines Bild vorgezeichnet statt jedes Bild aus
     rund 30 Flächen (Mauern etwa halb so teuer).
   - Spielregeln unverändert; Mitspieler mit v130/v131 können weiter mitspielen.
+
+v133
+  - Leistungsdaten automatisch: Im Mehrspieler schickt das Spiel jede Minute (allein alle 3 Minuten) und sofort
+    bei Ruckeln oder Paketlücken einen kurzen anonymen Messbericht an unser eigenes Cloudflare-Programm:
+    Bilder/s, Rechenzeiten, Ping, Paket-Takt, Rechner-Typ (Kerne, Speicher, Grafikchip, Bildschirm, Browser).
+    Keine Namen, keine Spielinhalte. Abschaltbar in Einstellungen → „Anonyme Leistungsdaten senden“.
+    Berichte werden nach 30 Tagen gelöscht.
+  - Sehr schwache Rechner: Reicht die gesenkte Bildschärfe nicht, zeichnet das Spiel etwas gröber (80 %).
