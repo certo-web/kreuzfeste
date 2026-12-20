@@ -2498,7 +2498,7 @@ function oxTick(dt) {
       }
       case 'toQ': { const r = moveAlong(o, dt); if (r === 'done') { const q = bById(o.src); if (q && q.pile > 0) { const rr = q.pileR || 'stone', n = Math.min(q.pile, OX_LOAD[rr] || 8); q.pile -= n; o.load = n; o.r = rr; o.st = 'load'; o.timer = 1.2; } else o.st = 'idle'; } else if (r !== 'moving') o.st = 'idle'; break; }
       case 'load': if (o.timer <= 0) { const s = nearestStore(STORE_OF[o.r], o.x, o.y, o.team); if (s && storeFree(o.team, o.r) >= o.load && walkToStore(o, s, o.r)) { o.store = s; o.st = 'toS'; } else o.timer = 3; } break;
-      case 'toS': { const r = moveAlong(o, dt); if (r === 'done') { if (G.buildings.includes(o.store) && storeFree(o.team, o.r) >= o.load) { depositGoods(o, o.store, o.r, o.load); fxAdd({ type: 'text', x: o.x, y: o.y, z: 1.2, life: 1.3, txt: '+' + o.load + ' ' + RES_NAMES[o.r], team: o.team }); o.load = 0; o.r = null; o.st = 'idle'; o.timer = .5; } else { o.st = 'load'; o.timer = 2; } } else if (r !== 'moving') { o.st = 'load'; o.timer = 1; } break; }
+      case 'toS': { const r = moveAlong(o, dt); if (r === 'done') { if (G.buildings.includes(o.store) && atStore(o, o.store) && storeFree(o.team, o.r) >= o.load) { depositGoods(o, o.store, o.r, o.load); fxAdd({ type: 'text', x: o.x, y: o.y, z: 1.2, life: 1.3, txt: '+' + o.load + ' ' + RES_NAMES[o.r], team: o.team }); o.load = 0; o.r = null; o.st = 'idle'; o.timer = .5; } else { o.st = 'load'; o.timer = 2; } } else if (r !== 'moving') { o.st = 'load'; o.timer = 1; } break; }
     }
     if (o.oface == null) o.oface = o.face || 1;
     const sdx = (o.x - ox0) - (o.y - oy0), mv = Math.abs(o.x - ox0) + Math.abs(o.y - oy0) > 1e-4;
@@ -2705,6 +2705,7 @@ function updatePeasant(u, dt) {
       const r = moveAlong(u, dt);
       if (r === 'done') {
         if (!G.buildings.includes(u.store)) { u.st = 'deliverStart'; return; }
+        if (!atStore(u, u.store)) { u.st = 'deliverStart'; u.timer = 1.5; return; }   // the way ended short of the store (a moat, a closed gate): no throwing goods across
         if (storeFree(u.team, O.out) < 1) { u.st = 'deliverStart'; return; }
         u.st = 'putdown'; u.timer = .55;
         fxAdd({ type: 'text', x: u.x, y: u.y, z: 1.2, life: 1.3, txt: '+' + O.n + ' ' + RES_NAMES[O.out], team: u.team });
@@ -2715,6 +2716,7 @@ function updatePeasant(u, dt) {
   }
 }
 function pickSlot(b, r) { const sl = ensureBSlots(b), per = slotCap(b.type); let i = sl.findIndex(s => s && s.r === r && s.n < per); if (i < 0) i = sl.findIndex(s => !s); return i; }
+function atStore(u, s) { return !!s && G.buildings.includes(s) && distToB(u.x, u.y, s) <= 1.6; }   // standing at the store, not on the far side of a moat
 function walkToStore(u, s, r) {
   if (s.type === 'stockpile') { const i = pickSlot(s, r); if (i >= 0) { const p = slotPos(s, i); u.slotI = i; if (pathTo(u, goalNear(p.x, p.y, .75), p.x, p.y, { max: 1500 }) && !u.path.partial) return true; } }   // the free slot is usually close; if it cannot be reached, walk to the stockpile's edge instead of searching the whole map
   u.slotI = -1; return pathTo(u, goalB(s), s.x + 1, s.y + 1);
@@ -2751,6 +2753,7 @@ function haulTick(u, dt) {   // idle peasants carry the starting goods from the 
     if (put > 0) depositGoods(u, h.store, h.r, put); u.haul = null; u.carry = null; return;
   }
   const r = moveAlong(u, dt);
+  if (r === 'done' && !atStore(u, h.store)) { tm.incoming[h.r] = (tm.incoming[h.r] || 0) + h.n; u.haul = null; u.carry = null; return; }   // could not get to the store: the goods stay in the keep
   if (r === 'done') { h.st = 'putdown'; h.t = .55;
   } else if (r !== 'moving') { tm.incoming[h.r] = (tm.incoming[h.r] || 0) + h.n; u.haul = null; u.carry = null; }
 }

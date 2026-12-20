@@ -496,3 +496,9 @@ v135  (alle Spieler bitte neu laden – neue Netzversion)
     jetzt geprüft, dass ein Weg ins Freie führt, notfalls wird eine schmale Gasse freigelegt.
   - Host-Simulation bei ~1.300 Einheiten etwa doppelt so schnell (Wegsuche, Auseinanderschieben, Abstände);
     die Spitzen von 20–40 ms durch vergebliche Wegsuchen sind weg.
+
+v136
+  - Kein „Werfen über den Graben“ mehr: Bauern, Lastträger und Ochsen liefern nur noch ab, wenn sie wirklich am
+    Lager stehen. Vorher reichte das Ende eines Teilwegs – bei Burgen mit Graben lieferten Bauern aus bis zu
+    22 Feldern Entfernung. Wer nicht hinkommt, sucht nach kurzer Pause erneut einen Weg.
+  - Folge: KI-Burgen mit Graben (z. B. Zahra) wirtschaften etwas langsamer, weil ihre Leute jetzt durchs Tor laufen.
