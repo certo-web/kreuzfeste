@@ -481,3 +481,8 @@ v133
     Keine Namen, keine Spielinhalte. Abschaltbar in Einstellungen → „Anonyme Leistungsdaten senden“.
     Berichte werden nach 30 Tagen gelöscht.
   - Sehr schwache Rechner: Reicht die gesenkte Bildschärfe nicht, zeichnet das Spiel etwas gröber (80 %).
+
+v134
+  - Deutlich schneller auf normalen Grafikchips: Sprites werden pro Bild nicht mehr bikubisch („high“), sondern
+    mit Mipmaps („medium“) verkleinert. Optisch kaum ein Unterschied, auf schwächeren Grafikchips mehrfach so
+    viele Bilder/s (Messung eines Mitspielers: 16–25 → 110–120 Bilder/s). Danke für die Auswertung!

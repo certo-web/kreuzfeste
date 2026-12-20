@@ -4755,6 +4755,7 @@ function chunkCanvas(cx, cy, lo) {   // lo: quarter resolution for far zoom, so 
 }
 // The ground under the whole screen is put together once into one picture and only rebuilt when the view moves or a
 // piece of ground changes: a still camera then costs one copy per frame instead of a dozen large blended pictures.
+let SMQ = 'medium';   // per-frame drawing quality; the one-off cached pictures (walls, stacks) still use 'high'
 let GL = null, TPAINT = 0; const GLM = 220;   // GLM: border painted around the screen, so scrolling only shifts the picture
 function drawTerrain(r) {
   chunkBudget = TCACHE.size < 8 ? 40 : 3;
@@ -4764,7 +4765,7 @@ function drawTerrain(r) {
   const view = z + ',' + W + ',' + H + ',' + DPR, sx = (GL.cx - cam.x) * z, sy = (GL.cy - cam.y) * z;   // how far the view moved since the picture was made
   if (GL.miss || GL.key !== view || GL.tp !== TPAINT || Math.abs(sx) > M - 4 || Math.abs(sy) > M - 4) {
     const g = GL.g; let vis = 0, miss = false;
-    g.setTransform(DPR, 0, 0, DPR, M * DPR, M * DPR); g.imageSmoothingQuality = 'high'; g.fillStyle = sandTone(); g.fillRect(-M, -M, W + 2 * M, H + 2 * M);
+    g.setTransform(DPR, 0, 0, DPR, M * DPR, M * DPR); g.imageSmoothingQuality = SMQ; g.fillStyle = sandTone(); g.fillRect(-M, -M, W + 2 * M, H + 2 * M);
     const ec = [toWorldFlat(-M, -M), toWorldFlat(W + M, -M), toWorldFlat(-M, H + M), toWorldFlat(W + M, H + M)];
     const ex0 = Math.floor(Math.min(...ec.map(c => c.x))) - 2, ex1 = Math.ceil(Math.max(...ec.map(c => c.x))) + 3, ey0 = Math.floor(Math.min(...ec.map(c => c.y))) - 2, ey1 = Math.ceil(Math.max(...ec.map(c => c.y))) + 3;
     for (let cy = Math.floor(ey0 / CH); cy <= Math.floor((ey1 + 8) / CH); cy++) for (let cx = Math.floor(ex0 / CH); cx <= Math.floor((ex1 + 8) / CH); cx++) {
@@ -5912,7 +5913,7 @@ function render() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.fillStyle = '#20150b'; ctx.fillRect(0, 0, W, H);
   if (!terrainCanvas || !G) return;
-  ctx.imageSmoothingQuality = 'high';
+  ctx.imageSmoothingQuality = SMQ;   // 'high' (bicubic) made the graphics chip sample 16 pixels per pixel for every sprite – several times slower; 'medium' uses mipmaps and looks the same
   const corners = [toWorld(0, 0), toWorld(W, 0), toWorld(0, H), toWorld(W, H)];
   const raw = { minx: Math.floor(Math.min(...corners.map(c => c.x))) - 2, maxx: Math.ceil(Math.max(...corners.map(c => c.x))) + 3, miny: Math.floor(Math.min(...corners.map(c => c.y))) - 2, maxy: Math.ceil(Math.max(...corners.map(c => c.y))) + 3 };
   flatStep();
