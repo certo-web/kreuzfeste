@@ -515,3 +515,10 @@ v137  (nach Vorschlägen eines Mitspielers – danke!)
     schnellere Prüfung ausgewählter Einheiten.
   - Wegsuche ~1,8× schneller (Gehkosten pro Suche zwischengespeichert, identische Wege – mit 300 Zufallswegen geprüft).
   - Bodenkacheln: höchstens ~3 ms pro Bild, Füllungen gebündelt; Boden „Einfach“ lässt Flecken und Kiesel weg.
+
+v138
+  - Spielstände und die minütliche Sicherungskopie für Mitspieler gepackt rund 60 % kleiner (z. B. 277 → 114 KB):
+    Höhenkarte und Trampelpfade werden als ganze Zahlen gespeichert, interne Zwischenspeicher der Wegsuche und der
+    Schnellspur nicht mehr mitgespeichert. Alte Spielstände laden weiterhin.
+  - Weniger Speicherverbrauch im Browser: höchstens ~40 vorgezeichnete Bodenstücke statt 80 (je ~2,7 MB),
+    Mauerbilder und Zecher-Hilfsobjekte, die 30 s nicht gebraucht wurden, werden freigegeben.

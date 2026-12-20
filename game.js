@@ -4885,7 +4885,7 @@ function drawTerrain(r) {
       if (c) g.drawImage(c, L.x - .5, Tp.y - HMAX * TH * z - .5, CH * TW * z + 1, (CH + HMAX) * TH * z + 1);
       else { g.fillStyle = sandTone(); g.beginPath(); g.moveTo(Tp.x, Tp.y); g.lineTo(R.x, R.y); g.lineTo(Bt.x, Bt.y); g.lineTo(L.x, L.y); g.closePath(); g.fill(); }
     }
-    tcCap = Math.max(80, Math.ceil(vis * 2.2) + 8);
+    tcCap = Math.max(40, Math.ceil(vis * 1.6) + 6);   // each piece of ground is a 1024-pixel picture (~2.7 MB): keep what the screen and its border need, not twice that
     GL.key = view; GL.tp = TPAINT; GL.miss = miss; GL.cx = cam.x; GL.cy = cam.y;
   }
   const ox = (GL.cx - cam.x) * z - M, oy = (GL.cy - cam.y) * z - M;
@@ -5254,7 +5254,7 @@ function drawWallBlock(b, alpha) {   // a finished wall tile is drawn once into 
     const sig = wallSig(b, zq); if (!e || e.sig !== sig) { e = wallBake(b, zq, sig); if (!e) return wallBlock0(b, alpha); }
     e.zq = zq; e.bv = G.bver; e.hp = b.hp; e.dpr = DPR;
   }
-  const A = toScreen(b.x + .5, b.y + .5, 0), f = z / zq;
+  const A = toScreen(b.x + .5, b.y + .5, 0), f = z / zq; e.used = frame.at || 0;
   ctx.drawImage(e.c, A.x + e.ox * f, A.y + e.oy * f, e.w * f, e.h * f);
 }
 function wallBake(b, zq, sig) {
@@ -7140,7 +7140,13 @@ function teleTick() {   // in multiplayer a picture every minute, alone every th
   for (const c of NET.conns || []) if (c.pst) c.pst.skip0 = c.pst.skip;
   if (bad) { TELE.lastBad = now; teleSend(bad); }
 }
+function cachePurge() {   // every 10 s: drop drawing helpers nobody has used for a while (memory on long matches)
+  const now = performance.now(); if (now - (cachePurge.t || 0) < 10000) return; cachePurge.t = now;
+  for (const [id, e] of WALLC) if (now - (e.used || 0) > 30000) WALLC.delete(id);
+  if (G && G.drunks) { const live = new Set(G.drunks.map(z => z.id)); for (const id in ZECHER) if (!live.has(+id)) delete ZECHER[id]; }
+}
 function perfUI() {
+  cachePurge();
   if (NET.mode === 'client') perfTick();
   teleTick();
   const vis = $('#settings') && !$('#settings').classList.contains('hidden'), ing = G && G.teams && $('#start') && getComputedStyle($('#start')).display === 'none';
@@ -7339,14 +7345,16 @@ try {
 } catch (e) { }
 // ================================================================ save / load
 const SAVE_SLOTS = 3;
+const SAVE_SKIP_KEYS = new Set(['pfBadK', 'pfBadT', 'pfBadP', 'fX', 'fY', 'fZ', 'fQ', 'brz', 'brzT']);   // caches that are rebuilt on their own
 function encodeGame() {
   const enc = (v, top) => {
     if (v === null || typeof v !== 'object') return typeof v === 'function' ? undefined : v;
+    if (v instanceof Float32Array || v instanceof Float64Array) return { $ta: v.constructor.name, q: 1000, a: Array.from(v, x => Math.round(x * 1000)) };   // height map, wear: thousandths as whole numbers
     if (ArrayBuffer.isView(v)) return { $ta: v.constructor.name, a: Array.from(v) };
     if (v instanceof Map || v instanceof Set || (typeof Node !== 'undefined' && v instanceof Node)) return undefined;
     if (!top && (v.kind === 'u' || v.kind === 'b' || v.kind === 'tree') && v.id != null && !v.deco) return { $r: v.kind, id: v.id };
     if (Array.isArray(v)) return v.map(x => { const e = enc(x); return e === undefined ? null : e; });
-    const o = {}; for (const k in v) { const e = enc(v[k]); if (e !== undefined) o[k] = e; } return o;
+    const o = {}; for (const k in v) { if (SAVE_SKIP_KEYS.has(k)) continue; const e = enc(v[k]); if (e !== undefined) o[k] = e; } return o;
   };
   const skip = new Set(['occ', 'selUnits', 'selB', 'hoverObj', 'fadeTrees', 'umap', 'build', 'miniBg', 'centered']), out = {};
   for (const k in G) { if (skip.has(k)) continue; out[k] = (k === 'units' || k === 'buildings' || k === 'trees') ? G[k].map(e => enc(e, true)) : enc(G[k]); }
@@ -7354,7 +7362,7 @@ function encodeGame() {
 }
 function decodeGame(S) {
   const ids = { u: new Map(), b: new Map(), tree: new Map() };
-  const dec = v => { if (v === null || typeof v !== 'object') return v; if (v.$ta) return new (window[v.$ta])(v.a); if (Array.isArray(v)) return v.map(dec); const o = {}; for (const k in v) o[k] = dec(v[k]); return o; };
+  const dec = v => { if (v === null || typeof v !== 'object') return v; if (v.$ta) return new (window[v.$ta])(v.q ? v.a.map(x => x / v.q) : v.a); if (Array.isArray(v)) return v.map(dec); const o = {}; for (const k in v) o[k] = dec(v[k]); return o; };
   const g = {}; for (const k in S.G) g[k] = dec(S.G[k]);
   for (const u of g.units) ids.u.set(u.id, u); for (const b of g.buildings) ids.b.set(b.id, b); for (const t of g.trees) ids.tree.set(t.id, t);
   const seen = new Set();
