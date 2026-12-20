@@ -733,7 +733,7 @@ function click(f = 520) {
 let G = null;
 const NET = { mode: 'single', peer: null, conns: [], host: null, code: '', players: [], me: 0, hostIdx: 0, events: [], snapT: 0, bSnapT: 0, sid: Math.random().toString(36).slice(2, 7) };
 let ME = 0;
-const cv = $('#view'), ctx = cv.getContext('2d');
+const cv = $('#view'), MAINCTX = cv.getContext('2d'); let ctx = MAINCTX;   // ctx is pointed elsewhere only while a small picture is prepared (wall cache)
 const mini = $('#mini'), mctx = mini.getContext('2d');
 let W = 0, H = 0, DPR = 1;
 const cam = { x: 0, y: 0, z: 1 };
@@ -4553,6 +4553,7 @@ function applySnapshot(s) {
   if (G.t == null || Math.abs(s.time - G.t) > 1.5 || !G.speed) G.t = s.time; else G.tCorr = s.time - G.t;   // game clock runs on locally, nudged towards the host
   G.speed = s.sp;
   if (s.b) {
+    G.bver = (G.bver || 0) + 1;
     const old = new Map(G.buildings.map(b => [b.id, b]));
     G.buildings = s.b.filter(a => Array.isArray(a) && B[BTYPES[a[1]]]).map(a => {
       const b = old.get(a[0]) || { kind: 'b', id: a[0], workers: [] }, type = BTYPES[a[1]];
@@ -4754,20 +4755,22 @@ function chunkCanvas(cx, cy, lo) {   // lo: quarter resolution for far zoom, so 
 }
 // The ground under the whole screen is put together once into one picture and only rebuilt when the view moves or a
 // piece of ground changes: a still camera then costs one copy per frame instead of a dozen large blended pictures.
-let GL = null, TPAINT = 0;
+let GL = null, TPAINT = 0; const GLM = 220;   // GLM: border painted around the screen, so scrolling only shifts the picture
 function drawTerrain(r) {
   chunkBudget = TCACHE.size < 8 ? 40 : 3;
   if (G.wearDirty && G.wearDirty.size && (G.wearT = (G.wearT || 0) - 1) <= 0) { G.wearT = 240; for (const k of G.wearDirty) { TSTALE.add(k); TSTALE.add('l' + k); } G.wearDirty.clear(); }
-  const z = cam.z;
-  if (!GL || GL.c.width !== cv.width || GL.c.height !== cv.height) { const c = GL ? GL.c : document.createElement('canvas'); c.width = cv.width; c.height = cv.height; GL = { c, g: c.getContext('2d'), key: '', miss: true }; }
-  const view = cam.x + ',' + cam.y + ',' + z + ',' + W + ',' + H + ',' + DPR;
-  if (GL.miss || GL.key !== view + ',' + TPAINT) {
+  const z = cam.z, M = GLM, cw = Math.round((W + 2 * M) * DPR), chh = Math.round((H + 2 * M) * DPR);
+  if (!GL || GL.c.width !== cw || GL.c.height !== chh) { const c = GL ? GL.c : document.createElement('canvas'); c.width = cw; c.height = chh; GL = { c, g: c.getContext('2d'), key: '', miss: true }; }
+  const view = z + ',' + W + ',' + H + ',' + DPR, sx = (GL.cx - cam.x) * z, sy = (GL.cy - cam.y) * z;   // how far the view moved since the picture was made
+  if (GL.miss || GL.key !== view || GL.tp !== TPAINT || Math.abs(sx) > M - 4 || Math.abs(sy) > M - 4) {
     const g = GL.g; let vis = 0, miss = false;
-    g.setTransform(DPR, 0, 0, DPR, 0, 0); g.imageSmoothingQuality = 'high'; g.fillStyle = sandTone(); g.fillRect(0, 0, W, H);
-    for (let cy = Math.floor(r.miny / CH); cy <= Math.floor((r.maxy + 8) / CH); cy++) for (let cx = Math.floor(r.minx / CH); cx <= Math.floor((r.maxx + 8) / CH); cx++) {
+    g.setTransform(DPR, 0, 0, DPR, M * DPR, M * DPR); g.imageSmoothingQuality = 'high'; g.fillStyle = sandTone(); g.fillRect(-M, -M, W + 2 * M, H + 2 * M);
+    const ec = [toWorldFlat(-M, -M), toWorldFlat(W + M, -M), toWorldFlat(-M, H + M), toWorldFlat(W + M, H + M)];
+    const ex0 = Math.floor(Math.min(...ec.map(c => c.x))) - 2, ex1 = Math.ceil(Math.max(...ec.map(c => c.x))) + 3, ey0 = Math.floor(Math.min(...ec.map(c => c.y))) - 2, ey1 = Math.ceil(Math.max(...ec.map(c => c.y))) + 3;
+    for (let cy = Math.floor(ey0 / CH); cy <= Math.floor((ey1 + 8) / CH); cy++) for (let cx = Math.floor(ex0 / CH); cx <= Math.floor((ex1 + 8) / CH); cx++) {
       const x0 = cx * CH, y0 = cy * CH;
       const L = toScreenFlat(x0, y0 + CH), Tp = toScreenFlat(x0, y0), R = toScreenFlat(x0 + CH, y0), Bt = toScreenFlat(x0 + CH, y0 + CH);
-      if (R.x < 0 || L.x > W || Bt.y < 0 || Tp.y - HMAX * TH * z > H) continue;
+      if (R.x < -M || L.x > W + M || Bt.y < -M || Tp.y - HMAX * TH * z > H + M) continue;
       vis++;
       const lo = z < .3, own = chunkCanvas(cx, cy, lo), c = own || (z >= .3 && LOCACHE.get(cx + ',' + cy));   // a blurry far-zoom picture beats an empty diamond
       if (!own || TSTALE.has(lo ? 'l' + cx + ',' + cy : cx + ',' + cy)) miss = true;   // not final yet: build the picture again next frame
@@ -4775,9 +4778,10 @@ function drawTerrain(r) {
       else { g.fillStyle = sandTone(); g.beginPath(); g.moveTo(Tp.x, Tp.y); g.lineTo(R.x, R.y); g.lineTo(Bt.x, Bt.y); g.lineTo(L.x, L.y); g.closePath(); g.fill(); }
     }
     tcCap = Math.max(80, Math.ceil(vis * 2.2) + 8);
-    GL.key = view + ',' + TPAINT; GL.miss = miss;
+    GL.key = view; GL.tp = TPAINT; GL.miss = miss; GL.cx = cam.x; GL.cy = cam.y;
   }
-  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(GL.c, 0, 0); ctx.restore();
+  const ox = (GL.cx - cam.x) * z - M, oy = (GL.cy - cam.y) * z - M;
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(GL.c, Math.round(ox * DPR), Math.round(oy * DPR)); ctx.restore();
   const tp0 = TPAINT;
   if (chunkBudget > 0) {   // spare time this frame: paint the ring just outside the screen, so scrolling and zooming find it ready
     const m = CH, lo = z < .3;
@@ -5125,9 +5129,48 @@ function texQuad(im, sx, sy, sw, sh, P0, P1, P3) {   // map an image rectangle o
   ctx.save(); ctx.transform(P1.x - P0.x, P1.y - P0.y, P3.x - P0.x, P3.y - P0.y, P0.x, P0.y); ctx.drawImage(im, sx, sy, sw, sh, 0, 0, 1.004, 1.004); ctx.restore();
 }
 function polyFill(pts, col) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y); ctx.closePath(); ctx.fill(); }
-function drawWallBlock(b, alpha) {   // one tile of wall as part of a solid body: closed where no equal wall continues; towers and gates get a short joining piece
+const WALLC = new Map(); let WTRK = null, WSCR = null;
+function wallSig(b, zq) {
+  let s = zq + '|' + DPR + '|' + b.type + '|' + Math.round((b.maxhp ? 1 - b.hp / b.maxhp : 0) * 20) + '|';
+  for (const [dx, dy] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { const o = WALL_NB(b.x + dx, b.y + dy); s += o ? o.type + (o.built >= 1 ? 1 : 0) + ',' : '-,'; }
+  const tm = G.teams[b.team]; return s + (tm && tm.keep ? tm.keep.id + ':' + tm.keep.x + ':' + tm.keep.y : 0);
+}
+function drawWallBlock(b, alpha) {   // a finished wall tile is drawn once into a small picture per zoom step and then only copied
+  if (alpha !== 1 || FLK || b.built < 1 || G.edit || (G.ghostW && G.ghostW.size) || ctx !== MAINCTX) return wallBlock0(b, alpha);
+  const z = cam.z, zq = Math.round(z * 20) / 20 || .05; let e = WALLC.get(b.id);
+  if (!e || e.zq !== zq || e.bv !== G.bver || e.hp !== b.hp || e.dpr !== DPR) {   // something may have changed: compare the full description
+    const sig = wallSig(b, zq); if (!e || e.sig !== sig) { e = wallBake(b, zq, sig); if (!e) return wallBlock0(b, alpha); }
+    e.zq = zq; e.bv = G.bver; e.hp = b.hp; e.dpr = DPR;
+  }
+  const A = toScreen(b.x + .5, b.y + .5, 0), f = z / zq;
+  ctx.drawImage(e.c, A.x + e.ox * f, A.y + e.oy * f, e.w * f, e.h * f);
+}
+function wallBake(b, zq, sig) {
+  const zs = cam.z; let e = null;
+  try {
+    cam.z = zq;
+    const A = toScreen(b.x + .5, b.y + .5, 0), sw = Math.ceil(6 * TW * zq), sh = Math.ceil(16 * TH * zq), ax = sw / 2, ay = sh * .72;
+    if (!WSCR) { WSCR = document.createElement('canvas'); WSCR.g = WSCR.getContext('2d'); }
+    if (WSCR.width < sw * DPR || WSCR.height < sh * DPR) { WSCR.width = Math.max(WSCR.width, Math.ceil(sw * DPR)); WSCR.height = Math.max(WSCR.height, Math.ceil(sh * DPR)); }
+    const g = WSCR.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, WSCR.width, WSCR.height);
+    g.setTransform(DPR, 0, 0, DPR, (ax - A.x) * DPR, (ay - A.y) * DPR); g.imageSmoothingQuality = 'high'; g.globalAlpha = 1;
+    WTRK = { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 }; ctx = g;
+    wallBlock0(b, 1);
+    const T = WTRK, pad = 3 + 18 * zq;
+    if (!(T.x1 > T.x0)) return null;
+    const x0 = Math.max(T.x0 - pad - A.x + ax, 0), y0 = Math.max(T.y0 - pad - A.y + ay, 0), x1 = Math.min(T.x1 + pad - A.x + ax, sw), y1 = Math.min(T.y1 + pad - A.y + ay, sh);
+    const c = (WALLC.get(b.id) || {}).c || document.createElement('canvas'), w = x1 - x0, h = y1 - y0;
+    c.width = Math.ceil(w * DPR); c.height = Math.ceil(h * DPR);
+    const cg = c.getContext('2d'); cg.drawImage(WSCR, Math.floor(x0 * DPR), Math.floor(y0 * DPR), c.width, c.height, 0, 0, c.width, c.height);
+    e = { c, sig, ox: Math.floor(x0 * DPR) / DPR - ax, oy: Math.floor(y0 * DPR) / DPR - ay, w: c.width / DPR, h: c.height / DPR };
+    if (WALLC.size > 2500) WALLC.clear(); WALLC.set(b.id, e);
+  } catch (er) { reportErr('wall cache', er); e = null; }
+  finally { ctx = MAINCTX; WTRK = null; cam.z = zs; }
+  return e;
+}
+function wallBlock0(b, alpha) {   // one tile of wall as part of a solid body: closed where no equal wall continues; towers and gates get a short joining piece
   const x = b.x, y = b.y, hz = WALK_Z[b.type] || 2, low = b.type === 'lowwall', S0 = IMG.wall_stone, S1 = IMG.wall_top;
-  const done = b.built >= 1, P = (a, c, z) => toScreen(a, c, z), dmg = b.maxhp && done ? 1 - b.hp / b.maxhp : 0, hsh = (k) => hs(x * 3.1 + k, y * 1.7 - k), zf = cam.z;
+  const done = b.built >= 1, P = (a, c, z) => { const q = toScreen(a, c, z); if (WTRK) { if (q.x < WTRK.x0) WTRK.x0 = q.x; if (q.x > WTRK.x1) WTRK.x1 = q.x; if (q.y < WTRK.y0) WTRK.y0 = q.y; if (q.y > WTRK.y1) WTRK.y1 = q.y; } return q; }, dmg = b.maxhp && done ? 1 - b.hp / b.maxhp : 0, hsh = (k) => hs(x * 3.1 + k, y * 1.7 - k), zf = cam.z;
   ctx.save(); ctx.globalAlpha *= alpha;
   const nb = [WALL_NB(x, y - 1), WALL_NB(x + 1, y), WALL_NB(x, y + 1), WALL_NB(x - 1, y)];   // N E S W
   const flush = nb.map(o => IS_WALL(o) && (WALK_Z[o.type] || 2) >= hz - .01 && (o.built >= 1) === done);

@@ -466,3 +466,10 @@ v131
   - Kommt ein Rechner dauerhaft nicht über ~30 Bilder/s, senkt das Spiel selbst die Bildschärfe etwas.
   - Messfeld zeigt jetzt auch Bildschärfe und Bildschirmgröße.
   - Spielregeln unverändert; Mitspieler mit v130 können weiter mitspielen.
+
+v132
+  - Flüssiger beim Scrollen: Der Boden wird mit Rand um den Bildschirm vorbereitet und beim Verschieben nur
+    mitgeschoben (in Firefox etwa 12 → 5 ms pro Bild).
+  - Burgen schneller: Jedes fertige Mauerstück wird einmal als kleines Bild vorgezeichnet statt jedes Bild aus
+    rund 30 Flächen (Mauern etwa halb so teuer).
+  - Spielregeln unverändert; Mitspieler mit v130/v131 können weiter mitspielen.
